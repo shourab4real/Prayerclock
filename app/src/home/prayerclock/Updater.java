@@ -96,14 +96,17 @@ final class Updater {
       byte[] m = get("manifest.json", 100_000), sig = get("manifest.sig", 10_000);
       if (!signed(m, sig)) return "The update was not signed by you, so it was not used.";
       JSONObject j = new JSONObject(new String(m, StandardCharsets.UTF_8));
-      if (j.getInt("app") > appVersion) {
-        /* if Android needs a tap for this one, do not ask for it again and again */
-        String tried = j.getInt("app") + " ";
-        if (!asked && prefs.getString("tried", "").equals(tried) && System.currentTimeMillis() - prefs.getLong("triedAt", 0) < 12 * 3600_000L) return "";
+      /* if Android needs a tap for this one, do not ask for it again and again; new screens can still come meanwhile */
+      String tried = j.getInt("app") + " ";
+      boolean may = app.getPackageManager().canRequestPackageInstalls();
+      if (j.getInt("app") > appVersion && asked && !may) return "allow";
+      if (j.getInt("app") > appVersion && may && (asked || !prefs.getString("tried", "").equals(tried) || System.currentTimeMillis() - prefs.getLong("triedAt", 0) > 12 * 3600_000L)) {
+        /* Android is still busy with this one: starting over would cancel it */
+        if (waiting(tried)) return "waiting";
         prefs.edit().putString("tried", tried).putLong("triedAt", System.currentTimeMillis()).commit();
         byte[] apk = get("PrayerClock.apk", 300_000_000);
         if (!sha(apk).equals(j.getString("apkSha"))) return "The update did not arrive whole. It will try again.";
-        install(apk);
+        install(apk, tried);
         return "app";
       }
       int v = j.getInt("web");
@@ -162,14 +165,23 @@ final class Updater {
     return s.verify(sig);
   }
 
+  private boolean waiting(String tried) {
+    if (!prefs.getString("sessionFor", "").equals(tried) || System.currentTimeMillis() - prefs.getLong("sessionAt", 0) > 3 * 60_000L) return false;
+    return app.getPackageManager().getPackageInstaller().getSessionInfo(prefs.getInt("session", -1)) != null;
+  }
+  void over() { prefs.edit().remove("sessionFor").apply(); }
+
   /** Android itself also refuses an app that is not signed with the same key. */
-  private void install(byte[] apk) throws Exception {
+  private void install(byte[] apk, String tried) throws Exception {
     PackageInstaller in = app.getPackageManager().getPackageInstaller();
     for (PackageInstaller.SessionInfo s : in.getMySessions()) try { in.abandonSession(s.getSessionId()); } catch (Exception e) { /* gone */ }
     PackageInstaller.SessionParams p = new PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL);
     p.setAppPackageName(app.getPackageName());
+    p.setSize(apk.length);
     if (Build.VERSION.SDK_INT >= 31) p.setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED);
-    try (PackageInstaller.Session s = in.openSession(in.createSession(p))) {
+    int id = in.createSession(p);
+    prefs.edit().putInt("session", id).putString("sessionFor", tried).putLong("sessionAt", System.currentTimeMillis()).commit();
+    try (PackageInstaller.Session s = in.openSession(id)) {
       try (OutputStream o = s.openWrite("app", 0, apk.length)) { o.write(apk); s.fsync(o); }
       Intent back = new Intent(app, MainActivity.class).setAction("installed").addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_NEW_TASK);
       s.commit(PendingIntent.getActivity(app, 7, back, PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= 31 ? PendingIntent.FLAG_MUTABLE : 0)).getIntentSender());

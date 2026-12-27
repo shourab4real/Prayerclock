@@ -386,14 +386,31 @@ public class MainActivity extends Activity {
     if (checking) return;
     checking = true;
     checked = System.currentTimeMillis();
+    if (told) say("Looking for an update. This can take a minute.");
     new Thread(() -> {
       String r = updater.check(told);
       ui.post(() -> {
         checking = false;
         if (r.equals("web")) swap(told);
-        else if (told) say(r.isEmpty() ? "The clock is up to date." : r.equals("app") ? "Installing the update…" : r);
+        else if (r.equals("allow")) allow();
+        else if (told) say(r.isEmpty() ? "The clock is up to date." : r.equals("app") ? "Installing the update. The clock will close and open again." : r.equals("waiting") ? "Android is still installing it. Give it a minute." : r);
       });
     }, "update").start();
+  }
+
+  /** Android wants one yes before an app may update itself. The update goes on by itself when the owner comes back. */
+  private void allow() {
+    if (pinned()) { say("The clock is pinned. Unpin it in Settings, then check for the update again."); return; }
+    getSharedPreferences("updates", 0).edit().putLong("allowing", System.currentTimeMillis()).commit();
+    android.widget.Toast.makeText(this, "Turn this on for PrayerClock, then go back", android.widget.Toast.LENGTH_LONG).show();
+    try { startActivity(new Intent(android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, android.net.Uri.parse("package:" + getPackageName()))); } catch (Exception e) { say("In the tablet's Settings, allow PrayerClock to install unknown apps."); }
+  }
+  private void allowed() {
+    SharedPreferences p = getSharedPreferences("updates", 0);
+    if (!p.contains("allowing") || !getPackageManager().canRequestPackageInstalls()) return;
+    boolean soon = System.currentTimeMillis() - p.getLong("allowing", 0) < 10 * 60_000L;
+    p.edit().remove("allowing").commit();
+    if (soon) ui.postDelayed(() -> update(true), 1500);
   }
 
   /** New screens are shown when nobody is using the clock. */
@@ -410,7 +427,12 @@ public class MainActivity extends Activity {
       if (i.getIntExtra(PackageInstaller.EXTRA_STATUS, 0) == PackageInstaller.STATUS_PENDING_USER_ACTION) {
         Intent ask = i.getParcelableExtra(Intent.EXTRA_INTENT);
         if (ask != null) startActivity(ask);
-      } else android.util.Log.w("PrayerClock", "install " + i.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE));
+      } else {
+        String m = i.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE);
+        updater.over();
+        android.util.Log.w("PrayerClock", "install " + m);
+        if (i.getIntExtra(PackageInstaller.EXTRA_STATUS, 0) != PackageInstaller.STATUS_SUCCESS) say("Android did not install the update: " + m);
+      }
     } else if (Intent.ACTION_MAIN.equals(i.getAction()) && i.hasCategory(Intent.CATEGORY_HOME)) { tube(false); center.close(); run("window.Nav&&Nav.home()"); }
   }
 
@@ -432,7 +454,7 @@ public class MainActivity extends Activity {
   }
   @Override protected void onStart() { super.onStart(); front = true; center.run(true); run("window.PAD&&(PAD.ip=" + q(Net.address()) + ",PAD.awake&&PAD.awake())"); if (web != null) web.onResume(); ui.removeCallbacks(every); ui.postDelayed(every, 5000); }
   @Override protected void onStop() { super.onStop(); front = false; center.run(false); store.flush(); if (web != null) web.onPause(); if (tubeWeb != null) tubeWeb.onPause(); }
-  @Override protected void onResume() { super.onResume(); if (tubeWeb != null) tubeWeb.onResume(); }
+  @Override protected void onResume() { super.onResume(); allowed(); if (tubeWeb != null) tubeWeb.onResume(); }
   @Override protected void onDestroy() { super.onDestroy(); center.clear(); if (web != null) { web.destroy(); web = null; } if (tubeWeb != null) tubeWeb.destroy(); }
   @Override public void onConfigurationChanged(Configuration c) { super.onConfigurationChanged(c); }
   @Override @SuppressWarnings("deprecation") public void onBackPressed() {

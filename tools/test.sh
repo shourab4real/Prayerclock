@@ -50,10 +50,10 @@ js 'Nav.home();1' 3; adb shell input keyevent 4; sleep 1
 js 'Faces.to("weather")' 3; js 'Faces.to("switch")' 3; shot 19-nav; js 'nback.click();1' 3; js 'document.body.dataset.face'; js 'Faces.settings();1' 1; shot 20-nav-settings; js 'nback.click();1' 1; js 'settings.hidden+" "+document.body.dataset.face'; js 'nhome.click();1' 3; js 'document.body.dataset.face'
 js 'PAD.send({act:"youtube"})' 12; shot 21-nav-youtube; adb shell input tap $((W*13/100)) $((H*87/100)); sleep 3; shot 22-nav-home
 clip 0 14 libx264 & sleep 7; shot 23-nav-camera; adb shell input tap $((W*4/100)) $((H*94/100)); sleep 3; shot 24-camera-closed; sleep 8
-[ -f tools/quick ] && exit 0
+
 sudo iptables -t nat -A OUTPUT -p tcp -d 127.0.0.1 --dport 554 -j REDIRECT --to-ports 8654
 js 'Cams.open();cfind.click();1' 16; js 'cl0.value+" | "+cwhy.textContent'; shot 18-find; js 'camset.querySelector(".done").click();1'
-[ -f tools/quick ] && exit 0
+
 js 'PAD.send({act:"youtube"})' 12
 tube() { adb shell "am start -n home.prayerclock/.MainActivity --es tube '$1'" > /dev/null; sleep ${2:-2}; }
 V='(function(){var v=document.querySelector("video");return location.pathname+" "+(v?v.currentTime+" paused "+v.paused+" "+v.videoWidth:"no video")+" "+document.title})()'
@@ -64,7 +64,7 @@ js 'PAD.send({act:"pin"})' 4; shot 16-pin; adb shell uiautomator dump /sdcard/u.
 adb shell input tap 1133 1145; sleep 3
 note "pinned: $(adb shell dumpsys activity activities | grep -m1 mLockTaskModeState)"
 adb shell input keyevent 3; adb shell input keyevent 187; sleep 3; note "after pressing Home: $(adb shell dumpsys activity activities | grep -m1 -i ResumedActivity)"; shot 17-pinned
-[ -f tools/quick ] && exit 0
+
 js 'PAD.send({act:"pin"})' 3; adb shell input keyevent 4; sleep 2; adb shell input keyevent 4; sleep 2
 clip 0 9 libx264 & sleep 6; shot 5-camera; sleep 9; shot 6-after
 clip 1 10 libx265 & clip 2 10 libx264 & sleep 8; shot 7-two; sleep 10
@@ -73,9 +73,11 @@ note "screens at first: $(running)"
 cp /tmp/up2/* /tmp/up/; sleep 50; note "after an update: $(running)"; shot 8-updated
 cp /tmp/up3/* /tmp/up/; sleep 60; note "after a broken update: $(running) $(adb exec-out run-as home.prayerclock cat shared_prefs/updates.xml | tr -d '\n ')"; shot 9-after-broken
 cp /tmp/up4/* /tmp/up/; sleep 45; note "after an update signed by someone else: $(running)"
-adb shell appops set home.prayerclock REQUEST_INSTALL_PACKAGES allow
 adb shell appops set home.prayerclock SYSTEM_ALERT_WINDOW allow
-cp /tmp/up5/* /tmp/up/; sleep 75; note "app version now: $(adb shell dumpsys package home.prayerclock | grep versionCode | tr -d '\r')"; shot 10-app-update
+cp /tmp/up5/* /tmp/up/; note "may install: $(adb shell appops get home.prayerclock REQUEST_INSTALL_PACKAGES | tr -d '\r\n')"; sleep 3
+js 'PAD.send({act:"update"})' 12; shot 25-allow; note "asking: $(adb shell dumpsys activity activities | grep -m1 -i ResumedActivity)"
+adb shell uiautomator dump /sdcard/u.xml > /dev/null; B=$(adb exec-out cat /sdcard/u.xml | tr '>' '\n' | grep 'class="android.widget.Switch"' | grep -oE 'bounds="[^"]+"' | head -1 | grep -oE '[0-9]+' | tr '\n' ' '); set -- $B
+adb shell input tap $((($1+$3)/2)) $((($2+$4)/2)); sleep 3; shot 26-allowed; adb shell input keyevent 4; sleep 6; js 'PAD.send({act:"update"})' 1; shot 27-going; sleep 75; note "app version now: $(adb shell dumpsys package home.prayerclock | grep versionCode | tr -d '\r')"; shot 10-app-update
 note "on screen: $(adb shell dumpsys activity activities | grep -m1 -i ResumedActivity)"
 adb shell am start -W -n home.prayerclock/.MainActivity; sleep 8; sw 50 4 50 60; shot 11-panel; sw 50 60 50 10
 adb shell appops write-settings; adb shell reboot; sleep 5; timeout 200 adb wait-for-device shell 'while [ -z "$(getprop sys.boot_completed)" ]; do sleep 2; done'; sleep 120; adb logcat -d -v time | grep -iE 'PrayerClock|background activity' | tail -20 > $O/boot.txt; shot 12-after-restart; note "after a restart: $(adb shell dumpsys activity activities | grep -m1 -i ResumedActivity)"
