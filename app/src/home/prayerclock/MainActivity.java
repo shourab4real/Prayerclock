@@ -727,7 +727,7 @@ public class MainActivity extends Activity {
     if (!onStage.isEmpty()) center.close();
     else if (tubeFull != null) tubeFull.post(() -> { if (tubeWeb != null) tubeWeb.evaluateJavascript("document.exitFullscreen&&document.exitFullscreen()", null); });
     else if (tubeWeb != null) { if (tubeWeb.canGoBack()) tubeWeb.goBack(); else tube(false); }
-    else if (bookWeb != null) bookWeb.evaluateJavascript("!!(window.clockBack&&clockBack())", r -> { if (bookWeb == null || "true".equals(r)) return; if (!Pages.mine(Uri.parse(String.valueOf(bookWeb.getUrl()))) && bookWeb.canGoBack()) bookWeb.goBack(); else book(false); });
+    else if (bookWeb != null) bookWeb.evaluateJavascript("!!(window.clockBack&&clockBack())", r -> { if (bookWeb == null || "true".equals(r)) return; if (Pages.mine(Uri.parse(String.valueOf(bookWeb.getUrl())))) book(false); else if (bookWeb.canGoBack()) bookWeb.goBack(); else bookWeb.loadUrl(Pages.START); });
     else run("window.Nav&&Nav.back()");
   }
 }
