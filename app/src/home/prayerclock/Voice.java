@@ -24,7 +24,7 @@ final class Voice implements RecognitionListener {
   private final Page page;
   private final Handler ui = new Handler(Looper.getMainLooper());
 
-  Voice(Activity a, Page p) { this.a = a; page = p; }
+  Voice(Activity a, Page p) { this.a = a; page = p; mute = a.getSharedPreferences("clock-voice", 0).getBoolean("mute", false); }
 
   // --- speaking: answers are made into sound once and kept, so the short ones start at once ---
 
@@ -166,8 +166,19 @@ final class Voice implements RecognitionListener {
   /** Only while the clock itself is showing. */
   void may(boolean on) { if (may == on) return; may = on; tend(); }
 
+  private boolean mute;
+  boolean muted() { return mute; }
+  /** Muted means the microphone is closed: nothing can open it until the owner unmutes. It stays muted after a restart. */
+  void mute(boolean on) {
+    mute = on;
+    a.getSharedPreferences("clock-voice", 0).edit().putBoolean("mute", on).commit();
+    if (on) { asking = false; if (!inside) drop(); }
+    tend();
+  }
+
   /** One request, after a tap or after its name. */
   void listen(JSONArray hints) {
+    if (mute) return;
     quiet();
     wanted = null;
     talking = false;
@@ -192,7 +203,7 @@ final class Voice implements RecognitionListener {
   private void tend() {
     ui.removeCallbacks(again);
     long now = System.currentTimeMillis();
-    boolean go = (want || asking && !plain) && may && !talking && !(asking && plain) && a.checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED;
+    boolean go = !mute && (want || asking && !plain) && may && !talking && !(asking && plain) && a.checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED;
     if (go && now < hold) { ui.postDelayed(again, hold - now + 50); go = false; }
     if (!go) { stopMic(); return; }
     if (mic != null && !mic.failed) return;

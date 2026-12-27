@@ -168,3 +168,6 @@ html,body{color:#ffc266}
 .al{display:flex;align-items:center;max-width:1200px;margin:0 auto 22px;padding:20px 44px;border:3px solid #8f4d1d;border-radius:44px;background:#24110a;text-align:left}.al>div{flex:1;cursor:pointer}.al b{display:block;font:400 96px/104px Marcellus,serif;color:#ffd67f}.al span{font-size:34px;color:#e0944a}.al.no b,.al.no span{color:#94602f}.al button{min-width:170px}
 .alr{display:flex;justify-content:center;gap:28px;margin-top:30px}.alt{display:flex;justify-content:center;align-items:center;gap:34px}.alt>div{display:flex;flex-direction:column;align-items:center;gap:16px}.alt b{font:400 220px/230px Marcellus,serif;color:#ffcf7a;min-width:270px}.alt i{font:400 180px/200px Marcellus,serif;color:#ffcf7a}.alt button{width:200px;font-size:52px}
 .ald{display:flex;justify-content:center;flex-wrap:wrap;gap:18px;margin-top:40px}.ald button{padding:0;width:140px;border-radius:50px}
+
+/* muted: the microphone is closed */
+.mute #nmute{background:#b3261e;border-color:#ff9a8a}.mute #nmute svg{stroke:#fff}.mute #nmic{opacity:.35}

@@ -242,9 +242,12 @@ var Voice = (function () {
     var at = voices.indexOf(using);
     return [['Assistant’s name', esc(name()), open], ['What it calls you', esc(who.me || 'Not set'), open], ['Its voice', at < 0 ? 'Tap to hear it' : 'Voice ' + (at + 1) + ' of ' + voices.length + (/network/.test(using) ? '' : ' <small>works offline</small>'), function (d) { if (voices.length) { who.voice = voices[(at + d + voices.length) % voices.length]; keep(); PAD.send({ act: 'voice', name: who.voice }); sayings(); } PAD.send({ act: 'speak', text: 'Hi' + (who.me ? ' ' + who.me : '') + '. How do I sound?' }); }], ['Wait for “Hey ' + esc(name()) + '”', who.on ? 'On' : 'Off', function () { who.on = !who.on; keep(); waitName(true); }]];
   }
-  $('nmic').onclick = function () { if (busy) return close(); pending = null; if (!PAD.mic) return PAD.send({ act: 'listen', hints: [] }); /* the tablet asks first */ listen(); };
+  function mute(v) { if (v) close(); PAD.mute = v; B.classList.toggle('mute', v); $('nmute').setAttribute('aria-label', v ? 'Muted. Unmute the microphone' : 'Mute the microphone'); }
+  $('nmute').onclick = function () { mute(!PAD.mute); PAD.send({ act: 'mute', on: PAD.mute }); env.say(PAD.mute ? 'Muted. ' + name() + ' cannot hear anything until you unmute.' : 'The microphone is on again.'); };
+  mute(!!PAD.mute);
+  $('nmic').onclick = function () { if (PAD.mute) return env.say('Muted. Tap the red button to unmute.'); if (busy) return close(); pending = null; if (!PAD.mic) return PAD.send({ act: 'listen', hints: [] }); /* the tablet asks first */ listen(); };
   $('voice').onclick = close;
   return { start: function (e) { env = e; PAD.send({ act: 'voice', name: who.voice }); sayings(); if (who.on) waitName(false); }, voices: function (L, u) { voices = L; using = u; if (!$('settings').hidden) env.closed(); }, hear: hear, heard: heard, trouble: trouble, rows: rows, open: open, called: called, face: face, allowed: function () { PAD.mic = true; setTimeout(listen, 400); }, close: close, clean: clean,
     ready: function () { if (busy && !pending) show('', name() + ' is listening…'); }, part: function (L) { clearTimeout(gone); gone = setTimeout(close, 9000); if (busy && L[0]) show('“' + L[0] + '”', ''); },
-    spoken: function () { if (!B.classList.contains('talk') || busy) return; if (pending) { listen(); return; } clearTimeout(gone); gone = setTimeout(close, 2600); } };
+    spoken: function () { if (!B.classList.contains('talk') || busy) return; if (pending && !PAD.mute) { listen(); return; } clearTimeout(gone); gone = setTimeout(close, 2600); } };
 })();
