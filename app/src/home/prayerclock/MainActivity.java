@@ -1,6 +1,7 @@
 package home.prayerclock;
 
 import android.app.Activity;
+import android.app.ActivityManager;
 import android.app.role.RoleManager;
 import android.content.Intent;
 import android.content.pm.ApplicationInfo;
@@ -162,7 +163,12 @@ public class MainActivity extends Activity {
       case "photoAsk": ask(Library.PHOTOS, 2); break;
       case "open": open(m); break;
       case "settings": startActivity(m.optBoolean("all") ? new Intent(Settings.ACTION_SETTINGS) : new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + getPackageName()))); break;
-      case "pin": startLockTask(); break;
+      case "pin": {
+        boolean on = !pinned();
+        getSharedPreferences("clock-pin", 0).edit().putBoolean("on", on).apply();
+        if (on) startLockTask(); else stopLockTask();
+        break;
+      }
       case "home":
         /* "Appear on top" lets the clock come back by itself after an update or a restart */
         if (!Settings.canDrawOverlays(this)) { startActivity(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + getPackageName()))); break; }
@@ -174,6 +180,8 @@ public class MainActivity extends Activity {
       default:
     }
   }
+
+  private boolean pinned() { return getSystemService(ActivityManager.class).getLockTaskModeState() != ActivityManager.LOCK_TASK_MODE_NONE; }
 
   // --- light: full by day, almost dark at night, brighter again while a camera is on the screen ---
 
@@ -212,6 +220,7 @@ public class MainActivity extends Activity {
       if (String.valueOf(r.loadLabel(getPackageManager())).toLowerCase(Locale.ROOT).contains(name)) { go = getPackageManager().getLaunchIntentForPackage(r.activityInfo.packageName); break; }
     if (go == null) go = new Intent(Intent.ACTION_VIEW, Uri.parse("market://search?c=apps&q=" + Uri.encode(name)));
     center.close();
+    if (pinned()) { say("The clock is pinned, so other apps stay closed. Unpin it in Settings first."); return; }
     try { startActivity(go.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); } catch (Exception e) { say(m.optString("name") + " is not on this tablet."); }
   }
 
@@ -277,6 +286,9 @@ public class MainActivity extends Activity {
         cameras.addView(e, p);
       }
       cameras.setVisibility(want.isEmpty() ? View.GONE : View.VISIBLE);
+      cameras.bringToFront();
+      /* a video waits while a camera is on the screen */
+      if (tubeWeb != null && was == want.isEmpty()) tubeWeb.evaluateJavascript(want.isEmpty() ? "window.__held&&(__held.play(),__held=null)" : "(function(){var v=document.querySelector('video');if(v&&!v.paused){window.__held=v;v.pause()}})()", null);
     }
     onStage = want;
     opened = open;
@@ -328,7 +340,7 @@ public class MainActivity extends Activity {
       tubeWeb.getSettings().setMediaPlaybackRequiresUserGesture(false);
       tubeWeb.setWebViewClient(new WebViewClient() {
         @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) { return !youtube(r.getUrl()); }
-        @Override public boolean onRenderProcessGone(WebView v, RenderProcessGoneDetail d) { if (v == tubeWeb) { root.removeView(tube); v.destroy(); tube = null; tubeWeb = null; tubeFull = null; center.covered(false); covered(); } return true; }
+        @Override public boolean onRenderProcessGone(WebView v, RenderProcessGoneDetail d) { if (v == tubeWeb) { root.removeView(tube); v.destroy(); tube = null; tubeWeb = null; tubeFull = null; covered(); } return true; }
       });
       tubeWeb.setWebChromeClient(new WebChromeClient() {
         CustomViewCallback back;
@@ -344,7 +356,6 @@ public class MainActivity extends Activity {
       root.addView(tube, full());
       tubeWeb.loadUrl("https://www.youtube.com");
     }
-    center.covered(on);
     covered();
   }
 
@@ -377,6 +388,7 @@ public class MainActivity extends Activity {
   @Override protected void onNewIntent(Intent i) {
     super.onNewIntent(i);
     if (i.hasExtra("js") && web != null && (getApplicationInfo().flags & ApplicationInfo.FLAG_DEBUGGABLE) != 0) web.evaluateJavascript(i.getStringExtra("js"), r -> android.util.Log.i("PrayerClock", "js " + r));
+    if (i.hasExtra("tube") && tubeWeb != null && (getApplicationInfo().flags & ApplicationInfo.FLAG_DEBUGGABLE) != 0) tubeWeb.evaluateJavascript(i.getStringExtra("tube"), r -> android.util.Log.i("PrayerClock", "tube " + r));
     if ("installed".equals(i.getAction())) {
       if (i.getIntExtra(PackageInstaller.EXTRA_STATUS, 0) == PackageInstaller.STATUS_PENDING_USER_ACTION) {
         Intent ask = i.getParcelableExtra(Intent.EXTRA_INTENT);
@@ -386,6 +398,12 @@ public class MainActivity extends Activity {
   }
 
   // --- the screen ---
+
+  @Override protected void onPostResume() {
+    super.onPostResume();
+    /* pinned before an update or a restart: pin it again */
+    if (getSharedPreferences("clock-pin", 0).getBoolean("on", false) && !pinned()) ui.postDelayed(() -> { if (front && !pinned()) try { startLockTask(); } catch (Exception e) { /* not in front */ } }, 1500);
+  }
 
   @Override public boolean dispatchTouchEvent(MotionEvent e) { touched = System.currentTimeMillis(); return super.dispatchTouchEvent(e); }
   @Override public void onWindowFocusChanged(boolean on) {

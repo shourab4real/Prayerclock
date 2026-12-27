@@ -43,11 +43,21 @@ js() { adb shell "am start -n home.prayerclock/.MainActivity --es js '$1'" > /de
 F='document.body.dataset.face+" "+faces.scrollLeft+" "+innerWidth+"x"+innerHeight+" "+(window.log||"")'
 js 'window.log="";faces.addEventListener("scroll",function(){log+=Math.round(faces.scrollLeft)+" "});["touchstart","touchend","touchcancel"].forEach(function(t){document.addEventListener(t,function(e){log+=t.slice(5)+Math.round(performance.now()%1e5)+" "},{capture:true,passive:true})});var o=faces.scrollTo.bind(faces);faces.scrollTo=function(x){log+="TO"+x.left+x.behavior+" ";o(x)};1'
 sw 80 10 20 10 1500; js "$F"; sw 80 85 20 85 400; js "$F"; js 'fire.pause();document.body.classList.add("plain");1'; sw 80 10 20 10 1500; js "$F"; sw 80 85 20 85 300; js "$F"; js 'JSON.stringify([getComputedStyle(faces).scrollSnapType,faces.scrollWidth,faces.clientWidth,navigator.userAgent])'
-[ -f tools/quick ] && exit 0
 js 'Faces.to("mod")' 4; shot 2-modular; js 'Faces.to("switch")' 4; shot 3-switches
 adb shell input tap $((W/2)) $((H/2)); sleep 3; shot 4-tapped; js "$F"
 js 'var t=[],n=0,q=performance.now();requestAnimationFrame(function f(x){t.push(x-q);q=x;if(++n<120)requestAnimationFrame(f);else window.fps=t.slice(5).reduce(function(a,b){return a+b})/115});1' 12; js 'window.fps'
-js 'PAD.send({act:"youtube"})' 15; shot 13-youtube; adb shell input keyevent 4; sleep 2; adb shell input keyevent 4; sleep 2
+js 'PAD.send({act:"youtube"})' 12
+tube() { adb shell "am start -n home.prayerclock/.MainActivity --es tube '$1'" > /dev/null; sleep ${2:-2}; }
+V='(function(){var v=document.querySelector("video");return location.pathname+" "+(v?v.currentTime+" paused "+v.paused+" "+v.videoWidth:"no video")+" "+document.title})()'
+tube 'location.href="/watch?v=aqz-KE-bpKQ"' 25; tube "$V"; shot 13-youtube
+tube 'var v=document.querySelector("video");v&&(v.muted=true,v.play());1' 10; tube "$V"
+clip 0 9 libx264 & sleep 6; shot 14-camera-over-youtube; tube "$V"; sleep 9; tube "$V"; shot 15-youtube-again
+js 'PAD.send({act:"pin"})' 4; shot 16-pin; adb shell uiautomator dump /sdcard/u.xml > /dev/null; adb exec-out cat /sdcard/u.xml | tr '>' '\n' | grep -oE 'text="[^"]+"|bounds="[^"]+"' | tail -12
+P=$(adb exec-out cat /sdcard/u.xml | tr '>' '\n' | grep -iE 'text="(got it|ok|pin|start)"' | grep -oE '\[[0-9]+,[0-9]+\]' | head -2 | tr -d '[]' | tr '\n' ',' ); [ -n "$P" ] && adb shell input tap $(echo $P | awk -F, '{print int(($1+$3)/2), int(($2+$4)/2)}'); sleep 3
+note "pinned: $(adb shell dumpsys activity activities | grep -m1 mLockTaskModeState)"
+adb shell input keyevent 3; sleep 3; note "after pressing Home: $(adb shell dumpsys activity activities | grep -m1 -i ResumedActivity)"; shot 17-pinned
+[ -f tools/quick ] && exit 0
+js 'PAD.send({act:"pin"})' 3; adb shell input keyevent 4; sleep 2; adb shell input keyevent 4; sleep 2
 clip 0 9 libx264 & sleep 6; shot 5-camera; sleep 9; shot 6-after
 clip 1 10 libx265 & clip 2 10 libx264 & sleep 8; shot 7-two; sleep 10
 running() { adb exec-out run-as home.prayerclock ls files/web | tr '\r\n' '  '; }

@@ -227,7 +227,7 @@
     if (Home.state()) R.push(['Apple Home', Home.state() === 'ok' ? Home.all().length + ' switches' : Home.state(), function () { if (Home.state() !== 'ok') PAD.send({ act: 'settings' }); else Home.refresh(); }]);
     Home.all().forEach(shows);
     Watch.rows().forEach(function (r) { R.push(r); });
-    R.push(['Stay on the clock', 'Lock to this app', function () { PAD.send({ act: 'pin' }); }], ['Open the clock by itself', 'Set up', function () { PAD.send({ act: 'home' }); }], ['Version ' + (PAD.version || ''), 'Check for update', function () { say('Looking for an update…'); PAD.send({ act: 'update' }); }]);
+    R.push(['Pin the clock, so nothing else opens', 'Turn on or off', function () { PAD.send({ act: 'pin' }); }], ['Open the clock by itself', 'Set up', function () { PAD.send({ act: 'home' }); }], ['Version ' + (PAD.version || ''), 'Check for update', function () { say('Looking for an update…'); PAD.send({ act: 'update' }); }]);
     Faces.rows().forEach(function (r) { R.push(r); });
     return R;
   }
