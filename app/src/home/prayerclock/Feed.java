@@ -19,11 +19,12 @@ final class Feed implements Runnable {
   private int pieces;
   final int id;
   final String name, url;
-  private final String user, pass;
+  final String user, pass;
   private final Watcher watcher;
   volatile Look look = Look.connecting;
   volatile String note = ""; // what happened last, in words
-  private volatile long seen; // the last video, time of day
+  volatile String more = ""; // what looking around found
+  volatile long seen; // the last video, time of day
   private volatile boolean stopped = true;
   private volatile Socket socket;
   private Thread thread;
@@ -46,7 +47,7 @@ final class Feed implements Runnable {
   /** For the owner: the address without the sign-in, the last answer, and the last video. */
   String about() {
     String at = seen == 0 ? "No video has come from it yet." : "Last video: " + java.text.DateFormat.getTimeInstance(java.text.DateFormat.SHORT).format(new java.util.Date(seen)) + ".";
-    return url.replaceFirst("rtsp://([^@/]*@)?", "") + (note.isEmpty() ? "" : ": " + note) + ".\n" + (seen == 0 && pieces > 0 ? "Video is coming (" + pieces + " pieces) but there is no whole picture yet." : at);
+    return url.replaceFirst("rtsp://([^@/]*@)?", "") + (note.isEmpty() ? "" : ": " + note) + ".\n" + (seen == 0 && pieces > 0 ? "Video is coming (" + pieces + " pieces) but there is no whole picture yet." : at) + (seen == 0 && !more.isEmpty() ? "\n" + more : "");
   }
 
   synchronized void start() {

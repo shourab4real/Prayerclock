@@ -239,7 +239,7 @@ var Voice = (function () {
     if (teach || busy || !$('agent').hidden || PAD.mute) return; if (B.classList.contains('talk')) { clearTimeout(gone); pending = null; }
     if (tail !== null) return; tone = true; doubt = true; said = ''; tail = ''; calledAt = 0; clearTimeout(gone); clearTimeout(still); Watch.up(); hearing(true); show('', name() + ' is listening…'); still = setTimeout(commit, 6000);
   }
-  function silent() { if (tone && tail !== null && !tail.trim()) { clearTimeout(still); still = setTimeout(commit, said ? 350 : 800); } }
+  function silent() { if (tone && tail !== null && !tail.trim()) { clearTimeout(still); still = setTimeout(commit, said ? 300 : 500); } }
   function heard(L, end) {
     if (teach || !$('agent').hidden || busy && tail === null) return; L = (L || []).filter(Boolean);
     /* already acted on this sentence before it was finished */

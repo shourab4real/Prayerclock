@@ -51,6 +51,7 @@ final class Rtsp {
   private String[] stepHeaders = {};
   private boolean signed, basic, getParameter, ended;
   boolean playing;
+  volatile boolean asked; // it wanted a sign-in
   volatile String said = ""; // its last answer, for the owner to read
   long heard = System.nanoTime();
   private final Map<Integer, String> pending = new HashMap<>();
@@ -164,8 +165,9 @@ final class Rtsp {
     String method = pending.remove(number(one(h, "cseq"), cseq));
     if (method == null) method = step;
     if (playing || !method.equals(step)) return;
-    said = step + " " + code;
+    said = (step.equals("DESCRIBE") && code == 404 ? "there is nothing here now (404)" : step + " " + code) + (step.equals("DESCRIBE") && code != 401 && !asked ? ", and it did not ask for a sign-in" : "");
     if (code == 401) {
+      asked = true;
       if (signed || !learn(h.get("www-authenticate"))) { fail(Problem.SIGN_IN); return; }
       signed = true;
       send(step, stepUrl, stepHeaders);

@@ -35,7 +35,7 @@ final class Ear extends Thread {
   void end() { on = false; }
 
   private LinkedBlockingQueue<byte[]> out;
-  private double gain = 1, voice = 0;
+  private final Level ear = new Level();
   private void open(ArrayDeque<short[]> before, int most) throws java.io.IOException {
     ParcelFileDescriptor[] p = ParcelFileDescriptor.createPipe();
     LinkedBlockingQueue<byte[]> q = out = new LinkedBlockingQueue<>();
@@ -51,7 +51,7 @@ final class Ear extends Thread {
   /** A voice from across the room is made as loud as one close by. */
   private byte[] louder(short[] x) {
     byte[] b = new byte[x.length * 2];
-    for (int i = 0; i < x.length; i++) { double v = x[i] * gain; if (v > 20000) v = 20000 + (v - 20000) * .3; if (v < -20000) v = -20000 + (v + 20000) * .3; int s = (int) Math.max(-32768, Math.min(32767, v)); b[2 * i] = (byte) s; b[2 * i + 1] = (byte) (s >> 8); }
+    for (int i = 0; i < x.length; i++) { double v = x[i] * ear.gain; if (v > 20000) v = 20000 + (v - 20000) * .3; if (v < -20000) v = -20000 + (v + 20000) * .3; int s = (int) Math.max(-32768, Math.min(32767, v)); b[2 * i] = (byte) s; b[2 * i + 1] = (byte) (s >> 8); }
     return b;
   }
 
@@ -68,10 +68,8 @@ final class Ear extends Thread {
       }
       ArrayDeque<short[]> before = new ArrayDeque<>();
       java.util.ArrayList<short[]> clip = null;
-      double[] levels = new double[100];
       int at = 0, loud = 0, quiet = 0, length = 0, rest = 0;
       short[] four = new short[Sound.STEP];
-      double floor = 60;
       long next = System.nanoTime();
       while (on) {
         short[] x = new short[STEP];
@@ -89,12 +87,9 @@ final class Ear extends Thread {
         mean /= STEP;
         for (short v : x) sum += (v - mean) * (v - mean);
         double level = Math.sqrt(sum / STEP);
-        /* the quietest moment of the last two seconds is the room itself */
-        levels[at % 100] = level;
-        if (++at % 5 == 0) { double m = 1e9; for (int i = 0; i < Math.min(at, 100); i++) m = Math.min(m, levels[i]); floor = floor * .8 + Math.max(3, m * 1.25) * .2; }
-        boolean talk = level > Math.max(9, floor * (out != null || clip != null ? 1.6 : 1.9));
-        if (talk) voice = Math.max(level, voice * .97 + level * .03); else voice *= .9995;
-        gain += (Math.max(1, Math.min(60, 3200 / Math.max(20, voice))) - gain) * .1;
+        ear.feed(level, out != null || clip != null, mode != NAME);
+        boolean talk = ear.talk;
+        at++;
         loud = talk ? loud + 1 : Math.max(0, loud - 1);
         quiet = talk ? 0 : quiet + 1;
         before.add(x);
@@ -102,7 +97,7 @@ final class Ear extends Thread {
         if (rest > 0) rest--;
 
         if (mode == TEACH) {
-          if (clip == null) { if (loud >= 5) { clip = new java.util.ArrayList<>(); int skip = Math.max(0, before.size() - 40); for (short[] y : before) if (skip-- <= 0) clip.add(y); } }
+          if (clip == null) { if (loud >= 6) { clip = new java.util.ArrayList<>(); int skip = Math.max(0, before.size() - 40); for (short[] y : before) if (skip-- <= 0) clip.add(y); } }
           else {
             clip.add(x);
             if (quiet > 32 || clip.size() > 500) { short[] y = new short[clip.size() * STEP]; for (int i = 0; i < clip.size(); i++) System.arraycopy(clip.get(i), 0, y, i * STEP, STEP); clip = null; loud = 0; heard.clip(y); }
@@ -113,8 +108,8 @@ final class Ear extends Thread {
         if (out != null) {
           out.add(louder(x));
           length++;
-          if (quiet > 32 || length > 600) { out.add(END); out = null; loud = 0; heard.silent(); }
-        } else if ((mode == ASK || called == null) && loud >= 5) { open(before, 45); length = quiet = 0; }
+          if (quiet > 28 || length > 400) { out.add(END); out = null; loud = 0; heard.silent(); }
+        } else if ((mode == ASK || called == null) && loud >= 8) { open(before, 45); length = quiet = 0; }
         if (mode != NAME || called == null) continue;
         System.arraycopy(x, 0, four, (at - 1) % 4 * STEP, STEP);
         if (at % 4 != 0) continue;
