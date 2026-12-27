@@ -64,7 +64,7 @@ jobs:
           echo no | avdmanager create avd -n tab -k "$I" -d "Nexus 10"
           C=$ANDROID_AVD_HOME/tab.avd/config.ini
           printf 'hw.ramSize=4096\nhw.keyboard=yes\nhw.lcd.width=1920\nhw.lcd.height=1200\nhw.lcd.density=240\n' >> "$C"
-          emulator -avd tab -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect > out-test/emulator.txt 2>&1 &
+          emulator -avd tab -no-window -no-audio -no-boot-anim -no-snapshot -gpu swangle_indirect > out-test/emulator.txt 2>&1 &
           timeout 500 adb wait-for-device shell 'while [ -z "$(getprop sys.boot_completed)" ]; do sleep 2; done'
           sleep 15
           timeout 2400 bash tools/test.sh > out-test/steps.txt 2>&1
