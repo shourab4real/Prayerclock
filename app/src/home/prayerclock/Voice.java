@@ -80,7 +80,8 @@ final class Voice implements RecognitionListener {
 
   // --- waiting for its name ---
 
-  void wait_(boolean on, JSONArray n) { want = on; names = n; quick = 0; tend(); }
+  private boolean fetch; // the owner just turned it on: the tablet may ask once to download its English words
+  void wait_(boolean on, JSONArray n, boolean asked) { want = on; names = n; quick = 0; if (asked) fetch = true; tend(); }
   /** Only while the clock itself is showing. */
   void may(boolean on) { if (may == on) return; may = on; quick = 0; tend(); }
   private final Runnable again = this::tend;
@@ -118,8 +119,11 @@ final class Voice implements RecognitionListener {
     waking = false;
     quick = System.currentTimeMillis() - began < 1500 ? quick + 1 : 0;
     if (e == 12 || e == 13) { /* the English words are not on the tablet yet */
-      if (Build.VERSION.SDK_INT >= 33 && ear != null && quick < 2) try { ear.triggerModelDownload(name()); } catch (Exception x) { /* later */ }
-      page.run("Voice.trouble('words')");
+      if (fetch) {
+        fetch = false;
+        if (Build.VERSION.SDK_INT >= 33 && ear != null) try { ear.triggerModelDownload(name()); } catch (Exception x) { /* later */ }
+        page.run("Voice.trouble('words')");
+      }
       ui.postDelayed(again, 60_000);
     } else ui.postDelayed(again, quick < 3 ? 250 : Math.min(60_000, 1000L << Math.min(6, quick - 3)));
   }

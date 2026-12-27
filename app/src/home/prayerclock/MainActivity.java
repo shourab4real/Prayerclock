@@ -170,7 +170,7 @@ public class MainActivity extends Activity {
         waits = m.optBoolean("on");
         names = m.optJSONArray("names");
         if (waits && m.optBoolean("ask") && checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) != android.content.pm.PackageManager.PERMISSION_GRANTED) { ask(android.Manifest.permission.RECORD_AUDIO, 4); break; }
-        voice.wait_(waits, names);
+        voice.wait_(waits, names, m.optBoolean("ask"));
         mayHear();
         break;
       case "speak": voice.say(m.getString("text")); break;
@@ -371,7 +371,7 @@ public class MainActivity extends Activity {
     requestPermissions(new String[] {permission}, code);
   }
   @Override public void onRequestPermissionsResult(int code, String[] p, int[] r) {
-    if (code == 4) { if (r.length > 0 && r[0] == android.content.pm.PackageManager.PERMISSION_GRANTED) { run("PAD.mic=true"); voice.wait_(waits, names); mayHear(); } else run("Voice.trouble('may')"); }
+    if (code == 4) { if (r.length > 0 && r[0] == android.content.pm.PackageManager.PERMISSION_GRANTED) { run("PAD.mic=true"); voice.wait_(waits, names, true); mayHear(); } else run("Voice.trouble('may')"); }
     else if (code == 3) { if (r.length > 0 && r[0] == android.content.pm.PackageManager.PERMISSION_GRANTED) run("Voice.allowed()"); else run("Voice.trouble('may')"); }
     else if (code == 1) calendar(); else photo(getResources().getDisplayMetrics().widthPixels); }
 

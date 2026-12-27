@@ -17,7 +17,7 @@ var Lock = (function () {
   function answer(good, wait) {
     busy = false; clearInterval(tick);
     if (good) {
-      at = Date.now(); if (mode === 'ask') { var f = then; close(); return f(); }
+      at = Date.now(); if (mode === 'ask') { var f = then; close(); return f && f(); }
       if (mode === 'old') return show('new', 'Choose a new PIN', '4 to 8 numbers.');
       close(); return PAD.say('Your PIN is saved.');
     }
