@@ -4,11 +4,13 @@ var Voice = (function () {
   /* its name, what it calls the owner, whether it waits for its name, and how the tablet hears that name */
   var who = { name: '', me: '', on: false, as: [] }; try { var o = JSON.parse(localStorage.getItem('agent')); if (o) for (var k in o) who[k] = o[k]; } catch (e) {}
   function keep() { try { localStorage.setItem('agent', JSON.stringify(who)); } catch (e) {} }
+  var pic = localStorage.getItem('agentpic') || ''; if (!/^data:image\/webp;base64,[A-Za-z0-9+\/=]+$/.test(pic)) pic = '';
+  function face(p) { if (p !== undefined) { pic = p; try { localStorage.setItem('agentpic', p); } catch (e) {} } [].forEach.call(document.querySelectorAll('.orb'), function (n) { n.style.backgroundImage = pic ? 'url(' + pic + ')' : ''; }); $('aoff').hidden = !pic; $('apick').textContent = pic ? 'Change the picture' : 'Choose a picture'; }
   function name() { return who.name || 'Clock'; }
   function ok() { return 'OK' + (who.me ? ', ' + who.me : '') + '. '; }
   function waitName(ask) { PAD.send({ act: 'waitName', on: !!who.on, ask: !!ask, names: ['Hey ' + name(), name()].concat(hints()) }); }
   function hearing(v) { busy = v; B.classList.toggle('hearing', v); $('nmic').className = v ? 'on' : ''; }
-  function show(h, a) { B.classList.add('talk'); $('vh').textContent = h; $('va').textContent = a; }
+  function show(h, a) { B.classList.add('talk'); $('vn').textContent = who.name; $('vh').textContent = h; $('va').textContent = a; $('va').className = a.length > 90 ? 'long' : ''; }
   function close() { clearTimeout(gone); if (busy || B.classList.contains('talk')) PAD.send({ act: 'hush' }); hearing(false); pending = null; B.classList.remove('talk'); }
   function listen() { clearTimeout(gone); if (!pending) first = true; Watch.up(); hearing(true); show('', pending ? pending.ask : name() + ' is listening…'); PAD.send({ act: 'listen', hints: hints() }); clearTimeout(gone); gone = setTimeout(close, 25000); }
   function answer(h, a, ask, plain) {
@@ -220,6 +222,7 @@ var Voice = (function () {
     if (!other) { shut(); if (was) waitName(false); return env.say('Saved.'); }
     $('aname').blur(); $('ame').blur(); $('agform').hidden = true; $('teach').hidden = false; teach = { n: 0, after: 0 }; ask3(); waitName(true);
   };
+  $('apick').onclick = function () { $('aname').blur(); $('ame').blur(); PAD.send({ act: 'face' }); }; $('aoff').onclick = function () { face(''); }; face();
   $('tskip').onclick = function () { shut(); env.say('Say “Hey ' + name() + '” any time.'); };
   $('agent').querySelector('.done').onclick = shut;
   function rows(esc) {
@@ -227,7 +230,7 @@ var Voice = (function () {
   }
   $('nmic').onclick = function () { if (busy) return close(); pending = null; listen(); };
   $('voice').onclick = close;
-  return { start: function (e) { env = e; if (who.on) waitName(false); }, hear: hear, heard: heard, trouble: trouble, rows: rows, open: open, called: called, close: close, clean: clean,
+  return { start: function (e) { env = e; if (who.on) waitName(false); }, hear: hear, heard: heard, trouble: trouble, rows: rows, open: open, called: called, face: face, close: close, clean: clean,
     ready: function () { if (busy && !pending) show('', name() + ' is listening…'); }, part: function (L) { if (busy && L[0]) show('“' + L[0] + '”', ''); },
     spoken: function () { if (!B.classList.contains('talk') || busy) return; if (pending) { listen(); return; } clearTimeout(gone); gone = setTimeout(close, 3500); } };
 })();

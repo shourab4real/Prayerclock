@@ -183,6 +183,10 @@ public class MainActivity extends Activity {
       }
       case "alarmAt": Wake.at(this, m.getLong("at")); break;
       case "ring": ring(m.optString("time"), m.optString("label")); break;
+      case "face": leave(() -> {
+        Intent i = Build.VERSION.SDK_INT >= 33 ? new Intent(android.provider.MediaStore.ACTION_PICK_IMAGES) : new Intent(Intent.ACTION_GET_CONTENT).addCategory(Intent.CATEGORY_OPENABLE);
+        try { startActivityForResult(i.setType("image/*"), 6); } catch (Exception e) { say("This tablet has no picture chooser."); }
+      }); break;
       case "code": code(m); break;
       case "ownerDone": owner = 0; break;
       case "bright":
@@ -282,6 +286,30 @@ public class MainActivity extends Activity {
     mayHear();
     dim();
     run("Alarms.stopped(" + snooze + ")");
+  }
+
+  /** The picture chosen for the assistant: a small square copy, kept with the clock's other settings. */
+  @Override protected void onActivityResult(int code, int result, Intent data) {
+    super.onActivityResult(code, result, data);
+    if (code != 6 || result != RESULT_OK || data == null || data.getData() == null) return;
+    Uri u = data.getData();
+    work.execute(() -> {
+      try {
+        Bitmap b = android.graphics.ImageDecoder.decodeBitmap(android.graphics.ImageDecoder.createSource(getContentResolver(), u), (d, info, s) -> {
+          int w = info.getSize().getWidth(), h = info.getSize().getHeight();
+          float z = Math.min(1, 440f / Math.min(w, h));
+          d.setTargetSize(Math.max(1, Math.round(w * z)), Math.max(1, Math.round(h * z)));
+          d.setAllocator(android.graphics.ImageDecoder.ALLOCATOR_SOFTWARE);
+        });
+        int n = Math.min(b.getWidth(), b.getHeight());
+        /* a little above the middle, where faces are */
+        Bitmap c = Bitmap.createBitmap(b, (b.getWidth() - n) / 2, (b.getHeight() - n) / 3, n, n);
+        java.io.ByteArrayOutputStream o = new java.io.ByteArrayOutputStream();
+        c.compress(Bitmap.CompressFormat.WEBP_LOSSY, 88, o);
+        String t = "Voice.face('data:image/webp;base64," + Base64.getEncoder().encodeToString(o.toByteArray()) + "')";
+        ui.post(() -> run(t));
+      } catch (Exception e) { android.util.Log.w("PrayerClock", "face", e); ui.post(() -> say("That picture could not be opened. Try another one.")); }
+    });
   }
 
   private JSONArray hints, names;
