@@ -60,8 +60,9 @@ jobs:
           export PATH=$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$ANDROID_HOME/cmdline-tools/latest/bin:$PATH
           I="system-images;android-34;google_apis;x86_64"
           (yes || true) | sdkmanager --install emulator "$I" > /dev/null
+          export ANDROID_AVD_HOME=$HOME/avd; mkdir -p $ANDROID_AVD_HOME
           echo no | avdmanager create avd -n tab -k "$I" -d "Nexus 10"
-          C=$(find $HOME -name config.ini -path '*tab.avd*' | head -1)
+          C=$ANDROID_AVD_HOME/tab.avd/config.ini
           printf 'hw.ramSize=4096\nhw.keyboard=yes\nhw.lcd.width=1920\nhw.lcd.height=1200\nhw.lcd.density=240\n' >> "$C"
           emulator -avd tab -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect > out-test/emulator.txt 2>&1 &
           timeout 500 adb wait-for-device shell 'while [ -z "$(getprop sys.boot_completed)" ]; do sleep 2; done'

@@ -40,12 +40,12 @@ clip 0 9 libx264 & sleep 6; shot 5-camera; sleep 9; shot 6-after
 clip 1 10 libx265 & clip 2 10 libx264 & sleep 8; shot 7-two; sleep 10
 running() { adb exec-out run-as home.prayerclock ls files/web | tr '\r\n' '  '; }
 note "screens at first: $(running)"
-cp /tmp/up2/* /tmp/up/; sleep 215; note "after an update: $(running)"; shot 8-updated
-cp /tmp/up3/* /tmp/up/; sleep 230; note "after a broken update: $(running) $(adb exec-out run-as home.prayerclock cat shared_prefs/updates.xml | tr -d '\n ')"; shot 9-after-broken
-cp /tmp/up4/* /tmp/up/; sleep 200; note "after an update signed by someone else: $(running)"
+cp /tmp/up2/* /tmp/up/; sleep 50; note "after an update: $(running)"; shot 8-updated
+cp /tmp/up3/* /tmp/up/; sleep 60; note "after a broken update: $(running) $(adb exec-out run-as home.prayerclock cat shared_prefs/updates.xml | tr -d '\n ')"; shot 9-after-broken
+cp /tmp/up4/* /tmp/up/; sleep 45; note "after an update signed by someone else: $(running)"
 adb shell appops set home.prayerclock REQUEST_INSTALL_PACKAGES allow
 adb shell cmd role add-role-holder android.app.role.HOME home.prayerclock
-cp /tmp/up5/* /tmp/up/; sleep 240; note "app version now: $(adb shell dumpsys package home.prayerclock | grep versionCode | tr -d '\r')"; shot 10-app-update
+cp /tmp/up5/* /tmp/up/; sleep 75; note "app version now: $(adb shell dumpsys package home.prayerclock | grep versionCode | tr -d '\r')"; shot 10-app-update
 note "on screen: $(adb shell dumpsys activity activities | grep -m1 -i ResumedActivity)"
 note "crashes: $(grep -c 'FATAL EXCEPTION' "$L")"
 adb shell dumpsys gfxinfo home.prayerclock | head -30 > "$O/gfx.txt"

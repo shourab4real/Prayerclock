@@ -45,7 +45,7 @@ public class MainActivity extends Activity {
   private int running;
   private boolean ready, front, night, checking;
   private float light = -1;
-  private long touched, checked;
+  private long touched, checked, gap = 180_000;
 
   @Override protected void onCreate(Bundle b) {
     super.onCreate(b);
@@ -75,7 +75,7 @@ public class MainActivity extends Activity {
   private void testing() {
     try {
       String set = getIntent().getStringExtra("set"), from = getIntent().getStringExtra("from");
-      if (from != null) Updater.from = from;
+      if (from != null) { Updater.from = from; gap = 15_000; }
       if (set == null) return;
       JSONObject o = new JSONObject(new String(Base64.getDecoder().decode(set), "UTF-8"));
       for (Iterator<String> i = o.keys(); i.hasNext(); ) { String k = i.next(); store.put(k, o.getString(k)); }
@@ -349,7 +349,7 @@ public class MainActivity extends Activity {
   // --- updates ---
 
   private final Runnable every = new Runnable() {
-    @Override public void run() { if (!front) return; long now = System.currentTimeMillis(); if (now - checked > 180_000) update(false); ui.postDelayed(this, 30_000); }
+    @Override public void run() { if (!front) return; long now = System.currentTimeMillis(); if (now - checked > gap) update(false); ui.postDelayed(this, Math.min(gap, 30_000)); }
   };
 
   private void update(boolean told) {
