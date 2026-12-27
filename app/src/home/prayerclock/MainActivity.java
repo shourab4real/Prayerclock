@@ -1,0 +1,403 @@
+package home.prayerclock;
+
+import android.app.Activity;
+import android.app.role.RoleManager;
+import android.content.Intent;
+import android.content.pm.ApplicationInfo;
+import android.content.pm.PackageInstaller;
+import android.content.pm.ResolveInfo;
+import android.content.res.Configuration;
+import android.graphics.Bitmap;
+import android.graphics.Color;
+import android.graphics.drawable.GradientDrawable;
+import android.net.Uri;
+import android.os.Build;
+import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.provider.Settings;
+import android.view.*;
+import android.webkit.*;
+import android.widget.*;
+import java.io.File;
+import java.util.*;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+/** The clock fills the tablet. The page draws it; this does what the page asks for and shows the cameras and YouTube over it. */
+public class MainActivity extends Activity {
+  private final Handler ui = new Handler(Looper.getMainLooper());
+  private final ExecutorService work = Executors.newSingleThreadExecutor();
+  private final Net net = new Net();
+  private FrameLayout root, cameras, tube;
+  private WebView web, tubeWeb;
+  private View tubeFull;
+  private Store store;
+  private Updater updater;
+  private Library library;
+  private Center center;
+  private final Map<Feed, Picture> pictures = new LinkedHashMap<>();
+  private List<Feed> onStage = new ArrayList<>();
+  private Feed opened;
+  private String camSetup = "";
+  private int running;
+  private boolean ready, front, night, checking;
+  private float light = -1;
+  private long touched, checked;
+
+  @Override protected void onCreate(Bundle b) {
+    super.onCreate(b);
+    getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+    getWindow().setStatusBarColor(Color.BLACK);
+    if (Build.VERSION.SDK_INT >= 27) { setShowWhenLocked(true); setTurnScreenOn(true); }
+    getWindow().getAttributes().layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
+    store = new Store(this);
+    updater = new Updater(this);
+    library = new Library(this);
+    center = new Center(this::stage);
+    if ((getApplicationInfo().flags & ApplicationInfo.FLAG_DEBUGGABLE) != 0) testing();
+    root = new FrameLayout(this);
+    root.setBackgroundColor(Color.BLACK);
+    cameras = new FrameLayout(this);
+    cameras.setBackgroundColor(Color.BLACK);
+    cameras.setVisibility(View.GONE);
+    cameras.setOnClickListener(v -> center.close());
+    root.addView(cameras, full());
+    setContentView(root);
+    /* make room for the keyboard */
+    root.setOnApplyWindowInsetsListener((v, i) -> { v.setPadding(0, 0, 0, i.getInsets(WindowInsets.Type.ime()).bottom); return i; });
+    load();
+  }
+
+  /** Only in the test build: start with given settings and look for updates on the test computer. */
+  private void testing() {
+    try {
+      String set = getIntent().getStringExtra("set"), from = getIntent().getStringExtra("from");
+      if (from != null) Updater.from = from;
+      if (set == null) return;
+      JSONObject o = new JSONObject(new String(Base64.getDecoder().decode(set), "UTF-8"));
+      for (Iterator<String> i = o.keys(); i.hasNext(); ) { String k = i.next(); store.put(k, o.getString(k)); }
+    } catch (Exception e) { android.util.Log.e("PrayerClock", "testing", e); }
+  }
+
+  private static FrameLayout.LayoutParams full() { return new FrameLayout.LayoutParams(-1, -1); }
+  private int dp(float v) { return Math.round(v * getResources().getDisplayMetrics().density); }
+
+  // --- the page ---
+
+  private void load() {
+    ready = false;
+    if (web != null) { root.removeView(web); web.destroy(); }
+    web = new WebView(this);
+    web.setBackgroundColor(Color.BLACK);
+    web.setOverScrollMode(View.OVER_SCROLL_NEVER);
+    web.setVerticalScrollBarEnabled(false);
+    web.setHorizontalScrollBarEnabled(false);
+    WebSettings s = web.getSettings();
+    s.setJavaScriptEnabled(true);
+    s.setDomStorageEnabled(true);
+    s.setAllowFileAccess(true);
+    s.setMediaPlaybackRequiresUserGesture(false);
+    s.setTextZoom(100);
+    web.setWebViewClient(new WebViewClient() {
+      @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) { return true; }
+      @Override public boolean onRenderProcessGone(WebView v, RenderProcessGoneDetail d) { root.removeView(v); v.destroy(); if (v == web) { web = null; load(); } return true; }
+    });
+    web.setWebChromeClient(new WebChromeClient() {
+      @Override public boolean onConsoleMessage(ConsoleMessage m) { android.util.Log.i("PrayerClock", m.message() + " " + m.lineNumber()); return true; }
+    });
+    web.addJavascriptInterface(new Port(), "ClockPort");
+    root.addView(web, 0, full());
+    try {
+      File d = updater.screens();
+      running = Integer.parseInt(d.getName());
+      web.loadUrl(Uri.fromFile(new File(d, "index.html")).toString());
+    } catch (Exception e) { android.util.Log.e("PrayerClock", "screens", e); }
+    WebView mine = web;
+    ui.postDelayed(() -> { if (mine == web && !ready && front) wrong("no answer"); }, 30000);
+  }
+
+  /** New screens that do not start are set aside, and the ones before come back. */
+  private void wrong(String why) {
+    android.util.Log.e("PrayerClock", "screens " + running + ": " + why);
+    if (updater.failed(running)) load();
+  }
+
+  private void run(String js) { if (web != null) web.evaluateJavascript(js, null); }
+  private static String q(String s) { return JSONObject.quote(s); }
+  private void say(String s) { run("window.PAD&&PAD.say&&PAD.say(" + q(s) + ")"); }
+
+  private final class Port {
+    @JavascriptInterface public String start() {
+      try { return new JSONObject().put("ip", Net.address()).put("saved", store.all()).put("version", updater.appVersion + "." + running).toString(); } catch (Exception e) { return "{\"saved\":{}}"; }
+    }
+    @JavascriptInterface public void post(String text) {
+      try {
+        JSONObject m = new JSONObject(text);
+        String act = m.getString("act");
+        if (act.equals("http")) net.fetch(m, (id, status, body, late) -> { String t = "PAD.reply(" + id + "," + status + ",'" + Base64.getEncoder().encodeToString(body) + "'," + late + ")"; ui.post(() -> run(t)); });
+        else if (act.equals("save")) store.put(m.getString("key"), m.getString("value"));
+        else ui.post(() -> { try { handle(act, m); } catch (Exception e) { android.util.Log.e("PrayerClock", act, e); } });
+      } catch (Exception e) { android.util.Log.e("PrayerClock", "message", e); }
+    }
+  }
+
+  private void handle(String act, JSONObject m) throws Exception {
+    switch (act) {
+      case "ready": ready = true; pushCameras(); break;
+      case "broken": if (!ready) wrong(m.optString("msg")); break;
+      case "youtube": tube(true); break;
+      case "bright":
+        if (m.has("v")) { light = (float) Math.min(1, Math.max(.02, m.getDouble("v"))); dim(); } else run("Watch.bright(" + (light >= 0 ? light : Settings.System.getInt(getContentResolver(), Settings.System.SCREEN_BRIGHTNESS, 128) / 255f) + ")");
+        break;
+      case "night": night = m.optBoolean("on"); center.night(night); dim(); break;
+      case "cams": setCameras(m); break;
+      case "camOpen": center.open(m.getInt("i")); break;
+      case "homeSet": run("Home.done(" + m.getInt("id") + ",'Apple Home does not work on this tablet.')"); break;
+      case "cal": calendar(); break;
+      case "calAsk": ask(Library.CALENDAR, 1); break;
+      case "photo": photo(m.optInt("w", 2000)); break;
+      case "photoAsk": ask(Library.PHOTOS, 2); break;
+      case "open": open(m); break;
+      case "settings": startActivity(m.optBoolean("all") ? new Intent(Settings.ACTION_SETTINGS) : new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + getPackageName()))); break;
+      case "pin": startLockTask(); break;
+      case "home":
+        RoleManager r = getSystemService(RoleManager.class);
+        if (r != null && r.isRoleAvailable(RoleManager.ROLE_HOME) && !r.isRoleHeld(RoleManager.ROLE_HOME)) startActivityForResult(r.createRequestRoleIntent(RoleManager.ROLE_HOME), 5);
+        else startActivity(new Intent(Settings.ACTION_HOME_SETTINGS));
+        break;
+      case "update": update(true); break;
+      default:
+    }
+  }
+
+  // --- light: full by day, almost dark at night, brighter again while a camera is on the screen ---
+
+  private void dim() {
+    WindowManager.LayoutParams p = getWindow().getAttributes();
+    boolean cam = !onStage.isEmpty();
+    p.screenBrightness = night ? cam ? Math.max(.35f, light) : .01f : light >= 0 ? light : WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE;
+    getWindow().setAttributes(p);
+  }
+
+  // --- calendar, photos, other apps ---
+
+  private void ask(String permission, int code) {
+    getSharedPreferences("asked", 0).edit().putBoolean(permission, true).apply();
+    requestPermissions(new String[] {permission}, code);
+  }
+  @Override public void onRequestPermissionsResult(int code, String[] p, int[] r) { if (code == 1) calendar(); else photo(getResources().getDisplayMetrics().widthPixels); }
+
+  private void calendar() {
+    String may = library.may(Library.CALENDAR);
+    if (!may.equals("ok")) { run("Faces.cal('" + may + "',[])"); return; }
+    work.execute(() -> { try { String t = "Faces.cal('ok'," + library.events() + ")"; ui.post(() -> run(t)); } catch (Exception e) { android.util.Log.w("PrayerClock", "calendar", e); } });
+  }
+  private void photo(int w) {
+    String may = library.may(Library.PHOTOS);
+    if (!may.equals("ok")) { run("Faces.photo('" + may + "','')"); return; }
+    work.execute(() -> { try { String p = library.photo(w), t = p == null ? "Faces.photo('none','')" : "Faces.photo('ok','" + p + "')"; ui.post(() -> run(t)); } catch (Exception e) { android.util.Log.w("PrayerClock", "photo", e); } });
+  }
+
+  private void open(JSONObject m) {
+    String name = m.optString("name").toLowerCase(Locale.ROOT);
+    JSONArray apps = m.optJSONArray("apps");
+    Intent go = null;
+    for (int i = 0; apps != null && i < apps.length() && go == null; i++) go = getPackageManager().getLaunchIntentForPackage(apps.optString(i));
+    if (go == null) for (ResolveInfo r : getPackageManager().queryIntentActivities(new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), 0))
+      if (String.valueOf(r.loadLabel(getPackageManager())).toLowerCase(Locale.ROOT).contains(name)) { go = getPackageManager().getLaunchIntentForPackage(r.activityInfo.packageName); break; }
+    if (go == null) go = new Intent(Intent.ACTION_VIEW, Uri.parse("market://search?c=apps&q=" + Uri.encode(name)));
+    center.close();
+    try { startActivity(go.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); } catch (Exception e) { say(m.optString("name") + " is not on this tablet."); }
+  }
+
+  // --- cameras ---
+
+  private void setCameras(JSONObject m) throws Exception {
+    String setup = m.optJSONArray("list") + m.optString("user") + "\n" + m.optString("pass"), pop = m.optString("pop", "always");
+    if (setup.equals(camSetup)) { center.pop(pop); return; }
+    camSetup = setup;
+    List<Feed> list = new ArrayList<>();
+    JSONArray l = m.getJSONArray("list");
+    Feed.Watcher w = new Feed.Watcher() {
+      public void look(Feed f, Feed.Look k) { ui.post(() -> { if (!center.feeds.contains(f)) return; center.changed(f); pushCameras(); }); }
+      public void remember(Feed f, boolean always) { getSharedPreferences("cameras", 0).edit().putBoolean(f.url, always).apply(); }
+    };
+    for (int i = 0; i < l.length(); i++) {
+      String u = l.getJSONObject(i).getString("url");
+      if (Center.home(u)) list.add(new Feed(i, l.getJSONObject(i).optString("name", "Camera"), u, m.optString("user"), m.optString("pass"), getSharedPreferences("cameras", 0).getBoolean(u, false), w));
+    }
+    center.set(list, pop);
+    if (front) center.run(true);
+    pushCameras();
+  }
+
+  private void pushCameras() {
+    try {
+      JSONArray a = new JSONArray();
+      for (Feed f : center.feeds) a.put(new JSONObject().put("id", f.id).put("look", f.look.name()));
+      run("window.Cams&&Cams.push(" + a + ")");
+    } catch (Exception e) { /* not possible */ }
+  }
+
+  /** The picture, or pictures when two cameras see something together, over the whole screen. */
+  private void stage(List<Feed> want, Feed open) {
+    boolean was = !onStage.isEmpty();
+    if (!want.equals(onStage) || open != opened) {
+      for (Picture p : pictures.values()) p.end();
+      pictures.clear();
+      cameras.removeAllViews();
+      LinearLayout column = new LinearLayout(this);
+      column.setOrientation(getResources().getConfiguration().orientation == Configuration.ORIENTATION_LANDSCAPE && want.size() > 1 ? LinearLayout.HORIZONTAL : LinearLayout.VERTICAL);
+      for (Feed f : want) {
+        FrameLayout pane = new FrameLayout(this);
+        Picture p = new Picture(this, f);
+        pictures.put(f, p);
+        pane.addView(p, full());
+        TextView words = text("", 20);
+        words.setTag("words");
+        words.setGravity(Gravity.CENTER);
+        words.setBackground(null);
+        pane.addView(words, new FrameLayout.LayoutParams(-1, -2, Gravity.CENTER));
+        FrameLayout.LayoutParams n = new FrameLayout.LayoutParams(-2, -2, Gravity.TOP | Gravity.START);
+        n.setMargins(dp(20), dp(20), 0, 0);
+        pane.addView(text(f.name, 18), n);
+        column.addView(pane, column.getOrientation() == LinearLayout.HORIZONTAL ? new LinearLayout.LayoutParams(0, -1, 1) : new LinearLayout.LayoutParams(-1, 0, 1));
+      }
+      cameras.addView(column, full());
+      if (open != null) {
+        TextView e = text("Open eufy app", 18);
+        e.setOnClickListener(v -> { try { open(new JSONObject("{\"name\":\"eufy\",\"apps\":[\"com.oceanwing.battery.cam\"]}")); } catch (Exception x) { /* not possible */ } });
+        FrameLayout.LayoutParams p = new FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM | Gravity.END);
+        p.setMargins(0, 0, dp(24), dp(24));
+        cameras.addView(e, p);
+      }
+      cameras.setVisibility(want.isEmpty() ? View.GONE : View.VISIBLE);
+    }
+    onStage = want;
+    opened = open;
+    for (Feed f : want) {
+      TextView t = ((View) pictures.get(f).getParent()).findViewWithTag("words");
+      t.setText(f.look == Feed.Look.live || f.look == Feed.Look.moving ? "" : f.look == Feed.Look.signIn ? "The camera did not accept the user name or password.\nCheck them in Settings, Camera links."
+          : f.look == Feed.Look.offline ? "The camera is not answering.\nCheck that this tablet is on the same Wi-Fi." : f.look == Feed.Look.connecting ? "Connecting…" : "Waiting for video.\nThis camera may only send it when it sees something move.");
+    }
+    if (was == want.isEmpty()) { dim(); covered(); }
+  }
+
+  private TextView text(String s, int size) {
+    TextView t = new TextView(this);
+    t.setText(s);
+    t.setTextSize(size);
+    t.setTextColor(0xffffd67f);
+    t.setPadding(dp(16), dp(9), dp(16), dp(9));
+    GradientDrawable g = new GradientDrawable();
+    g.setColor(0xcc221008);
+    g.setCornerRadius(dp(12));
+    t.setBackground(g);
+    return t;
+  }
+
+  private void covered() { run("window.Watch&&Watch.away(" + (tube != null || !onStage.isEmpty()) + ")"); }
+
+  // --- YouTube's own website, inside the clock ---
+
+  private static boolean youtube(Uri u) {
+    String h = String.valueOf(u.getHost()).toLowerCase(Locale.ROOT);
+    for (String a : new String[] {"youtube.com", "google.com", "youtu.be"}) if (h.equals(a) || h.endsWith("." + a)) return "https".equals(u.getScheme());
+    return false;
+  }
+
+  private void tube(boolean on) {
+    if (on == (tube != null)) return;
+    if (!on) {
+      tubeWeb.loadUrl("about:blank"); // stops the sound
+      root.removeView(tube);
+      tubeWeb.destroy();
+      tube = null; tubeWeb = null; tubeFull = null;
+    } else {
+      tube = new FrameLayout(this);
+      tube.setBackgroundColor(Color.BLACK);
+      tubeWeb = new WebView(this);
+      tubeWeb.setBackgroundColor(Color.BLACK);
+      tubeWeb.getSettings().setJavaScriptEnabled(true);
+      tubeWeb.getSettings().setDomStorageEnabled(true);
+      tubeWeb.getSettings().setMediaPlaybackRequiresUserGesture(false);
+      tubeWeb.setWebViewClient(new WebViewClient() {
+        @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) { return !youtube(r.getUrl()); }
+        @Override public boolean onRenderProcessGone(WebView v, RenderProcessGoneDetail d) { if (v == tubeWeb) { root.removeView(tube); v.destroy(); tube = null; tubeWeb = null; tubeFull = null; center.covered(false); covered(); } return true; }
+      });
+      tubeWeb.setWebChromeClient(new WebChromeClient() {
+        CustomViewCallback back;
+        @Override public void onShowCustomView(View v, CustomViewCallback c) { if (tube == null) return; tubeFull = v; back = c; tube.addView(v, tube.getChildCount() - 1, full()); }
+        @Override public void onHideCustomView() { if (tubeFull != null && tube != null) tube.removeView(tubeFull); tubeFull = null; if (back != null) back.onCustomViewHidden(); }
+      });
+      tube.addView(tubeWeb, full());
+      TextView c = text("Clock", 18);
+      c.setOnClickListener(v -> tube(false));
+      FrameLayout.LayoutParams p = new FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM | Gravity.START);
+      p.setMargins(dp(14), 0, 0, dp(14));
+      tube.addView(c, p);
+      root.addView(tube, full());
+      tubeWeb.loadUrl("https://www.youtube.com");
+    }
+    center.covered(on);
+    covered();
+  }
+
+  // --- updates ---
+
+  private final Runnable every = new Runnable() {
+    @Override public void run() { if (!front) return; long now = System.currentTimeMillis(); if (now - checked > 180_000) update(false); ui.postDelayed(this, 30_000); }
+  };
+
+  private void update(boolean told) {
+    if (checking) return;
+    checking = true;
+    checked = System.currentTimeMillis();
+    new Thread(() -> {
+      String r = updater.check();
+      ui.post(() -> {
+        checking = false;
+        if (r.equals("web")) swap(told);
+        else if (told) say(r.isEmpty() ? "The clock is up to date." : r.equals("app") ? "Installing the update…" : r);
+      });
+    }, "update").start();
+  }
+
+  /** New screens are shown when nobody is using the clock. */
+  private void swap(boolean now) {
+    if (!now && (System.currentTimeMillis() - touched < 20_000 || tube != null || !onStage.isEmpty())) { ui.postDelayed(() -> swap(false), 5000); return; }
+    load();
+  }
+
+  @Override protected void onNewIntent(Intent i) {
+    super.onNewIntent(i);
+    if ("installed".equals(i.getAction())) {
+      if (i.getIntExtra(PackageInstaller.EXTRA_STATUS, 0) == PackageInstaller.STATUS_PENDING_USER_ACTION) {
+        Intent ask = i.getParcelableExtra(Intent.EXTRA_INTENT);
+        if (ask != null) startActivity(ask);
+      } else android.util.Log.w("PrayerClock", "install " + i.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE));
+    } else if (Intent.ACTION_MAIN.equals(i.getAction()) && i.hasCategory(Intent.CATEGORY_HOME)) { tube(false); center.close(); run("window.Faces&&Faces.close()"); }
+  }
+
+  // --- the screen ---
+
+  @Override public boolean dispatchTouchEvent(MotionEvent e) { touched = System.currentTimeMillis(); return super.dispatchTouchEvent(e); }
+  @Override public void onWindowFocusChanged(boolean on) {
+    super.onWindowFocusChanged(on);
+    if (!on) return;
+    getWindow().setDecorFitsSystemWindows(false);
+    WindowInsetsController c = getWindow().getInsetsController();
+    if (c != null) { c.setSystemBarsBehavior(WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE); c.hide(WindowInsets.Type.systemBars()); }
+  }
+  @Override protected void onStart() { super.onStart(); front = true; center.run(true); run("window.PAD&&(PAD.ip=" + q(Net.address()) + ",PAD.awake&&PAD.awake())"); if (web != null) web.onResume(); ui.removeCallbacks(every); ui.postDelayed(every, 5000); }
+  @Override protected void onStop() { super.onStop(); front = false; center.run(false); store.flush(); if (web != null) web.onPause(); if (tubeWeb != null) tubeWeb.onPause(); }
+  @Override protected void onResume() { super.onResume(); if (tubeWeb != null) tubeWeb.onResume(); }
+  @Override protected void onDestroy() { super.onDestroy(); center.clear(); if (web != null) { web.destroy(); web = null; } if (tubeWeb != null) tubeWeb.destroy(); }
+  @Override public void onConfigurationChanged(Configuration c) { super.onConfigurationChanged(c); }
+  @Override @SuppressWarnings("deprecation") public void onBackPressed() {
+    if (tubeWeb != null) { if (tubeWeb.canGoBack()) tubeWeb.goBack(); else tube(false); } else if (!onStage.isEmpty()) center.close(); else run("window.Faces&&Faces.close()");
+  }
+}

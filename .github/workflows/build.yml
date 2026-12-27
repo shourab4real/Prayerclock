@@ -1,0 +1,76 @@
+name: Build
+on:
+  push:
+    branches: [main, test]
+permissions:
+  contents: write
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  release:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Build, sign and publish
+        env:
+          KEY: ${{ secrets.SIGNING_KEY }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ -z "$KEY" ]; then echo "::warning::SIGNING_KEY is not set yet, so nothing was published."; exit 0; fi
+          export JAVA_HOME=$JAVA_HOME_17_X64 PATH=$JAVA_HOME_17_X64/bin:$PATH
+          echo "$KEY" | tr -d ' \n\r' | base64 -d > "$RUNNER_TEMP/k.p12"
+          tools/build.sh out "$RUNNER_TEMP/k.p12"
+          V=v$(git rev-list --count HEAD)
+          gh release create "$V" out/* --title "PrayerClock $V" --notes "$(git log -1 --format=%s)" --latest
+  test:
+    if: github.ref == 'refs/heads/test'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Build the test versions
+        run: |
+          mkdir -p out-test
+          export JAVA_HOME=$JAVA_HOME_17_X64 PATH=$JAVA_HOME_17_X64/bin:$PATH
+          mk() { keytool -genkeypair -keystore $1 -storetype PKCS12 -storepass prayerclock -alias clock -keyalg RSA -keysize 2048 -validity 9999 -dname CN=test; }
+          mk /tmp/k.p12; mk /tmp/other.p12
+          export APP_VERSION=1000
+          (
+            set -e
+            WEB_VERSION=1000 tools/build.sh out-debug /tmp/k.p12 debug
+            WEB_VERSION=1001 tools/build.sh /tmp/up2 /tmp/k.p12 debug
+            cp web/prayer.js /tmp/p.js; echo 'null.x;' > web/prayer.js
+            WEB_VERSION=1002 tools/build.sh /tmp/up3 /tmp/k.p12 debug
+            cp /tmp/p.js web/prayer.js
+            WEB_VERSION=1003 tools/build.sh /tmp/up4 /tmp/other.p12 debug
+            APP_VERSION=1001 WEB_VERSION=1004 tools/build.sh /tmp/up5 /tmp/k.p12 debug
+          ) 2>&1 | tee out-test/build.txt
+          test ${PIPESTATUS[0]} = 0
+      - name: Run on a virtual tablet
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules; sudo udevadm trigger --name-match=kvm
+          sudo apt-get -qq update; sudo apt-get -qq install -y ffmpeg > /dev/null
+          export PATH=$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$ANDROID_HOME/cmdline-tools/latest/bin:$PATH
+          I="system-images;android-34;google_apis;x86_64"
+          (yes || true) | sdkmanager --install emulator "$I" > /dev/null
+          echo no | avdmanager create avd -n tab -k "$I" -d "Nexus 10"
+          C=$(find $HOME -name config.ini -path '*tab.avd*' | head -1)
+          printf 'hw.ramSize=4096\nhw.keyboard=yes\nhw.lcd.width=1920\nhw.lcd.height=1200\nhw.lcd.density=240\n' >> "$C"
+          emulator -avd tab -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect > out-test/emulator.txt 2>&1 &
+          timeout 500 adb wait-for-device shell 'while [ -z "$(getprop sys.boot_completed)" ]; do sleep 2; done'
+          sleep 15
+          timeout 2400 bash tools/test.sh > out-test/steps.txt 2>&1
+      - name: Keep the results
+        if: always()
+        run: |
+          cp -r out-test /tmp/results; cd /tmp/results
+          git init -q -b test-results; git add -A
+          git -c user.name=test -c user.email=test@localhost commit -qm "Results for ${{ github.sha }}"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" test-results
