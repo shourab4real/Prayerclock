@@ -14,7 +14,7 @@ var Voice = (function () {
   function hearing(v) { busy = v; B.classList.toggle('hearing', v); $('nmic').className = v ? 'on' : ''; }
   function show(h, a) { B.classList.add('talk'); $('vn').textContent = who.name; $('vh').textContent = h; $('va').textContent = a; $('va').className = a.length > 90 ? 'long' : ''; }
   function close() { clearTimeout(gone); if (busy || B.classList.contains('talk')) PAD.send({ act: 'hush' }); hearing(false); pending = null; tail = null; tone = false; clearTimeout(still); B.classList.remove('talk'); }
-  function listen() { clearTimeout(gone); if (!pending) first = true; Watch.up(); hearing(true); show('', pending ? pending.ask : name() + ' is listening…'); PAD.send({ act: 'listen', hints: hints() }); clearTimeout(gone); gone = setTimeout(close, who.on ? 8000 : 25000); }
+  function listen() { doubt = false; clearTimeout(gone); if (!pending) first = true; Watch.up(); hearing(true); show('', pending ? pending.ask : name() + ' is listening…'); PAD.send({ act: 'listen', hints: hints() }); clearTimeout(gone); gone = setTimeout(close, who.on ? 8000 : 25000); }
   /* it did what was asked: say a short OK at once, and show the rest */
   function did(h, a, more) { first = false; hearing(false); pending = null; show(h, a); clearTimeout(gone); speak(ok().trim() + (more ? ' ' + more : '')); gone = setTimeout(close, 9000); return true; }
   function speak(a) { PAD.send({ act: 'speak', text: human(a) }); }
@@ -35,7 +35,7 @@ var Voice = (function () {
   var P = [['Fajr', /\b(fajr|fajar|fajer|fudger|fudge|fager|badger|budger|fudger's|major)\b/], ['Sunrise', /\bsun ?rise\b/], ['Dhuhr', /\b(dhuhr|duhr|dhur|zuhr|zuhur|zohr|zohar|thuhr|duhur|dora|door|juhr|doer|dore|dhuhur|the hur|jumm?ah?|juma|friday prayer)\b/], ['Asr', /\b(asr|asar|asser|usher|answer|azure|a sir|us are|osser|assur|other)\b/], ['Maghrib', /\b(maghrib|magrib|maghreb|my grip|mughrib|my crib|migrib|mc?grib|mag rib|mogrib|mugrib|magreb|maverick|married|margaret|mary|microbe|mud grip)\b/], ['Isha', /\b(isha|esha|asia|aisha|usha|issa|eesha|e shot|ish?ah)\b/]];
   var N = { a: 1, an: 1, one: 1, two: 2, to: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12, thirteen: 13, fourteen: 14, fifteen: 15, sixteen: 16, seventeen: 17, eighteen: 18, nineteen: 19, twenty: 20, thirty: 30, forty: 40, fifty: 50, sixty: 60, ninety: 90 };
   function digits(t) { return t.replace(/\b(twenty|thirty|forty|fifty)[ -](one|two|three|four|five|six|seven|eight|nine)\b/g, function (_, a, b) { return N[a] + N[b]; }).replace(/\b(one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|ninety)\b/g, function (w) { return N[w]; }); }
-  function clean(t) { return ' ' + digits(String(t).toLowerCase().replace(/\b([ap])\.? ?m\b\.?/g, '$1m').replace(/l\.? ?e\.? ?d\b\.?/g, 'led').replace(/[’']/g, '').replace(/[^a-z0-9:%. ]/g, ' ').replace(/\.(?!\d)/g, ' ')).replace(/\s+/g, ' ').trim() + ' '; }
+  function clean(t) { return ' ' + digits(String(t).toLowerCase().replace(/\b([ap])\.? ?m\b\.?/g, '$1m').replace(/l\.? ?e\.? ?d\b\.?/g, 'led').replace(/[’']/g, '').replace(/[^a-z0-9:%. ]/g, ' ').replace(/\.(?!\d)/g, ' ')).replace(/\s+/g, ' ').trim().replace(/^(one|win|wen|went) (is|s)\b/, 'when is') + ' '; }
   function part(w) { return w.replace(/(.{3,})s$/, '$1'); }
   function parts(n) { return clean(n).trim().split(' ').map(part).filter(Boolean); }
   function list(L, or) { return L.length < 2 ? L.join('') : L.slice(0, -1).join(', ') + (or ? ' or ' : ' and ') + L[L.length - 1]; }
@@ -182,7 +182,7 @@ var Voice = (function () {
     if (!B.classList.contains('talk')) return; L = (L || []).filter(Boolean); hearing(false); var p = pending; pending = null; miss = ''; if (!L.length) return trouble('quiet');
     /* the tablet gives a few guesses at what was said; use the first one that makes sense */
     for (var i = 0; i < L.length; i++) { var t = clean(L[i]), h = '“' + L[i] + '”'; if (p && p.go(h, t) !== false) return; if (act(h, t, L[i]) !== false) return; }
-    if (doubt && !miss) return close();
+    if (doubt && !miss) { doubt = false; return close(); }
     answer('“' + L[0] + '”', miss || 'Sorry' + (who.me ? ', ' + who.me : '') + '. I did not get that. Try: turn off the lights, when is Maghrib, set an alarm, or play something on YouTube.', null, miss || 'Sorry, I didn\'t get that.');
   }
   function trouble(k) {
@@ -208,7 +208,7 @@ var Voice = (function () {
   function commit(early) {
     clearTimeout(still); var t = (tail || '').trim(); tail = null; tone = false; calledAt = early === true ? 0 : Date.now(); if (t) return hear([t]);
     /* it sounded like its name, but the words say it was ordinary talk */
-    if (doubt && said.split(' ').length > 4) return close();
+    if (doubt && said.split(' ').length > 4) return close(); doubt = false;
     /* only its name: answer, then listen */
     hearing(false); var a = yes_(); show('', a); first = false; pending = { ask: a, go: function () { return false; } }; clearTimeout(gone); gone = setTimeout(close, 9000); speak(a);
   }
@@ -225,7 +225,7 @@ var Voice = (function () {
     if (teach || busy || !$('agent').hidden || PAD.mute) return; if (B.classList.contains('talk')) { clearTimeout(gone); pending = null; }
     if (tail !== null) return; tone = true; doubt = true; said = ''; tail = ''; calledAt = 0; clearTimeout(gone); clearTimeout(still); Watch.up(); hearing(true); show('', name() + ' is listening…'); still = setTimeout(commit, 6000);
   }
-  function silent() { if (tone && tail !== null && !tail.trim()) { clearTimeout(still); still = setTimeout(commit, said ? 350 : 1100); } }
+  function silent() { if (tone && tail !== null && !tail.trim()) { clearTimeout(still); still = setTimeout(commit, said ? 350 : 800); } }
   function heard(L, end) {
     if (teach || !$('agent').hidden || busy && tail === null) return; L = (L || []).filter(Boolean);
     /* already acted on this sentence before it was finished */
@@ -251,7 +251,7 @@ var Voice = (function () {
   function got(ok, talk) {
     if (!teach || talk !== teach.n >= 5) return; if (!ok) return ask3(true);
     if (++teach.n === 5) PAD.send({ act: 'teach', step: 'talk' }); if (teach.n < 8) return ask3();
-    $('tt').textContent = 'Learning your voice…'; $('th').textContent = 'This takes a few seconds.'; $('tskip').hidden = true; PAD.send({ act: 'teach', step: 'learn' });
+    $('tt').textContent = 'Learning your voice…'; $('th').textContent = 'This can take up to a minute.'; $('tskip').hidden = true; PAD.send({ act: 'teach', step: 'learn' });
   }
   function learned(ok) {
     if (!teach) { PAD.taught = ok || PAD.taught; return; } if (!ok) { teach = { n: 0 }; $('tskip').hidden = false; ask3(true); return PAD.send({ act: 'teach', step: 'name' }); }

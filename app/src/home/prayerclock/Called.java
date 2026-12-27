@@ -12,7 +12,7 @@ import java.util.Random;
 /** Knows the sound of its owner saying "Hey ..." and its name. It learns from five recordings and three ordinary sentences,
     practises them as if said across the room and over noise, and keeps only the numbers it learned, not the recordings. */
 final class Called {
-  static final double SURE = 3.2, MAYBE = 1.2;
+  static final double SURE = 2.6, MAYBE = 1.2;
   private static final int[] BACK = {0, 3, 6};
   private static final int N = Sound.OUT * BACK.length;
   private final Sound.Numbers numbers;
