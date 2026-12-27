@@ -10,7 +10,10 @@ import sys,json,base64
 d=json.loads(base64.b64decode(sys.argv[1]));d['agent']=json.dumps({'name':'Noor','me':'Sho','on':True,'as':[],'voice':''});print(base64.b64encode(json.dumps(d).encode()).decode())
 P
 )
-js 'PAD.mic=true;Voice.open();aname.value="Noor";ame.value="Sho";agform.requestSubmit();1' 6; shot 50-words; taptext 'Download'; sleep 90; shot 51-downloaded; js 'agent.querySelector(".done").click();1' 1
+adb shell am force-stop home.prayerclock; sleep 2
+adb shell am start -W -n home.prayerclock/.MainActivity --es set "$S2" --es from http://10.0.2.2:8000/ --es pcm talk.pcm; sleep 12
+js 'PAD.send({act:"waitName",on:true,ask:true,names:["Hey Noor"]});1' 22; shot 50-words
+for i in 1 2 3; do taptext 'Download' && break; sleep 3; done; sleep 100; shot 51-downloaded
 adb shell am force-stop home.prayerclock; sleep 2
 adb shell am start -W -n home.prayerclock/.MainActivity --es set "$S2" --es from http://10.0.2.2:8000/ --es pcm talk.pcm; sleep 14
 js 'Kasa.set=function(d,on,done){console.log("SWITCH "+d.name+" "+on);d.on=on;setTimeout(function(){done(null)},300)};["heard","hear","part","spoken","trouble","voices"].forEach(function(k){var f=Voice[k];Voice[k]=function(a,b){console.log(k+" "+JSON.stringify(a)+" "+b);return f(a,b)}});var s=PAD.send;PAD.send=function(m){if(/speak|listen|alarmAt|hush/.test(m.act))console.log("SEND "+JSON.stringify(m).slice(0,120));s(m)};1' 1
