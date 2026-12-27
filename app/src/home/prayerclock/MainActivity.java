@@ -141,7 +141,7 @@ public class MainActivity extends Activity {
 
   private final class Port {
     @JavascriptInterface public String start() {
-      try { return new JSONObject().put("ip", Net.address()).put("saved", store.all()).put("version", updater.appVersion + "." + running).put("pinned", pinned()).put("code", code.set()).toString(); } catch (Exception e) { return "{\"saved\":{}}"; }
+      try { return new JSONObject().put("ip", Net.address()).put("saved", store.all()).put("version", updater.appVersion + "." + running).put("pinned", pinned()).put("code", code.set()).put("mic", checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) == android.content.pm.PackageManager.PERMISSION_GRANTED).toString(); } catch (Exception e) { return "{\"saved\":{}}"; }
     }
     @JavascriptInterface public void post(String text) {
       try {
@@ -371,8 +371,8 @@ public class MainActivity extends Activity {
     requestPermissions(new String[] {permission}, code);
   }
   @Override public void onRequestPermissionsResult(int code, String[] p, int[] r) {
-    if (code == 4) { if (r.length > 0 && r[0] == android.content.pm.PackageManager.PERMISSION_GRANTED) { voice.wait_(waits, names); mayHear(); } else run("Voice.trouble('may')"); }
-    else if (code == 3) { if (r.length > 0 && r[0] == android.content.pm.PackageManager.PERMISSION_GRANTED) voice.listen(hints); else run("Voice.trouble('may')"); }
+    if (code == 4) { if (r.length > 0 && r[0] == android.content.pm.PackageManager.PERMISSION_GRANTED) { run("PAD.mic=true"); voice.wait_(waits, names); mayHear(); } else run("Voice.trouble('may')"); }
+    else if (code == 3) { if (r.length > 0 && r[0] == android.content.pm.PackageManager.PERMISSION_GRANTED) run("Voice.allowed()"); else run("Voice.trouble('may')"); }
     else if (code == 1) calendar(); else photo(getResources().getDisplayMetrics().widthPixels); }
 
   private void calendar() {

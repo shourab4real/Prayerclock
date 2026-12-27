@@ -228,9 +228,9 @@ var Voice = (function () {
   function rows(esc) {
     return [['Assistant’s name', esc(name()), open], ['What it calls you', esc(who.me || 'Not set'), open], ['Wait for “Hey ' + esc(name()) + '”', who.on ? 'On' : 'Off', function () { who.on = !who.on; keep(); waitName(true); }]];
   }
-  $('nmic').onclick = function () { if (busy) return close(); pending = null; listen(); };
+  $('nmic').onclick = function () { if (busy) return close(); pending = null; if (!PAD.mic) return PAD.send({ act: 'listen', hints: [] }); /* the tablet asks first */ listen(); };
   $('voice').onclick = close;
-  return { start: function (e) { env = e; if (who.on) waitName(false); }, hear: hear, heard: heard, trouble: trouble, rows: rows, open: open, called: called, face: face, close: close, clean: clean,
+  return { start: function (e) { env = e; if (who.on) waitName(false); }, hear: hear, heard: heard, trouble: trouble, rows: rows, open: open, called: called, face: face, allowed: function () { PAD.mic = true; setTimeout(listen, 400); }, close: close, clean: clean,
     ready: function () { if (busy && !pending) show('', name() + ' is listening…'); }, part: function (L) { if (busy && L[0]) show('“' + L[0] + '”', ''); },
     spoken: function () { if (!B.classList.contains('talk') || busy) return; if (pending) { listen(); return; } clearTimeout(gone); gone = setTimeout(close, 3500); } };
 })();
