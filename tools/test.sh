@@ -41,8 +41,9 @@ if [ "$W" -lt "$H" ]; then t=$W; W=$H; H=$t; fi
 sw() { adb shell input swipe $((W*$1/100)) $((H*$2/100)) $((W*$3/100)) $((H*$4/100)) 250; sleep 2; }
 js() { adb shell "am start -n home.prayerclock/.MainActivity --es js '$1'" > /dev/null; sleep ${2:-2}; }
 F='document.body.dataset.face+" "+faces.scrollLeft+" "+innerWidth+"x"+innerHeight+" "+(window.log||"")'
-js 'window.log="";["touchstart","touchend","touchcancel","scroll"].forEach(function(t){document.addEventListener(t,function(e){log+=t[5]+(e.touches&&e.touches[0]?Math.round(e.touches[0].clientX)+","+Math.round(e.touches[0].clientY)+e.target.id:"")+" "},{capture:true,passive:true})});1'
-sw 80 10 20 10; js "$F"; sw 80 85 20 85 600; js "$F"
+js 'window.log="";faces.addEventListener("scroll",function(){log+=Math.round(faces.scrollLeft)+" "});["touchstart","touchend","touchcancel"].forEach(function(t){document.addEventListener(t,function(e){log+=t.slice(5)+Math.round(performance.now()%1e5)+" "},{capture:true,passive:true})});var o=faces.scrollTo.bind(faces);faces.scrollTo=function(x){log+="TO"+x.left+x.behavior+" ";o(x)};1'
+sw 80 10 20 10 1500; js "$F"; sw 80 85 20 85 400; js "$F"; js 'fire.pause();document.body.classList.add("plain");1'; sw 80 10 20 10 1500; js "$F"; sw 80 85 20 85 300; js "$F"; js 'JSON.stringify([getComputedStyle(faces).scrollSnapType,faces.scrollWidth,faces.clientWidth,navigator.userAgent])'
+[ -f tools/quick ] && exit 0
 js 'Faces.to("mod")' 4; shot 2-modular; js 'Faces.to("switch")' 4; shot 3-switches
 adb shell input tap $((W/2)) $((H/2)); sleep 3; shot 4-tapped; js "$F"
 js 'var t=[],n=0,q=performance.now();requestAnimationFrame(function f(x){t.push(x-q);q=x;if(++n<120)requestAnimationFrame(f);else window.fps=t.slice(5).reduce(function(a,b){return a+b})/115});1' 12; js 'window.fps'
@@ -59,7 +60,7 @@ adb shell appops set home.prayerclock SYSTEM_ALERT_WINDOW allow
 cp /tmp/up5/* /tmp/up/; sleep 75; note "app version now: $(adb shell dumpsys package home.prayerclock | grep versionCode | tr -d '\r')"; shot 10-app-update
 note "on screen: $(adb shell dumpsys activity activities | grep -m1 -i ResumedActivity)"
 adb shell am start -W -n home.prayerclock/.MainActivity; sleep 8; sw 50 4 50 60; shot 11-panel; sw 50 60 50 10
-adb shell reboot; sleep 5; timeout 200 adb wait-for-device shell 'while [ -z "$(getprop sys.boot_completed)" ]; do sleep 2; done'; sleep 120; adb logcat -d -v time | grep -iE 'PrayerClock|background activity' | tail -20 > $O/boot.txt; shot 12-after-restart; note "after a restart: $(adb shell dumpsys activity activities | grep -m1 -i ResumedActivity)"
+adb shell appops write-settings; adb shell reboot; sleep 5; timeout 200 adb wait-for-device shell 'while [ -z "$(getprop sys.boot_completed)" ]; do sleep 2; done'; sleep 120; adb logcat -d -v time | grep -iE 'PrayerClock|background activity' | tail -20 > $O/boot.txt; shot 12-after-restart; note "after a restart: $(adb shell dumpsys activity activities | grep -m1 -i ResumedActivity)"
 note "crashes: $(grep -c 'FATAL EXCEPTION' "$L")"
 adb shell dumpsys gfxinfo home.prayerclock | head -30 > "$O/gfx.txt"
 exit 0
