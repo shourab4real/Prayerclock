@@ -252,6 +252,8 @@
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(drawSwitches);
   Cams.start({ say: say, draw: drawSwitches, closed: function () { size(); if (open) rows(); } });
   Faces.start({ say: say, place: function () { return CITIES[cfg.city] || CITIES[0]; }, look: refresh }); size(); draw(true); update(); PAD.send({ act: 'ready' });
+  /* the tablet's battery, in the corner */
+  PAD.battery = function (n, plug) { var b = $('batt'); b.hidden = false; b.className = (plug ? 'plug' : '') + (n <= 15 && !plug ? ' low' : ''); b.firstChild.textContent = n + '%'; b.querySelector('.f').setAttribute('width', Math.max(2, 35 * n / 100)); b.setAttribute('aria-label', 'Battery ' + n + ' percent' + (plug ? ', charging' : '')); PAD.level = n; };
   PAD.say = say; /* messages from the app */
   PAD.pin = function (on, code) { if (PAD.pinned === on && PAD.code === code) return; PAD.pinned = on; PAD.code = code; document.body.classList.toggle('pinned', on); if (on && open && !Lock.fresh()) $('settings').querySelector('.done').click(); if (open) rows(); Faces.redo(); drawSwitches(); PAD.send({ act: 'cal' }); };
   document.body.classList.toggle('pinned', !!PAD.pinned);

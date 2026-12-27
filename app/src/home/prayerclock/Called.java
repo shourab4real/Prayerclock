@@ -58,13 +58,13 @@ final class Called {
     int a = 0, b = n;
     while (a < b && m[a] < low) a++;
     while (b > a && m[b - 1] < low) b--;
-    return b - a < 20 || top < 40 || top < o[n / 10] * 3 ? null : new int[] {a * 160, b * 160};
+    return b - a < 20 || top < 12 || top < o[n / 10] * 3 ? null : new int[] {a * 160, b * 160};
   }
   /** Good enough to learn a name from: one short call, not a sentence and not a click. */
   static boolean name(short[] x) { int[] w = words(x); return w != null && w[1] - w[0] > 16000 * .35 && w[1] - w[0] < 16000 * 2.1; }
 
   /** The recording as it would sound in another place. how: loudness, how far above the noise (dB), echo (seconds), echo strength. */
-  private static final double[][] PLACES = {{2500, 28, .15, .1}, {400, 14, .45, 1}, {1200, 9, .3, .35}, {1500, 20, .25, .25}};
+  private static final double[][] PLACES = {{2500, 28, .15, .1}, {400, 14, .45, 1}, {1200, 9, .3, .35}, {1500, 20, .25, .25}, {500, 5, .4, .8}, {300, 9, .5, 1.3}};
   private static short[] place(short[] x, int from, int to, double[] how, Random r) {
     int n = to - from, echo = (int) (16000 * how[2]), pre = 14400;
     double[] y = new double[n + echo];

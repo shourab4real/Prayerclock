@@ -15,18 +15,22 @@ final class Feed implements Runnable {
   interface Screen { void frame(Rtsp.Frame f); }
 
   static long CLIP = 200; // longer than any clip, in seconds
+  private static final long AGAIN = 6_000; // without video this long, connect anew
+  private int pieces;
   final int id;
   final String name, url;
   private final String user, pass;
   private final Watcher watcher;
   volatile Look look = Look.connecting;
+  volatile String note = ""; // what happened last, in words
+  private volatile long seen; // the last video, time of day
   private volatile boolean stopped = true;
   private volatile Socket socket;
   private Thread thread;
   /** True for a camera that sends video all the time, so "video started" does not mean motion. */
   private boolean always;
   private Rtsp.MotionGuess guess;
-  private long lastFrame, firstFrame;
+  private long lastFrame, firstFrame, lastEver;
   private boolean fresh, wasRunning;
   private int bytes;
   private Look end;
@@ -37,6 +41,12 @@ final class Feed implements Runnable {
 
   Feed(int id, String name, String url, String user, String pass, boolean always, Watcher w) {
     this.id = id; this.name = name; this.url = url; this.user = user; this.pass = pass; this.always = always; watcher = w;
+  }
+
+  /** For the owner: the address without the sign-in, the last answer, and the last video. */
+  String about() {
+    String at = seen == 0 ? "No video has come from it yet." : "Last video: " + java.text.DateFormat.getTimeInstance(java.text.DateFormat.SHORT).format(new java.util.Date(seen)) + ".";
+    return url.replaceFirst("rtsp://([^@/]*@)?", "") + (note.isEmpty() ? "" : ": " + note) + ".\n" + (seen == 0 && pieces > 0 ? "Video is coming (" + pieces + " pieces) but there is no whole picture yet." : at);
   }
 
   synchronized void start() {
@@ -66,7 +76,7 @@ final class Feed implements Runnable {
     Thread me = Thread.currentThread();
     while (!stopped && thread == me) {
       end = Look.offline; wait = 5;
-      try { talk(); } catch (Exception e) { /* tried again below */ }
+      try { talk(); } catch (Exception e) { note = e instanceof java.net.ConnectException ? "it refused the connection" : e instanceof SocketTimeoutException ? "nothing answers at this address" : String.valueOf(e.getMessage()); }
       synchronized (lock) { recent.clear(); }
       fresh = false; firstFrame = 0;
       if (stopped || thread != me) return;
@@ -86,28 +96,34 @@ final class Feed implements Runnable {
       s.setTcpNoDelay(true);
       s.setSoTimeout(250);
       boolean[] over = {false};
+      Rtsp[] mine = {null};
       Rtsp r = new Rtsp(url, user, pass, new Rtsp.Events() {
         public void send(byte[] d) { try { s.getOutputStream().write(d); } catch (Exception e) { over[0] = true; } }
-        public void playing() { say(Look.waiting); }
+        public void playing() { note = "connected, and waiting for it to send video"; say(Look.waiting); }
         public void frame(Rtsp.Frame f) { got(f); }
         public void failed(Rtsp.Problem p) {
           over[0] = true;
+          note = "it said: " + mine[0].said;
           /* asking again and again with a wrong password could lock the camera's sign-in */
           if (p == Rtsp.Problem.SIGN_IN) { end = Look.signIn; wait = 600; } else if (p == Rtsp.Problem.NO_VIDEO) { end = Look.noVideo; wait = 2; } else wait = 3;
         }
       });
+      mine[0] = r;
       r.start();
       byte[] b = new byte[65536];
       while (!stopped && !over[0]) {
         try {
           int n = s.getInputStream().read(b);
-          if (n < 0) { end = Look.noVideo; wait = 1.5; return; }
+          if (n < 0) { note = "it closed the connection after " + r.said; end = Look.noVideo; wait = 1.5; return; }
           r.take(b, n);
         } catch (SocketTimeoutException e) { /* nothing for a moment */ }
         long t = now();
         if (over[0] || t - tick < 1000) continue;
         tick = t; ticks++;
-        if (!r.playing) { if (t - began > 12000) return; continue; }
+        if (!r.playing) { if (t - began > 12000) { note = "it stopped answering after " + r.said; return; } continue; }
+        /* some base stations send a clip only to those who asked after it began: ask again now and then */
+        pieces = r.packets;
+        if (t - Math.max(began, lastFrame) > AGAIN) { end = Look.waiting; wait = .2; break; }
         if (ticks % 20 == 0) r.keepAlive();
         if ((System.nanoTime() - r.heard) / 1_000_000_000L > 65) return;
         second(t, began);
@@ -120,7 +136,7 @@ final class Feed implements Runnable {
     long quiet = t - lastFrame;
     if (always) {
       guess.second(bytes);
-      if (lastFrame > 0 && quiet > 60000) learn(false);
+      if (lastEver > 0 && t - lastEver > 60000) learn(false);
     } else if (firstFrame > 0) {
       if (quiet > 3000) { firstFrame = 0; synchronized (lock) { recent.clear(); } }
       else if (t - firstFrame > CLIP * 1000) learn(true);
@@ -137,7 +153,8 @@ final class Feed implements Runnable {
   private void learn(boolean on) { always = on; guess = new Rtsp.MotionGuess(); watcher.remember(this, on); }
 
   private void got(Rtsp.Frame f) {
-    lastFrame = now();
+    lastFrame = lastEver = now();
+    seen = System.currentTimeMillis();
     /* video that was already running at the first connection is not taken for motion */
     if (firstFrame == 0) { firstFrame = lastFrame; wasRunning = fresh; fresh = false; }
     if (!f.key) bytes += f.bytes();

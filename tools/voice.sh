@@ -33,3 +33,6 @@ for i in $(seq 30); do grep -q "learned true" "$L" && break; sleep 4; done; slee
 adb shell top -b -n 1 -m 6 | tail -7
 M='nmute.click();1'; js "$M" 3; shot 56-muted; note "$(adb shell dumpsys audio | grep -c 'home.prayerclock.*recording')"; js "$M" 1; js 'localStorage.alarms' 1; adb shell run-as home.prayerclock ls -la files
 note "crashes: $(grep -c 'FATAL EXCEPTION' "$L")"
+js 'Faces.to("dial");PAD.send({act:"code",make:true,code:"1234",old:"",pin:true});1' 6; taptext 'Got it'; sleep 4
+nav() { adb shell dumpsys window | grep -E "type=navigationBars.*visible=" | grep -o "visible=[a-z]*" | sort | uniq -c | tr '\n' ' '; }
+note "pinned, bars: $(nav)"; adb shell input swipe $((W/2)) $((H-2)) $((W/2)) $((H/2)) 150; sleep .3; shot 63-swiped; sleep 4; note "after a swipe, bars: $(nav)"; shot 64-after; note "crashes at the end: $(grep -c 'FATAL EXCEPTION' "$L")"

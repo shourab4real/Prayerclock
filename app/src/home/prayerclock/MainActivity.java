@@ -101,6 +101,19 @@ public class MainActivity extends Activity {
   private static FrameLayout.LayoutParams full() { return new FrameLayout.LayoutParams(-1, -1); }
   private int dp(float v) { return Math.round(v * getResources().getDisplayMetrics().density); }
 
+  // --- the battery ---
+
+  private String battery = "";
+  private final android.content.BroadcastReceiver power = new android.content.BroadcastReceiver() {
+    @Override public void onReceive(android.content.Context c, Intent i) {
+      int l = i.getIntExtra(android.os.BatteryManager.EXTRA_LEVEL, -1), of = i.getIntExtra(android.os.BatteryManager.EXTRA_SCALE, 100);
+      if (l < 0 || of <= 0) return;
+      String b = l * 100 / of + "," + (i.getIntExtra(android.os.BatteryManager.EXTRA_PLUGGED, 0) != 0);
+      if (!b.equals(battery)) { battery = b; tellBattery(); }
+    }
+  };
+  private void tellBattery() { if (!battery.isEmpty()) run("window.PAD&&PAD.battery&&PAD.battery(" + battery + ")"); }
+
   // --- the page ---
 
   private void load() {
@@ -162,7 +175,7 @@ public class MainActivity extends Activity {
 
   private void handle(String act, JSONObject m) throws Exception {
     switch (act) {
-      case "ready": { ready = true; pushCameras(); int v = running; work.execute(() -> updater.worked(v)); break; }
+      case "ready": { ready = true; pushCameras(); tellBattery(); int v = running; work.execute(() -> updater.worked(v)); break; }
       case "broken": if (!ready) wrong(m.optString("msg")); break;
       case "youtube":
         tube(true);
@@ -366,7 +379,7 @@ public class MainActivity extends Activity {
     ui.postDelayed(this::tellPinned, 600);
   }
   /** Another screen of the tablet. While pinned nothing happens, unless the owner's PIN was just typed; the clock pins itself again on the way back. */
-  private final Runnable watchPin = new Runnable() { @Override public void run() { if (!front) return; if (pinned() != toldPinned) tellPinned(); ui.postDelayed(this, 800); } };
+  private final Runnable watchPin = new Runnable() { @Override public void run() { if (!front) return; if (pinned() != toldPinned) tellPinned(); if (pinned() && barsShow()) again_(); else tries = 0; ui.postDelayed(this, 800); } };
   private void leave(Runnable go) {
     if (!pinned()) { go.run(); return; }
     if (!owner()) return;
@@ -511,12 +524,21 @@ public class MainActivity extends Activity {
     }
     onStage = want;
     opened = open;
-    for (Feed f : want) {
-      TextView t = ((View) pictures.get(f).getParent()).findViewWithTag("words");
-      t.setText(f.look == Feed.Look.live || f.look == Feed.Look.moving ? "" : f.look == Feed.Look.signIn ? "The camera did not accept the user name or password.\nCheck them in Settings, Camera links."
-          : f.look == Feed.Look.offline ? "The camera is not answering.\nCheck that this tablet is on the same Wi-Fi." : f.look == Feed.Look.connecting ? "Connecting…" : "Waiting for video.\nThis camera may only send it when it sees something move.");
-    }
+    words();
     if (was == want.isEmpty()) { dim(); covered(); }
+  }
+
+  /** What is written over a camera that shows no video. It is written anew while the camera is open, since the answers change. */
+  private final Runnable again = this::words;
+  private void words() {
+    ui.removeCallbacks(again);
+    for (Feed f : onStage) {
+      TextView t = ((View) pictures.get(f).getParent()).findViewWithTag("words");
+      String s = f.look == Feed.Look.live || f.look == Feed.Look.moving ? "" : (f.look == Feed.Look.signIn ? "The camera did not accept the user name or password.\nCheck them in Settings, Camera links."
+          : f.look == Feed.Look.offline ? "The camera is not answering.\nCheck that this tablet is on the same Wi-Fi." : f.look == Feed.Look.connecting ? "Connecting…" : "Waiting for video.\nThis camera may only send it when it sees something move.") + "\n\n" + f.about();
+      if (!s.contentEquals(t.getText())) t.setText(s);
+    }
+    if (opened != null) ui.postDelayed(again, 1500);
   }
 
   /** Back and Home, in the same corner as on the clock's own pages. */
@@ -712,13 +734,28 @@ public class MainActivity extends Activity {
     tellPinned();
     bars();
   }
+  private int tries;
+  private boolean barsShow() {
+    WindowInsets i = getWindow().getDecorView().getRootWindowInsets();
+    return i != null && !i.isVisible(WindowInsets.Type.ime()) && i.isVisible(WindowInsets.Type.systemBars());
+  }
+  /** Some tablets keep their buttons after the first request to hide them, and ignore the same request made twice:
+      ask to show them first, so that hiding is a change, and take turns with the kind of bar that goes away by itself. */
+  @SuppressWarnings("deprecation") private void again_() {
+    WindowInsetsController c = getWindow().getInsetsController();
+    if (c == null || tries++ > 40 && tries % 20 != 0) return;
+    boolean own = tries % 2 == 0;
+    c.setSystemBarsBehavior(own ? WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE : WindowInsetsController.BEHAVIOR_SHOW_BARS_BY_SWIPE);
+    if (own) { c.show(WindowInsets.Type.navigationBars()); getWindow().getDecorView().post(() -> c.hide(WindowInsets.Type.systemBars())); }
+    else c.hide(WindowInsets.Type.systemBars());
+  }
   private void bars() {
     getWindow().setDecorFitsSystemWindows(false);
     WindowInsetsController c = getWindow().getInsetsController();
     if (c != null) { c.setSystemBarsBehavior(pinned() ? WindowInsetsController.BEHAVIOR_SHOW_BARS_BY_SWIPE : WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE); c.hide(WindowInsets.Type.systemBars()); }
   }
-  @Override protected void onStart() { super.onStart(); front = true; mayHear(); center.run(true); run("window.PAD&&(PAD.ip=" + q(Net.address()) + ",PAD.awake&&PAD.awake())"); if (web != null) web.onResume(); ui.removeCallbacks(every); ui.postDelayed(every, 5000); ui.removeCallbacks(watchPin); ui.postDelayed(watchPin, 800); }
-  @Override protected void onStop() { super.onStop(); front = false; owner = 0; voice.hush(); mayHear(); run("window.Voice&&Voice.close()"); center.run(false); store.flush(); if (web != null) web.onPause(); if (tubeWeb != null) tubeWeb.onPause(); if (bookWeb != null) bookWeb.onPause(); if (!calling && athan.on()) athan.stop(); }
+  @Override protected void onStart() { super.onStart(); front = true; registerReceiver(power, new android.content.IntentFilter(Intent.ACTION_BATTERY_CHANGED)); mayHear(); center.run(true); run("window.PAD&&(PAD.ip=" + q(Net.address()) + ",PAD.awake&&PAD.awake())"); if (web != null) web.onResume(); ui.removeCallbacks(every); ui.postDelayed(every, 5000); ui.removeCallbacks(watchPin); ui.postDelayed(watchPin, 800); }
+  @Override protected void onStop() { super.onStop(); front = false; try { unregisterReceiver(power); } catch (Exception e) { /* was not on */ } owner = 0; voice.hush(); mayHear(); run("window.Voice&&Voice.close()"); center.run(false); store.flush(); if (web != null) web.onPause(); if (tubeWeb != null) tubeWeb.onPause(); if (bookWeb != null) bookWeb.onPause(); if (!calling && athan.on()) athan.stop(); }
   @Override protected void onResume() { super.onResume(); allowed(); if (tubeWeb != null) tubeWeb.onResume(); if (bookWeb != null) bookWeb.onResume(); }
   @Override protected void onDestroy() { super.onDestroy(); athan.stop(); voice.end(); if (bell != null) bell.release(); if (bookWeb != null) bookWeb.destroy(); center.clear(); if (web != null) { web.destroy(); web = null; } if (tubeWeb != null) tubeWeb.destroy(); }
   @Override public void onConfigurationChanged(Configuration c) { super.onConfigurationChanged(c); }

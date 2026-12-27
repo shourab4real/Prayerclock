@@ -153,7 +153,12 @@ var Voice = (function () {
       if (d > 1440) return answer(h, 'A timer can be up to 24 hours.'); Watch.begin(d); return did(h, 'Timer set for ' + (d < 1 ? Math.round(d * 60) + ' seconds.' : span(d) + '.'));
     }
     /* cameras and doors */
-    d = env.tiles().filter(function (x) { return x.kind === 'cam'; }); var cam = d.filter(function (x) { return parts(x.name).every(function (w) { return t.split(' ').map(part).indexOf(w) >= 0; }); })[0];
+    d = env.tiles().filter(function (x) { return x.kind === 'cam'; });
+    if (/\b(cameras?|driveway|backyard|back yard|front yard|doorbell|garage cam)\b/.test(t) && /\b(show|see|look|check|open|view|whos)\b/.test(t) && !d.some(function (x) { return parts(x.name).every(function (w) { return t.split(' ').map(part).indexOf(w) >= 0; }); })) {
+      if (!d.length) return answer(h, 'No cameras are set up yet. Tap Add Eufy cameras on the switches page first.');
+      if (!/\bcameras?\b/.test(t)) return answer(h, 'I do not have that one. Your cameras are ' + list(d.map(function (x) { return x.name; })) + '.');
+    }
+    var cam = d.filter(function (x) { return parts(x.name).every(function (w) { return t.split(' ').map(part).indexOf(w) >= 0; }); })[0];
     if (d.length && (/\bcameras?\b/.test(t) || cam && /\b(show|see|look|check|open|whos|view)\b/.test(t))) { if (cam || d.length === 1) { cam = cam || d[0]; did(h, cam.name + '.'); setTimeout(function () { Cams.tap(cam); }, 700); return true; } return answer(h, 'Which one: ' + list(d.map(function (x) { return x.name; }), true) + '?', { go: function (h2, t2) { return act(h2, ' show' + t2 + 'camera ', t2); } }); }
     if (/\b(un)?lock\b|\b(open|close) (the )?(front |back )?(door|garage)\b/.test(t) && !/\bclock\b/.test(t)) return answer(h, 'I cannot open or lock doors. Use the eufy or myQ app for that.');
     /* screen and sound */
@@ -167,6 +172,7 @@ var Voice = (function () {
     if (on === null && (r = /\b(turn|switch) (?:the )?(.*)/.exec(t)) && find(t).L && find(t).L.length) { d = find(t).L; return answer(h, 'Turn ' + list(d.map(function (x) { return x.name; })) + ' on or off?', { go: function (h2, t2) { if (/\boff\b/.test(t2)) { flip(h2, d, false); return true; } if (/\b(on|own)\b/.test(t2)) return sure(h2, d, true); return false; } }); }
     if (on !== null) { r = change(h, t.replace(/\b(turn|switch|power|shut|put|on|off|the|please|my|start)\b/g, ' ').replace(/\s+/g, ' '), on); if (r !== false) return true; if (/\b(turn|switch|shut)\b/.test(t)) { miss = miss || (switches().length ? 'I could not find that switch.' : 'No switches are added yet. Tap Add Kasa switches or Add Dreo devices first.'); return false; } }
     if (/\bspeed\b/.test(t)) return answer(h, 'I can turn a fan on or off, but not change its speed yet.');
+    if (/\bbattery\b/.test(t)) return answer(h, PAD.level === undefined ? 'I cannot see the battery.' : 'The battery is at ' + PAD.level + ' percent.');
     /* prayer, weather, day */
     i = prayerIn(t); if (i >= 0 || /\b(prayers?|pray|namaz|salah|salat|iqama\w*|adhan|azan|athan)\b/.test(t)) return prayer(h, t, i);
     if (/\b(weather|temperature|rain|raining|snow|snowing|umbrella|forecast|hot|cold|degrees|outside|jacket|coat)\b/.test(t)) return weather(h, t);
@@ -191,7 +197,7 @@ var Voice = (function () {
     /* the tablet gives a few guesses at what was said; use the first one that makes sense */
     for (var i = 0; i < L.length; i++) { var t = clean(L[i]), h = '“' + L[i] + '”'; if (p && p.go(h, t) !== false) return; if (act(h, t, L[i]) !== false) return; }
     if (doubt && !miss) { doubt = false; return close(); }
-    answer('“' + L[0] + '”', miss || 'Sorry' + (who.me ? ', ' + who.me : '') + '. I did not get that. Try: turn off the lights, when is Maghrib, set an alarm, or play something on YouTube.', null, miss || 'Sorry, I didn\'t get that.');
+    answer('“' + L[0] + '”', miss || 'Sorry' + (who.me ? ', ' + who.me : '') + '. I did not get that. Ask me what I can do.', null, miss || 'Sorry, I didn\'t get that.');
   }
   function trouble(k) {
     if (k === 'name') { who.on = false; keep(); teach = null; if (!$('agent').hidden) shut(); return env.say('This tablet cannot wait for a name by itself yet. Update "Speech Recognition and Synthesis" in the Play Store, then turn it on again. The microphone button still works.'); }
@@ -253,7 +259,7 @@ var Voice = (function () {
   var READ = ['Hey, how was your day today?', 'Hey everyone, who wants some dinner?', 'I am going to the store to get some milk and bread.'];
   function ask3(no) {
     var s = teach.n >= 5; $('tt').textContent = s ? 'Now read this: “' + READ[teach.n - 5] + '”' : 'Say “Hey ' + name() + '”' + (teach.n ? ' again' : '');
-    $('th').textContent = (no ? (s ? 'I did not get all of it. Read it once more. ' : 'I did not get that. Say it once more, a bit louder. ') : teach.n === 2 ? 'Good. Now from a little farther away. ' : teach.n ? 'Good. ' : 'Wait for the count to change before saying it again. ') + (s ? teach.n - 4 + ' of 3' : teach.n + ' of 5');
+    $('th').textContent = (no ? (s ? 'I did not get all of it. Read it once more. ' : 'I did not get that. Say it once more, a bit louder. ') : teach.n === 2 ? 'Good. Now step back a few steps. ' : teach.n === 3 || teach.n === 4 ? 'Good. Now from across the room, in your normal voice. ' : teach.n ? 'Good. ' : 'Wait for the count to change before saying it again. ') + (s ? teach.n - 4 + ' of 3' : teach.n + ' of 5');
   }
   function begin() { $('agent').hidden = false; $('agform').hidden = true; $('teach').hidden = false; $('tskip').hidden = false; teach = { n: 0 }; ask3(); if (!PAD.mic) waitName(true); if (PAD.mute) { mute(false); PAD.send({ act: 'mute', on: false }); } PAD.send({ act: 'teach', step: 'name' }); }
   function got(ok, talk) {

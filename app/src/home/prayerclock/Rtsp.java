@@ -45,11 +45,13 @@ final class Rtsp {
   private final Events out;
   private byte[] buf = new byte[1 << 17];
   private int head, tail;
-  private int cseq, nonceCount, payload = 96;
+  private int cseq, nonceCount, channel;
+  volatile int packets; // pieces of video so far
   private String step = "OPTIONS", stepUrl = "", session = "", base = "";
   private String[] stepHeaders = {};
   private boolean signed, basic, getParameter, ended;
   boolean playing;
+  volatile String said = ""; // its last answer, for the owner to read
   long heard = System.nanoTime();
   private final Map<Integer, String> pending = new HashMap<>();
   private Map<String, String> challenge = new HashMap<>();
@@ -131,9 +133,9 @@ final class Rtsp {
     if (buf[head] == 0x24) {
       int size = (buf[head + 2] & 255) << 8 | buf[head + 3] & 255;
       if (left < 4 + size) return false;
-      int channel = buf[head + 1], from = head + 4;
+      int on = buf[head + 1] & 255, from = head + 4;
       head = from + size;
-      if (channel == 0 && (playing || step.equals("PLAY"))) pictures.take(buf, from, from + size, payload, out);
+      if (on == channel && (playing || step.equals("PLAY"))) { packets++; pictures.take(buf, from, from + size, out); }
       return true;
     }
     int end = head;
@@ -162,6 +164,7 @@ final class Rtsp {
     String method = pending.remove(number(one(h, "cseq"), cseq));
     if (method == null) method = step;
     if (playing || !method.equals(step)) return;
+    said = step + " " + code;
     if (code == 401) {
       if (signed || !learn(h.get("www-authenticate"))) { fail(Problem.SIGN_IN); return; }
       signed = true;
@@ -179,13 +182,15 @@ final class Rtsp {
       case "DESCRIBE":
         base = one(h, "content-base"); if (base.isEmpty()) base = one(h, "content-location"); if (base.isEmpty()) base = address;
         Track t = Track.read(body);
-        if (t == null) { fail(Problem.NO_VIDEO); return; }
-        payload = t.type;
+        if (t == null) { said = "no video in its description"; fail(Problem.NO_VIDEO); return; }
         pictures = new Depacketizer(t.hevc, t.sets);
         ask("SETUP", join(base, t.control), "Transport: RTP/AVP/TCP;unicast;interleaved=0-1");
         break;
       case "SETUP":
         session = one(h, "session").split(";")[0].trim();
+        /* the camera may choose another channel than the one asked for */
+        java.util.regex.Matcher c = java.util.regex.Pattern.compile("interleaved=(\\d+)").matcher(one(h, "transport").toLowerCase(Locale.ROOT));
+        channel = c.find() ? number(c.group(1), 0) : 0;
         ask("PLAY", base, "Session: " + session, "Range: npt=0.000-");
         break;
       case "PLAY":
@@ -272,8 +277,8 @@ final class Rtsp {
     }
     private int kind(byte b) { return hevc ? b >> 1 & 0x3f : b & 0x1f; }
 
-    void take(byte[] b, int s, int to, int type, Events out) {
-      if (to - s <= 12 || (b[s] >> 6 & 3) != 2 || (b[s + 1] & 0x7f) != type) return;
+    void take(byte[] b, int s, int to, Events out) {
+      if (to - s <= 12 || (b[s] >> 6 & 3) != 2) return;
       int number = (b[s + 2] & 255) << 8 | b[s + 3] & 255;
       long stamp = (b[s + 4] & 255L) << 24 | (b[s + 5] & 255) << 16 | (b[s + 6] & 255) << 8 | b[s + 7] & 255;
       int from = s + 12 + (b[s] & 15) * 4;

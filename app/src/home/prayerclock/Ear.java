@@ -91,10 +91,10 @@ final class Ear extends Thread {
         double level = Math.sqrt(sum / STEP);
         /* the quietest moment of the last two seconds is the room itself */
         levels[at % 100] = level;
-        if (++at % 5 == 0) { double m = 1e9; for (int i = 0; i < Math.min(at, 100); i++) m = Math.min(m, levels[i]); floor = floor * .8 + Math.max(8, m * 1.25) * .2; }
-        boolean talk = level > Math.max(45, floor * (out != null || clip != null ? 1.8 : 2.2));
+        if (++at % 5 == 0) { double m = 1e9; for (int i = 0; i < Math.min(at, 100); i++) m = Math.min(m, levels[i]); floor = floor * .8 + Math.max(3, m * 1.25) * .2; }
+        boolean talk = level > Math.max(9, floor * (out != null || clip != null ? 1.6 : 1.9));
         if (talk) voice = Math.max(level, voice * .97 + level * .03); else voice *= .9995;
-        gain += (Math.max(1, Math.min(14, 3200 / Math.max(60, voice))) - gain) * .1;
+        gain += (Math.max(1, Math.min(60, 3200 / Math.max(20, voice))) - gain) * .1;
         loud = talk ? loud + 1 : Math.max(0, loud - 1);
         quiet = talk ? 0 : quiet + 1;
         before.add(x);
