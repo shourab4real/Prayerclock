@@ -4,11 +4,14 @@ var Nav = (function () {
   /* closes the top thing that is open; false when only a page is showing */
   function shut() {
     var has = function (c) { return B.classList.contains(c); };
-    if (!$('ask').hidden) $('keep').click();
+    if (has('talk')) Voice.close();
+    else if (!$('lock').hidden) $('kc').click();
+    else if (!$('ask').hidden) $('keep').click();
     else if (!$('camset').hidden) $('camset').querySelector('.done').click();
     else if (!$('login').hidden) $('login').querySelector('.done').click();
     else if (!$('settings').hidden) $('settings').querySelector('.done').click();
     else if (has('editing')) $('edone').click();
+    else if (has('alarming')) $('aldone').click();
     else if (has('timing')) $('tdone').click();
     else if (has('cc')) Watch.panel(false);
     else if (has('apps')) Faces.close();

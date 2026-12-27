@@ -19,6 +19,7 @@ var Bubbles = (function () {
     garage: '<path d="M3 21V9l9-5 9 5v12M7 21v-9h10v9M7 15h10M7 18h10"/>',
     play: '<rect x="3" y="5.500" width="18" height="13" rx="4"/><path d="M10.500 9.500v5l4.200-2.500z"/>',
     time: '<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.500 2M9.500 2.500h5"/>',
+    bell: '<path d="M6 16V11a6 6 0 0 1 12 0v5l1.500 2h-15zM10 20.500a2 2 0 0 0 4 0M12 3v2"/>',
     off: '<path d="M12 3v8M7 6.500a7.500 7.500 0 1 0 10 0"/>', add: '<path d="M12 5v14M5 12h14"/>'
   };
   function icon(d) {
@@ -46,7 +47,7 @@ var Bubbles = (function () {
         var n = document.createElement('div'); n.setAttribute('role', 'button'); n.setAttribute('data-k', d.key); n.innerHTML = '<svg viewBox="0 0 24 24"></svg><b></b><em></em>'; S.appendChild(n);
         m = made[d.key] = { n: n, svg: n.firstChild, b: n.childNodes[1], em: n.lastChild };
       }
-      var word = d.add ? '' : d.off ? 'Offline' : d.kind ? d.word || '' : d.on === null ? '…' : '', on = d.on && !d.off;
+      var word = d.add ? '' : d.off ? 'Offline' : d.kind || d.tail ? d.word || '' : d.on === null ? '…' : '', on = d.on && !d.off;
       if (m.ic !== ic) { m.ic = ic; m.svg.innerHTML = I[ic]; }
       put(m.b, 'textContent', d.add || d.name); put(m.em, 'textContent', word);
       put(m.n, 'className', 's o' + (on ? ' on' : '') + (d.off ? ' gone' : '') + (d.busy ? ' busy' : '') + (d.add ? ' add' : '') + (on && ic === 'fan' ? ' spin' : '') + ((d.add || d.name).length > 13 ? ' long' : ''));

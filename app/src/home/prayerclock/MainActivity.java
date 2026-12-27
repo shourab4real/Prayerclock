@@ -40,6 +40,10 @@ public class MainActivity extends Activity {
   private Updater updater;
   private Library library;
   private Center center;
+  private Code code;
+  private Voice voice;
+  private long owner; // the PIN was just typed: the clock's Settings may be used until then
+  private boolean toldPinned;
   private final Map<Feed, Picture> pictures = new LinkedHashMap<>();
   private List<Feed> onStage = new ArrayList<>();
   private Feed opened;
@@ -59,6 +63,8 @@ public class MainActivity extends Activity {
     updater = new Updater(this);
     library = new Library(this);
     center = new Center(this::stage);
+    code = new Code(this);
+    voice = new Voice(this, this::run);
     if ((getApplicationInfo().flags & ApplicationInfo.FLAG_DEBUGGABLE) != 0) testing();
     root = new FrameLayout(this);
     root.setBackgroundColor(Color.BLACK);
@@ -70,6 +76,8 @@ public class MainActivity extends Activity {
     setContentView(root);
     /* make room for the keyboard */
     root.setOnApplyWindowInsetsListener((v, i) -> { v.setPadding(0, 0, 0, i.getInsets(WindowInsets.Type.ime()).bottom); return i; });
+    /* while pinned, the tablet's own bars go away again as soon as someone swipes them in */
+    getWindow().getDecorView().setOnApplyWindowInsetsListener((v, i) -> { if (pinned() && !i.isVisible(WindowInsets.Type.ime()) && i.isVisible(WindowInsets.Type.systemBars())) v.post(this::bars); return v.onApplyWindowInsets(i); });
     load();
   }
 
@@ -133,7 +141,7 @@ public class MainActivity extends Activity {
 
   private final class Port {
     @JavascriptInterface public String start() {
-      try { return new JSONObject().put("ip", Net.address()).put("saved", store.all()).put("version", updater.appVersion + "." + running).toString(); } catch (Exception e) { return "{\"saved\":{}}"; }
+      try { return new JSONObject().put("ip", Net.address()).put("saved", store.all()).put("version", updater.appVersion + "." + running).put("pinned", pinned()).put("code", code.set()).toString(); } catch (Exception e) { return "{\"saved\":{}}"; }
     }
     @JavascriptInterface public void post(String text) {
       try {
@@ -150,7 +158,26 @@ public class MainActivity extends Activity {
     switch (act) {
       case "ready": { ready = true; pushCameras(); int v = running; work.execute(() -> updater.worked(v)); break; }
       case "broken": if (!ready) wrong(m.optString("msg")); break;
-      case "youtube": tube(true); break;
+      case "youtube":
+        tube(true);
+        if (m.has("q") && tubeWeb != null) tubeWeb.loadUrl("https://m.youtube.com/results?search_query=" + Uri.encode(m.getString("q")));
+        break;
+      case "listen":
+        hints = m.optJSONArray("hints");
+        if (checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) == android.content.pm.PackageManager.PERMISSION_GRANTED) voice.listen(hints); else ask(android.Manifest.permission.RECORD_AUDIO, 3);
+        break;
+      case "speak": voice.say(m.getString("text")); break;
+      case "hush": voice.hush(); break;
+      case "volume": {
+        android.media.AudioManager s = getSystemService(android.media.AudioManager.class);
+        int top = s.getStreamMaxVolume(android.media.AudioManager.STREAM_MUSIC), v = m.has("v") ? (int) Math.round(top * m.getDouble("v")) : s.getStreamVolume(android.media.AudioManager.STREAM_MUSIC) + (int) Math.round(top * m.optDouble("by", .15));
+        s.setStreamVolume(android.media.AudioManager.STREAM_MUSIC, Math.max(0, Math.min(top, v)), 0);
+        break;
+      }
+      case "alarmAt": Wake.at(this, m.getLong("at")); break;
+      case "ring": ring(m.optString("time"), m.optString("label")); break;
+      case "code": code(m); break;
+      case "ownerDone": owner = 0; break;
       case "bright":
         if (m.has("v")) { light = (float) Math.min(1, Math.max(.02, m.getDouble("v"))); dim(); } else run("Watch.bright(" + (light >= 0 ? light : Settings.System.getInt(getContentResolver(), Settings.System.SCREEN_BRIGHTNESS, 128) / 255f) + ")");
         break;
@@ -164,19 +191,19 @@ public class MainActivity extends Activity {
       case "photo": photo(m.optInt("w", 2000)); break;
       case "photoAsk": ask(Library.PHOTOS, 2); break;
       case "open": open(m); break;
-      case "settings": startActivity(m.optBoolean("all") ? new Intent(Settings.ACTION_SETTINGS) : new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + getPackageName()))); break;
+      case "settings": leave(() -> startActivity(m.optBoolean("all") ? new Intent(Settings.ACTION_SETTINGS) : new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + getPackageName())))); break;
       case "pin": {
-        boolean on = !pinned();
-        getSharedPreferences("clock-pin", 0).edit().putBoolean("on", on).apply();
-        if (on) startLockTask(); else stopLockTask();
+        if (pinned() && code.set() && !owner()) { run("Lock.ask()"); break; }
+        if (!pinned() && !code.set()) { run("Lock.make(true)"); break; }
+        pin(!pinned());
         break;
       }
       case "home":
         /* "Appear on top" lets the clock come back by itself after an update or a restart */
-        if (!Settings.canDrawOverlays(this)) { startActivity(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + getPackageName()))); break; }
+        if (!Settings.canDrawOverlays(this)) { leave(() -> startActivity(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + getPackageName())))); break; }
         RoleManager r = getSystemService(RoleManager.class);
-        if (r != null && r.isRoleAvailable(RoleManager.ROLE_HOME) && !r.isRoleHeld(RoleManager.ROLE_HOME)) startActivityForResult(r.createRequestRoleIntent(RoleManager.ROLE_HOME), 5);
-        else startActivity(new Intent(Settings.ACTION_HOME_SETTINGS));
+        if (r != null && r.isRoleAvailable(RoleManager.ROLE_HOME) && !r.isRoleHeld(RoleManager.ROLE_HOME)) leave(() -> startActivityForResult(r.createRequestRoleIntent(RoleManager.ROLE_HOME), 5));
+        else leave(() -> startActivity(new Intent(Settings.ACTION_HOME_SETTINGS)));
         break;
       case "update": update(true); break;
       default:
@@ -185,12 +212,114 @@ public class MainActivity extends Activity {
 
   private boolean pinned() { return getSystemService(ActivityManager.class).getLockTaskModeState() != ActivityManager.LOCK_TASK_MODE_NONE; }
 
+  // --- an alarm rings over everything, with the tablet's own alarm sound ---
+
+  private FrameLayout ringing;
+  private android.media.MediaPlayer bell;
+  private final Runnable tired = () -> rung(false);
+  private void ring(String time, String label) {
+    if (ringing != null) return;
+    voice.hush();
+    ringing = new FrameLayout(this);
+    ringing.setBackgroundColor(0xff1a0b04);
+    ringing.setClickable(true);
+    LinearLayout l = new LinearLayout(this);
+    l.setOrientation(LinearLayout.VERTICAL);
+    l.setGravity(Gravity.CENTER);
+    TextView n = text(label, 34), t = text(time, 110), stop = text("Stop", 44), later = text("Snooze 10 min", 30);
+    n.setBackground(null);
+    t.setBackground(null);
+    stop.setPadding(dp(110), dp(26), dp(110), dp(26));
+    later.setPadding(dp(60), dp(20), dp(60), dp(20));
+    ((GradientDrawable) stop.getBackground()).setColor(0xffff9a2e);
+    ((GradientDrawable) stop.getBackground()).setCornerRadius(dp(60));
+    stop.setTextColor(0xff2a0f04);
+    ((GradientDrawable) later.getBackground()).setColor(0xff4a2411);
+    ((GradientDrawable) later.getBackground()).setCornerRadius(dp(50));
+    for (TextView x : new TextView[] {n, t, stop, later}) { LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-2, -2); p.bottomMargin = dp(22); x.setMaxLines(1); l.addView(x, p); }
+    stop.setOnClickListener(v -> rung(false));
+    later.setOnClickListener(v -> rung(true));
+    ringing.addView(l, full());
+    root.addView(ringing, full());
+    ringing.setElevation(dp(20));
+    if (tubeWeb != null) tubeWeb.evaluateJavascript("(function(){var v=document.querySelector('video');if(v)v.pause()})()", null);
+    dim();
+    try {
+      android.media.AudioManager s = getSystemService(android.media.AudioManager.class);
+      int top = s.getStreamMaxVolume(android.media.AudioManager.STREAM_ALARM), least = Math.round(top * .5f);
+      if (s.getStreamVolume(android.media.AudioManager.STREAM_ALARM) < least) s.setStreamVolume(android.media.AudioManager.STREAM_ALARM, least, 0);
+      Uri u = android.media.RingtoneManager.getActualDefaultRingtoneUri(this, android.media.RingtoneManager.TYPE_ALARM);
+      if (u == null) u = android.media.RingtoneManager.getValidRingtoneUri(this);
+      bell = new android.media.MediaPlayer();
+      bell.setAudioAttributes(new android.media.AudioAttributes.Builder().setUsage(android.media.AudioAttributes.USAGE_ALARM).build());
+      bell.setDataSource(this, u);
+      bell.setLooping(true);
+      bell.prepare();
+      bell.start();
+    } catch (Exception e) { android.util.Log.w("PrayerClock", "bell", e); beep(); }
+    ui.postDelayed(tired, 10 * 60_000L);
+  }
+  /** When the tablet has no alarm sound. */
+  private void beep() {
+    if (ringing == null) return;
+    try { android.media.ToneGenerator g = new android.media.ToneGenerator(android.media.AudioManager.STREAM_ALARM, 100); g.startTone(android.media.ToneGenerator.TONE_CDMA_ALERT_CALL_GUARD, 900); ui.postDelayed(g::release, 1000); } catch (Exception e) { /* silent tablet */ }
+    ui.postDelayed(this::beep, 1500);
+  }
+  private void rung(boolean snooze) {
+    if (ringing == null) return;
+    ui.removeCallbacks(tired);
+    root.removeView(ringing);
+    ringing = null;
+    if (bell != null) { bell.release(); bell = null; }
+    dim();
+    run("Alarms.stopped(" + snooze + ")");
+  }
+
+  private JSONArray hints;
+  private boolean owner() { return System.currentTimeMillis() < owner; }
+  private void pin(boolean on) {
+    getSharedPreferences("clock-pin", 0).edit().putBoolean("on", on).commit();
+    if (on) startLockTask(); else { owner = 0; stopLockTask(); }
+    ui.postDelayed(this::tellPinned, 600);
+  }
+  /** Another screen of the tablet. While pinned nothing happens, unless the owner's PIN was just typed; the clock pins itself again on the way back. */
+  private void leave(Runnable go) {
+    if (!pinned()) { go.run(); return; }
+    if (!owner()) return;
+    stopLockTask();
+    ui.postDelayed(go, 400);
+  }
+  /** The page hides everything that leads out of the clock while it is pinned. */
+  private void tellPinned() {
+    boolean p = pinned();
+    if (p != toldPinned) { toldPinned = p; bars(); }
+    run("window.PAD&&PAD.pin&&PAD.pin(" + p + "," + code.set() + ")");
+  }
+  private void code(JSONObject m) {
+    String c = m.optString("code"), old = m.optString("old");
+    boolean make = m.optBoolean("make"), pin = m.optBoolean("pin");
+    work.execute(() -> {
+      boolean ok;
+      try {
+        ok = !make ? code.right(c) : !code.set() || code.right(old);
+        if (ok && make) code.keep(c);
+      } catch (Exception e) { ok = false; }
+      boolean good = ok;
+      int wait = code.wait_();
+      ui.post(() -> {
+        if (good && !make) owner = System.currentTimeMillis() + 5 * 60_000L;
+        run("Lock.answer(" + good + "," + wait + ")");
+        if (good && make && pin && !pinned()) pin(true); else tellPinned();
+      });
+    });
+  }
+
   // --- light: full by day, almost dark at night, brighter again while a camera is on the screen ---
 
   private void dim() {
     WindowManager.LayoutParams p = getWindow().getAttributes();
     boolean cam = !onStage.isEmpty();
-    p.screenBrightness = night ? cam ? Math.max(.35f, light) : .01f : light >= 0 ? light : WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE;
+    p.screenBrightness = ringing != null ? Math.max(.6f, light) : night ? cam ? Math.max(.35f, light) : .01f : light >= 0 ? light : WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE;
     getWindow().setAttributes(p);
   }
 
@@ -200,7 +329,9 @@ public class MainActivity extends Activity {
     getSharedPreferences("asked", 0).edit().putBoolean(permission, true).apply();
     requestPermissions(new String[] {permission}, code);
   }
-  @Override public void onRequestPermissionsResult(int code, String[] p, int[] r) { if (code == 1) calendar(); else photo(getResources().getDisplayMetrics().widthPixels); }
+  @Override public void onRequestPermissionsResult(int code, String[] p, int[] r) {
+    if (code == 3) { if (r.length > 0 && r[0] == android.content.pm.PackageManager.PERMISSION_GRANTED) voice.listen(hints); else run("Voice.trouble('may')"); }
+    else if (code == 1) calendar(); else photo(getResources().getDisplayMetrics().widthPixels); }
 
   private void calendar() {
     String may = library.may(Library.CALENDAR);
@@ -222,7 +353,7 @@ public class MainActivity extends Activity {
       if (String.valueOf(r.loadLabel(getPackageManager())).toLowerCase(Locale.ROOT).contains(name)) { go = getPackageManager().getLaunchIntentForPackage(r.activityInfo.packageName); break; }
     if (go == null) go = new Intent(Intent.ACTION_VIEW, Uri.parse("market://search?c=apps&q=" + Uri.encode(name)));
     center.close();
-    if (pinned()) { say("The clock is pinned, so other apps stay closed. Unpin it in Settings first."); return; }
+    if (pinned()) return;
     try { startActivity(go.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); } catch (Exception e) { say(m.optString("name") + " is not on this tablet."); }
   }
 
@@ -281,7 +412,7 @@ public class MainActivity extends Activity {
       }
       cameras.addView(column, full());
       if (!want.isEmpty()) cameras.addView(buttons(center::close, () -> { center.close(); tube(false); run("window.Nav&&Nav.home()"); }), corner(14));
-      if (open != null) {
+      if (open != null && !pinned()) {
         TextView e = text("Open eufy app", 18);
         e.setOnClickListener(v -> { try { open(new JSONObject("{\"name\":\"eufy\",\"apps\":[\"com.oceanwing.battery.cam\"]}")); } catch (Exception x) { /* not possible */ } });
         FrameLayout.LayoutParams p = new FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM | Gravity.END);
@@ -401,10 +532,9 @@ public class MainActivity extends Activity {
 
   /** Android wants one yes before an app may update itself. The update goes on by itself when the owner comes back. */
   private void allow() {
-    if (pinned()) { say("The clock is pinned. Unpin it in Settings, then check for the update again."); return; }
     getSharedPreferences("updates", 0).edit().putLong("allowing", System.currentTimeMillis()).commit();
     android.widget.Toast.makeText(this, "Turn this on for PrayerClock, then go back", android.widget.Toast.LENGTH_LONG).show();
-    try { startActivity(new Intent(android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, android.net.Uri.parse("package:" + getPackageName()))); } catch (Exception e) { say("In the tablet's Settings, allow PrayerClock to install unknown apps."); }
+    leave(() -> { try { startActivity(new Intent(android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, android.net.Uri.parse("package:" + getPackageName()))); } catch (Exception e) { say("In the tablet's Settings, allow PrayerClock to install unknown apps."); } });
   }
   private void allowed() {
     SharedPreferences p = getSharedPreferences("updates", 0);
@@ -416,7 +546,7 @@ public class MainActivity extends Activity {
 
   /** New screens are shown when nobody is using the clock. */
   private void swap(boolean now) {
-    if (!now && (System.currentTimeMillis() - touched < 20_000 || tube != null || !onStage.isEmpty())) { ui.postDelayed(() -> swap(false), 5000); return; }
+    if (ringing != null || !now && (System.currentTimeMillis() - touched < 20_000 || tube != null || !onStage.isEmpty())) { ui.postDelayed(() -> swap(false), 5000); return; }
     load();
   }
 
@@ -427,7 +557,7 @@ public class MainActivity extends Activity {
     if ("installed".equals(i.getAction())) {
       if (i.getIntExtra(PackageInstaller.EXTRA_STATUS, 0) == PackageInstaller.STATUS_PENDING_USER_ACTION) {
         Intent ask = i.getParcelableExtra(Intent.EXTRA_INTENT);
-        if (ask != null) startActivity(ask);
+        if (ask != null && !pinned()) startActivity(ask); else updater.over();
       } else {
         String m = i.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE);
         updater.over();
@@ -443,22 +573,28 @@ public class MainActivity extends Activity {
     super.onPostResume();
     /* pinned before an update or a restart: pin it again */
     if (getSharedPreferences("clock-pin", 0).getBoolean("on", false) && !pinned()) ui.postDelayed(() -> { if (front && !pinned()) try { startLockTask(); } catch (Exception e) { /* not in front */ } }, 1500);
+    ui.postDelayed(this::tellPinned, 3000);
   }
 
   @Override public boolean dispatchTouchEvent(MotionEvent e) { touched = System.currentTimeMillis(); return super.dispatchTouchEvent(e); }
   @Override public void onWindowFocusChanged(boolean on) {
     super.onWindowFocusChanged(on);
     if (!on) return;
+    tellPinned();
+    bars();
+  }
+  private void bars() {
     getWindow().setDecorFitsSystemWindows(false);
     WindowInsetsController c = getWindow().getInsetsController();
-    if (c != null) { c.setSystemBarsBehavior(WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE); c.hide(WindowInsets.Type.systemBars()); }
+    if (c != null) { c.setSystemBarsBehavior(pinned() ? WindowInsetsController.BEHAVIOR_SHOW_BARS_BY_SWIPE : WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE); c.hide(WindowInsets.Type.systemBars()); }
   }
   @Override protected void onStart() { super.onStart(); front = true; center.run(true); run("window.PAD&&(PAD.ip=" + q(Net.address()) + ",PAD.awake&&PAD.awake())"); if (web != null) web.onResume(); ui.removeCallbacks(every); ui.postDelayed(every, 5000); }
-  @Override protected void onStop() { super.onStop(); front = false; center.run(false); store.flush(); if (web != null) web.onPause(); if (tubeWeb != null) tubeWeb.onPause(); }
+  @Override protected void onStop() { super.onStop(); front = false; owner = 0; voice.hush(); run("window.Voice&&Voice.close()"); center.run(false); store.flush(); if (web != null) web.onPause(); if (tubeWeb != null) tubeWeb.onPause(); }
   @Override protected void onResume() { super.onResume(); allowed(); if (tubeWeb != null) tubeWeb.onResume(); }
-  @Override protected void onDestroy() { super.onDestroy(); center.clear(); if (web != null) { web.destroy(); web = null; } if (tubeWeb != null) tubeWeb.destroy(); }
+  @Override protected void onDestroy() { super.onDestroy(); voice.end(); if (bell != null) bell.release(); center.clear(); if (web != null) { web.destroy(); web = null; } if (tubeWeb != null) tubeWeb.destroy(); }
   @Override public void onConfigurationChanged(Configuration c) { super.onConfigurationChanged(c); }
   @Override @SuppressWarnings("deprecation") public void onBackPressed() {
+    if (ringing != null) return;
     if (!onStage.isEmpty()) center.close();
     else if (tubeFull != null) tubeFull.post(() -> { if (tubeWeb != null) tubeWeb.evaluateJavascript("document.exitFullscreen&&document.exitFullscreen()", null); });
     else if (tubeWeb != null) { if (tubeWeb.canGoBack()) tubeWeb.goBack(); else tube(false); }

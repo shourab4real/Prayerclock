@@ -20,10 +20,11 @@ var Watch = (function () {
   };
   var ORDER = Object.keys(KINDS), slot = -1;
   function cell(k) { return '<div class="w w-' + k + '" role="button" aria-label="' + KINDS[k][0] + '" data-w="' + k + '">' + KINDS[k][2]() + '</div>'; }
+  /* drawn again only when something in it changed */
+  var had = {}; function fill(id, L) { var h = L.map(cell).join(''); if (had[id] !== h) { had[id] = h; $(id).innerHTML = h; } }
   function widgets() {
     if (!last || !env) return;
-    $('mods').innerHTML = s.mods.map(cell).join('');
-    $('comps').innerHTML = ['prayer', 'weather', 'home', 'day'].map(cell).join('');
+    fill('mods', s.mods); fill('comps', ['prayer', 'weather', 'home', 'day']);
     if (B.classList.contains('apps')) top();
   }
   function top() { if (last) $('top').innerHTML = cell('time') + cell('prayer') + cell('weather'); }
@@ -35,15 +36,15 @@ var Watch = (function () {
     for (i = 0; i < 60; i++) { a = i * Math.PI / 30; m += '<path d="M' + P(478, a) + 'L' + P(i % 5 ? 460 : 436, a) + '" class="' + (i % 5 ? 'm' : 'h') + '"/>'; }
     for (i = 1; i < 13; i++) { a = i * Math.PI / 6; m += '<text x="' + (500 + 368 * Math.sin(a)).toFixed(1) + '" y="' + (500 - 368 * Math.cos(a) + 34).toFixed(1) + '">' + i + '</text>'; }
     $('dial').innerHTML = '<svg viewBox="0 0 1000 1000"><defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff0b0"/><stop offset=".5" stop-color="#ffb347"/><stop offset="1" stop-color="#f0560f"/></linearGradient></defs><circle cx="500" cy="500" r="494" class="rim"/>' + m +
-      '<path id="arc" class="arc"/><text x="500" y="700" id="dn" class="dn"></text><g id="hh"><path d="M500 540V262"/></g><g id="mh"><path d="M500 552V120"/></g><g id="sh"><path d="M500 580V96"/></g><circle cx="500" cy="500" r="17" class="pin"/></svg>';
+      '<path id="glow" class="arc"/><path id="arc" class="arc"/><text x="500" y="700" id="dn" class="dn"></text><g id="hh"><path d="M500 540V262"/></g><g id="mh"><path d="M500 552V120"/></g><g id="sh"><path d="M500 580V96"/></g><circle cx="500" cy="500" r="17" class="pin"/></svg>';
   }
   function hands() {
     if (!last || !$('hh')) return; var d = new Date(), sec = d.getSeconds(), min = d.getMinutes() + sec / 60, h = d.getHours() % 12 + min / 60;
     $('hh').setAttribute('transform', 'rotate(' + h * 30 + ' 500 500)'); $('mh').setAttribute('transform', 'rotate(' + min * 6 + ' 500 500)'); $('sh').setAttribute('transform', 'rotate(' + sec * 6 + ' 500 500)');
     /* a glowing arc on the rim runs from now to the next prayer, when it is under 12 hours away */
-    var away = (last.goal - d) / 36e5, a = h * Math.PI / 6, b = a + away * Math.PI / 6; if (away <= 0 || away >= 11.900) { $('arc').setAttribute('d', ''); return; }
+    var away = (last.goal - d) / 36e5, a = h * Math.PI / 6, b = a + away * Math.PI / 6; if (away <= 0 || away >= 11.900) { $('arc').setAttribute('d', ''); $('glow').setAttribute('d', ''); return; }
     function P(t) { return (500 + 494 * Math.sin(t)).toFixed(1) + ' ' + (500 - 494 * Math.cos(t)).toFixed(1); }
-    $('arc').setAttribute('d', 'M' + P(a) + 'A494 494 0 ' + (away > 6 ? 1 : 0) + ' 1 ' + P(b));
+    var D = 'M' + P(a) + 'A494 494 0 ' + (away > 6 ? 1 : 0) + ' 1 ' + P(b); $('arc').setAttribute('d', D); $('glow').setAttribute('d', D);
   }
   /* --- timers: they keep the time of day they end, so a restart does not lose them --- */
   var T = s.end || 0, ring = null, sound = null;
@@ -68,7 +69,7 @@ var Watch = (function () {
   var light = .6;
   function panel(v) { B.classList.toggle('cc', v); if (v) { PAD.send({ act: 'bright' }); buttons(); } }
   var ICON = { moon: 'M20 14.500A8.500 8.500 0 1 1 9.500 4a7 7 0 0 0 10.500 10.500z', time: 'M9 1h6v2H9zM12 5a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM11 8h2v7h-2z', off: 'M11 2h2v10h-2zM7 5.500 8.300 7a6.500 6.500 0 1 0 7.400 0L17 5.500a8.500 8.500 0 1 1-10 0z', set: 'M3 6h10v2H3zM17 6h4v2h-4zM13.500 4H16v6h-2.500zM3 16h4v2H3zM11 16h10v2H11zM7.500 14H10v6H7.500z', face: 'M5 3h14v18H5zM7 5v14h10V5z' };
-  function buttons() { $('ccb').innerHTML = [['moon', 'Night mode', B.classList.contains('dark')], ['time', 'Timer', !!T], ['off', sureOff ? 'Tap again' : 'All off', false], ['face', 'Edit faces', false], ['set', 'Settings', false]].map(function (b) { return '<div class="cb' + (b[2] ? ' on' : '') + '" role="button" aria-label="' + b[1] + '" data-c="' + b[0] + '"><u><svg viewBox="0 0 24 24"><path fill-rule="evenodd" d="' + ICON[b[0]] + '"/></svg></u><span>' + b[1] + '</span></div>'; }).join(''); }
+  function buttons() { $('ccb').innerHTML = [['moon', 'Night mode', B.classList.contains('dark')], ['time', 'Timer', !!T], ['off', sureOff ? 'Tap again' : 'All off', false], ['face', 'Edit faces', false], ['set', 'Settings', false]].filter(function (b) { return !PAD.pinned || b[0] !== 'face'; }).map(function (b) { return '<div class="cb' + (b[2] ? ' on' : '') + '" role="button" aria-label="' + b[1] + '" data-c="' + b[0] + '"><u><svg viewBox="0 0 24 24"><path fill-rule="evenodd" d="' + ICON[b[0]] + '"/></svg></u><span>' + b[1] + '</span></div>'; }).join(''); }
   var sureOff = 0;
   $('ccb').onclick = function (e) {
     var n = e.target.closest('.cb'), c = n && n.getAttribute('data-c'); if (!c) return;
@@ -93,7 +94,7 @@ var Watch = (function () {
   var awake = 0, manual = false, away = false; /* away: YouTube or the cameras are covering the clock */
   function dark(h) { return s.from > s.to ? h >= s.from || h < s.to : h >= s.from && h < s.to; }
   function sleep(v) { manual = v; if (v) { awake = 0; night(); } else night(); }
-  function busy() { return away || B.classList.contains('timing') || B.classList.contains('editing') || ring || !$('settings').hidden || !$('login').hidden || !$('camset').hidden; }
+  function busy() { return away || B.classList.contains('timing') || B.classList.contains('alarming') || B.classList.contains('editing') || ring || !$('settings').hidden || !$('login').hidden || !$('camset').hidden || !$('lock').hidden || B.classList.contains('talk'); }
   function night() {
     var on = (manual || s.night === 'auto' && dark(new Date().getHours())) && Date.now() > awake && !busy();
     if (on === B.classList.contains('asleep')) return;
@@ -104,12 +105,12 @@ var Watch = (function () {
   /* --- leave it alone for 2 minutes and it goes back to the face --- */
   var touched = Date.now();
   document.addEventListener('touchstart', function () { touched = Date.now(); if (awake > Date.now()) awake = Date.now() + 60000; if (T) wake(); }, { passive: true, capture: true });
-  function idle() { if (Date.now() - touched > 120000) { Faces.close(); panel(false); if (B.classList.contains('editing')) edit(false); if (B.classList.contains('timing')) timer(false); } night(); }
+  function idle() { if (Date.now() - touched > 120000) { Faces.close(); panel(false); if (B.classList.contains('editing')) edit(false); if (B.classList.contains('timing')) timer(false); if (B.classList.contains('alarming')) Alarms.open(false); } night(); }
   /* --- hold a face to edit --- */
   var hold, held = false, hx, hy;
   $('faces').addEventListener('touchstart', function (e) {
     held = false; clearTimeout(hold); if (e.touches.length > 1 || e.target.closest('.s,button')) return; hx = e.touches[0].clientX; hy = e.touches[0].clientY;
-    hold = setTimeout(function () { held = true; edit(true); }, 700);
+    if (!PAD.pinned) hold = setTimeout(function () { held = true; edit(true); }, 700);
   }, { passive: true });
   $('faces').addEventListener('touchmove', function (e) { if (Math.abs(e.touches[0].clientX - hx) + Math.abs(e.touches[0].clientY - hy) > 14) clearTimeout(hold); }, { passive: true });
   ['touchend', 'touchcancel'].forEach(function (t) { $('faces').addEventListener(t, function () { clearTimeout(hold); if (held) setTimeout(function () { held = false; }, 500); }, { passive: true }); });
@@ -138,7 +139,7 @@ var Watch = (function () {
     start: function (e) { env = e; setInterval(second, 1000); setInterval(idle, 5000); },
     minute: function (d) { last = d; if (!env) return; $('dn').textContent = DAY[d.now.getDay()].slice(0, 3) + ' ' + d.now.getDate(); $('nt').textContent = d.t; $('nn').textContent = d.next; $('swc').textContent = d.t; $('swn').textContent = d.next; var k = d.now.getMinutes(); $('nin').style.transform = 'translate(' + (k % 7 - 3) * 14 + 'px,' + (k % 5 - 2) * 14 + 'px)'; widgets(); hands(); night(); },
     away: function (v) { away = v; touched = Date.now(); if (!v) awake = Date.now() + 60000; },
-    allOff: allOff, widgets: widgets, top: top, panel: panel, timer: timer, bright: function (v) { level(v); }, face: function (f) { if (f === 'dial') hands(); if (env) env.burn(); },
+    allOff: allOff, left: function () { return T ? T - Date.now() : 0; }, begin: function (min) { stop(); begin(min); }, stop: stop, sleep: sleep, light: function (v) { level(v); PAD.send({ act: 'bright', v: light }); }, lightNow: function () { return light; }, up: up, widgets: widgets, top: top, panel: panel, timer: timer, bright: function (v) { level(v); }, face: function (f) { if (f === 'dial') hands(); if (env) env.burn(); },
     rows: function () {
       return [['Night mode', s.night === 'auto' ? 'Every night' : 'Only when I turn it on', function () { s.night = s.night === 'auto' ? 'off' : 'auto'; keep(); }],
         ['Night starts', hr(s.from), function (d) { s.from = (s.from + d + 24) % 24; keep(); }], ['Night ends', hr(s.to), function (d) { s.to = (s.to + d + 24) % 24; keep(); }]];

@@ -65,7 +65,7 @@
     if (/^(mail|pass|c[nl]\d|cuser|cpass)$/.test((document.activeElement || {}).id) && Math.abs(w - size.w) < 2) return; /* the keyboard is up */
     size.w = w; W = tall ? 1240 : 1920; var z = w / W; H = Math.round(h / z);
     document.body.classList.toggle('tall', tall);
-    [].forEach.call(document.querySelectorAll('#stage,.sheet,#ask,#grid,.pane,#night'), function (n) { n.style.width = W + 'px'; n.style.height = H + 'px'; n.style.transform = 'scale(' + z + ')'; }); $('nav').style.transform = 'scale(' + z + ')'; $('nav').style.minWidth = W + 'px';
+    [].forEach.call(document.querySelectorAll('#stage,.sheet,#ask,#grid,.pane,#night,#lock,#voice'), function (n) { n.style.width = W + 'px'; n.style.height = H + 'px'; n.style.transform = 'scale(' + z + ')'; }); $('nav').style.transform = 'scale(' + z + ')'; $('nav').style.minWidth = W + 'px';
     sizeClock(); Faces.size(W, H); Bubbles.size(W, H - 40); drawSwitches();
   }
   window.addEventListener('resize', size);
@@ -91,9 +91,9 @@
   }
   function esc(t) { return String(t).replace(/[&<>"]/g, function (c) { return '&#' + c.charCodeAt(0) + ';'; }); }
   /* round buttons that are not switches */
-  var EXTRA = [{ key: ':yt', tail: 1, icon: 'play', name: 'YouTube', run: function () { PAD.send({ act: 'youtube' }); } }, { key: ':time', tail: 1, icon: 'time', name: 'Timer', run: function () { Watch.timer(true); } }, { key: ':off', tail: 1, icon: 'off', name: 'All off', run: function () { if (sure === ':off' && Date.now() - sureAt < 6000) { sure = null; return Watch.allOff(); } sure = ':off'; sureAt = Date.now(); say('Tap again to turn everything off.'); } }];
+  var EXTRA = [{ key: ':yt', tail: 1, icon: 'play', name: 'YouTube', run: function () { PAD.send({ act: 'youtube' }); } }, { key: ':time', tail: 1, icon: 'time', name: 'Timer', run: function () { Watch.timer(true); } }, { key: ':alarm', tail: 1, icon: 'bell', name: 'Alarm', run: function () { Alarms.open(true); } }, { key: ':off', tail: 1, icon: 'off', name: 'All off', run: function () { if (sure === ':off' && Date.now() - sureAt < 6000) { sure = null; return Watch.allOff(); } sure = ':off'; sureAt = Date.now(); say('Tap again to turn everything off.'); } }];
   function drawSwitches() {
-    var T = tiles().concat(EXTRA);
+    var T = tiles().concat(EXTRA), a = Alarms.next(); EXTRA[2].word = a ? Faces.clock(a.at) : '';
     Bubbles.draw(T);
     Watch.widgets();
   }
@@ -134,7 +134,7 @@
   document.addEventListener('contextmenu', function (e) { e.preventDefault(); });
   var asking = null;
   function askRemove(d) {
-    if (!d) return; asking = d; $('mid').hidden = !!d.add; $('remove').hidden = !!d.run;
+    if (!d || PAD.pinned) return; asking = d; $('mid').hidden = !!d.add; $('remove').hidden = !!d.run;
     $('ask').querySelector('h2').textContent = d.kind === 'wifi' ? 'Stop asking to connect these?' : d.add ? 'Take this button off the screen?' : d.name; $('ask').hidden = false;
   }
   $('keep').onclick = function () { asking = null; $('ask').hidden = true; };
@@ -227,15 +227,16 @@
     if (Home.state()) R.push(['Apple Home', Home.state() === 'ok' ? Home.all().length + ' switches' : Home.state(), function () { if (Home.state() !== 'ok') PAD.send({ act: 'settings' }); else Home.refresh(); }]);
     Home.all().forEach(shows);
     Watch.rows().forEach(function (r) { R.push(r); });
-    R.push(['Pin the clock, so nothing else opens', 'Turn on or off', function () { PAD.send({ act: 'pin' }); }], ['Open the clock by itself', 'Set up', function () { PAD.send({ act: 'home' }); }], ['Version ' + (PAD.version || ''), 'Check for update', function () { say('Looking for an update…'); PAD.send({ act: 'update' }); }]);
+    R.push(['Pin the clock, so nothing else opens', PAD.pinned ? 'On. Tap to unpin' : 'Off. Tap to pin', function () { PAD.send({ act: 'pin' }); }], ['PIN for Settings and unpinning', PAD.code ? 'Change' : 'Choose one', function () { Lock.make(false); }], ['Open the clock by itself', 'Set up', function () { PAD.send({ act: 'home' }); }], ['Version ' + (PAD.version || ''), 'Check for update', function () { say('Looking for an update…'); PAD.send({ act: 'update' }); }]);
     Faces.rows().forEach(function (r) { R.push(r); });
     return R;
   }
   function rows() { $('rows').innerHTML = list().map(function (r, i) { return '<div class="r"><span>' + r[0] + '</span><i data-r="' + i + '" data-d="-1">‹</i><b data-r="' + i + '" data-d="1">' + r[1] + '</b><i data-r="' + i + '" data-d="1">›</i></div>'; }).join(''); }
   $('rows').onclick = function (e) { var i = e.target.getAttribute('data-r'), r = i && list()[+i]; if (r) { r[2](+e.target.getAttribute('data-d')); save(); rows(); draw(true); } };
   Watch.start({ say: say, burn: burn, tiles: mine, flip: function (d, done) { d.busy = true; drawSwitches(); svc(d).set(d, false, function (e) { d.busy = false; drawSwitches(); done(e); }, true); } });
-  Faces.settings = function () { open = true; $('settings').hidden = false; rows(); };
-  $('settings').querySelector('.done').onclick = function () { open = false; $('settings').hidden = true; };
+  Faces.settings = function () { if (PAD.pinned && PAD.code) return Lock.ask(Settings); Settings(); };
+  function Settings() { open = true; $('settings').hidden = false; rows(); }
+  $('settings').querySelector('.done').onclick = function () { open = false; $('settings').hidden = true; PAD.send({ act: 'ownerDone' }); };
   var again;
   function update(tell) {
     Mosque.refresh(function (ok) {
@@ -244,12 +245,16 @@
       if (tell === true) say(ok ? 'Mosque times updated.' : 'Could not reach the mosque schedule. Check the internet connection.');
     });
   }
-  PAD.awake = function () { draw(true); burn(); refresh(); Faces.wake(); };
+  PAD.awake = function () { draw(true); Alarms.check(); burn(); refresh(); Faces.wake(); };
   document.addEventListener('visibilitychange', function () { if (!document.hidden) PAD.awake(); });
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(drawSwitches);
   Cams.start({ say: say, draw: drawSwitches, closed: function () { size(); if (open) rows(); } });
   Faces.start({ say: say, place: function () { return CITIES[cfg.city] || CITIES[0]; }, look: refresh }); size(); draw(true); update(); PAD.send({ act: 'ready' });
   PAD.say = say; /* messages from the app */
+  PAD.pin = function (on, code) { if (PAD.pinned === on && PAD.code === code) return; PAD.pinned = on; PAD.code = code; document.body.classList.toggle('pinned', on); if (on && open && !Lock.fresh()) $('settings').querySelector('.done').click(); if (open) rows(); Faces.redo(); drawSwitches(); PAD.send({ act: 'cal' }); };
+  document.body.classList.toggle('pinned', !!PAD.pinned);
+  Alarms.start({ say: say, draw: drawSwitches });
+  Voice.start({ tiles: mine, place: function () { return (CITIES[cfg.city] || CITIES[0])[0]; }, set: function (d, on, done) { d.busy = true; drawSwitches(); svc(d).set(d, on, function (e) { d.busy = false; drawSwitches(); done(e); }, true); } });
   var tick = 0;
   setInterval(function () { if (++tick % 3) refresh(); else keepUp(); }, 100000);
   keepUp(); setInterval(draw, 1000);

@@ -4,7 +4,7 @@
 <link rel="stylesheet" href="pad.css"><link rel="stylesheet" href="faces.css"><link rel="stylesheet" href="watch.css"></head>
 <body>
 <video id="fire" src="fire.mp4" poster="fire.jpg" autoplay loop muted playsinline disablepictureinpicture></video>
-<div id="shade"></div>
+<div id="shade"></div><div id="dark"></div>
 <div id="stage">
 <div id="faces">
   <section class="face" id="f-clock"><div id="clock"><span id="hm"></span><span id="ap"></span></div>
@@ -26,6 +26,7 @@
   <div class="slide" id="light"><i></i><svg viewBox="0 0 24 24"><path d="M12 7a5 5 0 1 0 0 10 5 5 0 0 0 0-10zM11 1h2v4h-2zM11 19h2v4h-2zM1 11h4v2H1zM19 11h4v2h-4zM4 5.500 5.500 4 8 6.500 6.500 8zM16 17.500l1.500-1.500L20 18.500 18.500 20zM18.500 4 20 5.500 17.500 8 16 6.500zM6.500 16 8 17.500 5.500 20 4 18.500z"/></svg></div>
   <div id="ccb"></div></div></section>
 <section id="timer" class="pane"><div class="tbox"><h1>Timer</h1><div id="tnow"></div><div id="tset"></div><button id="tdone">Done</button></div></section>
+<section id="alarm" class="pane"><div class="top"><h1 id="alh">Alarms</h1><button id="aldone">Done</button></div><div id="albox"></div></section>
 <section id="edit" class="pane"><div class="top"><h1 id="eh">Faces</h1><button id="edone">Done</button></div><div id="cards"></div><p id="ehint"></p></section>
 <section id="night" hidden><div id="nin"><b id="nt"></b><span id="nn"></span></div></section>
 <section id="settings" class="sheet" hidden><div class="top"><h1>Settings</h1><button class="done">Done</button></div><div id="rows"></div></section>
@@ -38,7 +39,9 @@
 <form id="camform"><p>In the eufy app, open a camera, then Storage, NAS (RTSP), and copy the link, or tap Find my cameras. Use the user name and password you made on that page. They stay in this tablet's locked storage.</p>
 <div class="camf"><label class="n">Name 1<input id="cn0" placeholder="Driveway" autocomplete="off"></label><label class="l">Link 1<input id="cl0" type="url" placeholder="rtsp://…/live0" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"></label><label class="n">Name 2<input id="cn1" placeholder="Backyard" autocomplete="off"></label><label class="l">Link 2<input id="cl1" type="url" placeholder="Leave empty to use live1" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"></label><label class="n">Name 3<input id="cn2" placeholder="Side" autocomplete="off"></label><label class="l">Link 3<input id="cl2" type="url" placeholder="Leave empty to use live2" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"></label><label class="h">User name<input id="cuser" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"></label><label class="h">Password<input id="cpass" type="password" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"></label></div>
 <div class="row"><button type="button" id="cfind">Find my cameras</button><button type="button" id="cshow">Show password</button><button type="submit" id="csave">Connect</button></div><p id="cwhy"></p></form></section>
-<div id="nav"><div id="nback" role="button" aria-label="Back"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></div><div id="nhome" role="button" aria-label="Home"><svg viewBox="0 0 24 24"><path d="M4 11l8-7 8 7M6 9.500V20h12V9.500"/></svg></div></div>
+<div id="nav"><div id="nback" role="button" aria-label="Back"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></div><div id="nhome" role="button" aria-label="Home"><svg viewBox="0 0 24 24"><path d="M4 11l8-7 8 7M6 9.500V20h12V9.500"/></svg></div><div id="nmic" role="button" aria-label="Ask the clock"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.500 11.500a6.500 6.500 0 0 0 13 0M12 18v3M9 21h6"/></svg></div></div>
+<div id="voice"><div id="vbox" role="status"><div id="vdots"><i></i><i></i><i></i></div><p id="vh"></p><p id="va"></p></div></div>
+<div id="lock" hidden><div class="box"><h2 id="kh"></h2><div id="kd"></div><p id="kw"></p><div id="kp"></div><button id="kc">Cancel</button></div></div>
 <div id="ask" hidden><div class="box"><h2></h2><p>If you remove it, it stays in its own app, and you can bring it back in Settings.</p><div class="row"><button id="mid">Put in the middle</button><button id="remove">Remove</button><button id="keep">Cancel</button></div></div></div>
-<script src="native.js"></script><script src="prayer.js"></script><script src="mosque.js"></script><script src="crypto-js.js"></script><script src="local.js"></script><script src="kasa.js"></script><script src="dreo.js"></script><script src="home.js"></script><script src="faces.js"></script><script src="watch.js"></script><script src="bubbles.js"></script><script src="cams.js"></script><script src="nav.js"></script><script src="pad.js"></script>
+<script src="native.js"></script><script src="prayer.js"></script><script src="mosque.js"></script><script src="crypto-js.js"></script><script src="local.js"></script><script src="kasa.js"></script><script src="dreo.js"></script><script src="home.js"></script><script src="faces.js"></script><script src="watch.js"></script><script src="bubbles.js"></script><script src="cams.js"></script><script src="nav.js"></script><script src="lock.js"></script><script src="alarm.js"></script><script src="voice.js"></script><script src="pad.js"></script>
 </body></html>

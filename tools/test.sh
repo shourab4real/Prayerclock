@@ -40,9 +40,9 @@ S=$(adb shell wm size | grep -o '[0-9]*x[0-9]*' | tail -1); W=${S%x*}; H=${S#*x}
 if [ "$W" -lt "$H" ]; then t=$W; W=$H; H=$t; fi
 sw() { adb shell input swipe $((W*$1/100)) $((H*$2/100)) $((W*$3/100)) $((H*$4/100)) ${5:-250}; sleep 3; }
 js() { adb shell "am start -n home.prayerclock/.MainActivity --es js '$1'" > /dev/null; sleep ${2:-2}; }
-F='document.body.dataset.face+" "+faces.scrollLeft+" "+innerWidth+"x"+innerHeight+" "+(window.log||"")'
-js 'window.log="";faces.addEventListener("scroll",function(){log+=Math.round(faces.scrollLeft)+" "});["touchstart","touchend","touchcancel"].forEach(function(t){document.addEventListener(t,function(e){log+=t.slice(5)+Math.round(performance.now()%1e5)+" "},{capture:true,passive:true})});var o=faces.scrollTo.bind(faces);faces.scrollTo=function(x){log+="TO"+x.left+x.behavior+" ";o(x)};1'
-sw 80 10 20 10 1500; js "$F"; sw 80 85 20 85 400; js "$F"; js 'fire.pause();document.body.classList.add("plain");1'; sw 80 10 20 10 1500; js "$F"; sw 80 85 20 85 300; js "$F"; js 'JSON.stringify([getComputedStyle(faces).scrollSnapType,faces.scrollWidth,faces.clientWidth,navigator.userAgent])'
+F='document.body.dataset.face+" "+faces.style.transform+" "+innerWidth+"x"+innerHeight'
+sw 80 10 20 10 1500; js "$F"; sw 80 85 20 85 400; js "$F"; js 'fire.pause();document.body.classList.add("plain");1'; sw 80 10 20 10 1500; js "$F"; sw 80 85 20 85 300; js "$F"; js 'fire.play();document.body.classList.remove("plain");var t=[],q=performance.now();window.gaps=t;requestAnimationFrame(function f(x){t.push(Math.round(x-q));q=x;if(t.length<400)requestAnimationFrame(f)});1' 1; for i in 1 2 3; do adb shell input swipe $((W*80/100)) $((H/10)) $((W*20/100)) $((H/10)) 200; adb shell input swipe $((W*20/100)) $((H/10)) $((W*80/100)) $((H/10)) 200; done; js 'gaps.join(" ")'
+if [ -f tools/onlynew ]; then . tools/new.sh; exit 0; fi
 if [ ! -f tools/onlyupdate ]; then
 js 'Faces.to("mod")' 4; shot 2-modular; js 'Faces.to("switch")' 4; shot 3-switches
 adb shell input tap $((W/2)) $((H/2)); sleep 3; shot 4-tapped; js "$F"
@@ -61,12 +61,8 @@ V='(function(){var v=document.querySelector("video");return location.pathname+" 
 tube 'location.href="/watch?v=aqz-KE-bpKQ"' 25; tube "$V"; shot 13-youtube
 tube 'var v=document.querySelector("video");v&&(v.muted=true,v.play());1' 10; tube "$V"
 clip 0 9 libx264 & sleep 6; shot 14-camera-over-youtube; tube "$V"; sleep 9; tube "$V"; shot 15-youtube-again
-js 'PAD.send({act:"pin"})' 4; shot 16-pin; adb shell uiautomator dump /sdcard/u.xml > /dev/null; adb exec-out cat /sdcard/u.xml | tr '>' '\n' | grep -oE 'text="[^"]+"|bounds="[^"]+"' | tail -12
-adb shell input tap 1133 1145; sleep 3
-note "pinned: $(adb shell dumpsys activity activities | grep -m1 mLockTaskModeState)"
-adb shell input keyevent 3; adb shell input keyevent 187; sleep 3; note "after pressing Home: $(adb shell dumpsys activity activities | grep -m1 -i ResumedActivity)"; shot 17-pinned
-
-js 'PAD.send({act:"pin"})' 3; adb shell input keyevent 4; sleep 2; adb shell input keyevent 4; sleep 2
+js 'Nav.home();1' 1; adb shell input keyevent 4; sleep 1; adb shell input keyevent 4; sleep 2
+. tools/new.sh
 clip 0 9 libx264 & sleep 6; shot 5-camera; sleep 9; shot 6-after
 clip 1 10 libx265 & clip 2 10 libx264 & sleep 8; shot 7-two; sleep 10
 running() { adb exec-out run-as home.prayerclock ls files/web | tr '\r\n' '  '; }

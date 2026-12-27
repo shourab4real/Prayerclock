@@ -140,3 +140,21 @@ html,body{color:#ffc266}
 #mods{height:calc(100% - 34px)}
 /* a solid strip under the buttons, so a long list never runs behind them */
 #nav.bar{pointer-events:auto;background:#210f08;border-top:2px solid #4a2411;padding-top:14px}
+
+/* asking the clock */
+#nmic.on{background:#ff8a26;border-color:#ffe39a}#nmic.on svg{stroke:#3a1204}
+#voice{position:absolute;left:0;top:0;transform-origin:0 0;z-index:6;pointer-events:none;display:flex;align-items:flex-end;justify-content:center;padding-bottom:120px;opacity:0;visibility:hidden;transition:opacity .18s,visibility .18s}.talk #voice{opacity:1;visibility:visible}
+#vbox{pointer-events:auto;min-width:760px;max-width:1240px;padding:34px 54px 38px;border-radius:48px;border:3px solid #c06a26;background:#221008;text-align:center}
+#vh{font-size:36px;line-height:46px;color:#e0944a}#va{font-size:50px;line-height:62px;font-weight:700;color:#ffd67f;margin-top:8px}#vh:empty,#va:empty{display:none}
+#vdots{display:none;justify-content:center;height:46px;align-items:center}.hearing #vdots{display:flex}#vdots i{width:22px;height:22px;margin:0 11px;border-radius:11px;background:#ffb347;animation:hear .7s infinite alternate}#vdots i:nth-child(2){animation-delay:.2s}#vdots i:nth-child(3){animation-delay:.4s}@keyframes hear{to{transform:translateY(-12px) scale(1.25)}}
+/* the PIN */
+#lock{position:absolute;left:0;top:0;transform-origin:0 0;z-index:7;background:rgba(15,6,2,.96);display:flex;align-items:center;justify-content:center;text-align:center}#lock[hidden]{display:none}
+#lock h2{font-size:60px;line-height:72px;color:#ffd67f;margin:0}#kd{height:40px;margin:26px 0 8px;display:flex;justify-content:center}#kd i{width:32px;height:32px;margin:0 14px;border-radius:16px;border:3px solid #ffb347;box-sizing:border-box}#kd i.on{background:#ffb347}
+#kw{min-height:44px;font-size:32px;line-height:44px;color:#ffb347}#kp{display:grid;grid-template-columns:repeat(3,150px);gap:22px 34px;justify-content:center;margin:18px 0 20px}#kp b{height:150px;border-radius:75px;border:3px solid #8f4d1d;background:#3b2113;color:#ffd67f;font:700 58px/144px Mulish,sans-serif;cursor:pointer}#kp b:active{background:#8a4310}#kp b.no{visibility:hidden}#kp b.w{font-size:34px}
+#lock button{color:#ffc266;background:#3b2113;border-color:#8f4d1d;padding:0 60px;margin:0 auto}
+
+/* alarms */
+#alarm{padding:56px 90px 120px;overflow-y:auto;text-align:center}#alarm h1{font-size:76px;color:#ffd67f}#alarm p{font-size:36px;color:#e0944a;margin:24px 0}#alarm button{margin:0}#alarm button.on{background:#ff9a2e;color:#2a0f04;border-color:#ffd28a}
+.al{display:flex;align-items:center;max-width:1200px;margin:0 auto 22px;padding:20px 44px;border:3px solid #8f4d1d;border-radius:44px;background:#24110a;text-align:left}.al>div{flex:1;cursor:pointer}.al b{display:block;font:400 96px/104px Marcellus,serif;color:#ffd67f}.al span{font-size:34px;color:#e0944a}.al.no b,.al.no span{color:#94602f}.al button{min-width:170px}
+.alr{display:flex;justify-content:center;gap:28px;margin-top:30px}.alt{display:flex;justify-content:center;align-items:center;gap:34px}.alt>div{display:flex;flex-direction:column;align-items:center;gap:16px}.alt b{font:400 220px/230px Marcellus,serif;color:#ffcf7a;min-width:270px}.alt i{font:400 180px/200px Marcellus,serif;color:#ffcf7a}.alt button{width:200px;font-size:52px}
+.ald{display:flex;justify-content:center;flex-wrap:wrap;gap:18px;margin-top:40px}.ald button{padding:0;width:140px;border-radius:50px}

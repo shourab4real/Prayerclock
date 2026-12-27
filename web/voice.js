@@ -1,0 +1,173 @@
+/* Ask the clock. The tablet turns speech into words; this works out what was meant, does it, and answers. */
+var Voice = (function () {
+  var $ = function (i) { return document.getElementById(i); }, B = document.body, env = null, pending = null, gone, miss = '', busy = false;
+  function hearing(v) { busy = v; B.classList.toggle('hearing', v); $('nmic').className = v ? 'on' : ''; }
+  function show(h, a) { B.classList.add('talk'); $('vh').textContent = h; $('va').textContent = a; }
+  function close() { clearTimeout(gone); if (busy || B.classList.contains('talk')) PAD.send({ act: 'hush' }); hearing(false); pending = null; B.classList.remove('talk'); }
+  function listen() { clearTimeout(gone); Watch.up(); hearing(true); show('', pending ? pending.ask : 'Listening…'); PAD.send({ act: 'listen', hints: hints() }); clearTimeout(gone); gone = setTimeout(close, 25000); }
+  function answer(h, a, ask) {
+    hearing(false); pending = ask || null; if (ask) ask.ask = a; show(h, a); clearTimeout(gone);
+    PAD.send({ act: 'speak', text: a.replace(/°/g, ' degrees').replace(/ · /g, ', ') }); gone = setTimeout(close, 15000);
+  }
+  function hints() { return env.tiles().map(function (d) { return d.name; }).concat(P.map(function (p) { return p[0]; }), ['Iqamah', 'Adhan']); }
+
+  /* --- words --- */
+  var P = [['Fajr', /\b(fajr|fajar|fajer|fudger|fudge|fager|badger|budger|fudger's|major)\b/], ['Sunrise', /\bsun ?rise\b/], ['Dhuhr', /\b(dhuhr|duhr|dhur|zuhr|zuhur|zohr|zohar|thuhr|duhur|dora|door|juhr|doer|dore|dhuhur|the hur|jumm?ah?|juma|friday prayer)\b/], ['Asr', /\b(asr|asar|asser|usher|answer|azure|a sir|us are|osser|assur|other)\b/], ['Maghrib', /\b(maghrib|magrib|maghreb|my grip|mughrib|my crib|migrib|mc?grib|mag rib)\b/], ['Isha', /\b(isha|esha|asia|aisha|usha|issa|eesha|e shot|ish?ah)\b/]];
+  var N = { a: 1, an: 1, one: 1, two: 2, to: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12, thirteen: 13, fourteen: 14, fifteen: 15, sixteen: 16, seventeen: 17, eighteen: 18, nineteen: 19, twenty: 20, thirty: 30, forty: 40, fifty: 50, sixty: 60, ninety: 90 };
+  function digits(t) { return t.replace(/\b(twenty|thirty|forty|fifty)[ -](one|two|three|four|five|six|seven|eight|nine)\b/g, function (_, a, b) { return N[a] + N[b]; }).replace(/\b(one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|ninety)\b/g, function (w) { return N[w]; }); }
+  function clean(t) { return ' ' + digits(String(t).toLowerCase().replace(/\b([ap])\.? ?m\b\.?/g, '$1m').replace(/l\.? ?e\.? ?d\b\.?/g, 'led').replace(/[’']/g, '').replace(/[^a-z0-9:%. ]/g, ' ').replace(/\.(?!\d)/g, ' ')).replace(/\s+/g, ' ').trim() + ' '; }
+  function part(w) { return w.replace(/(.{3,})s$/, '$1'); }
+  function parts(n) { return clean(n).trim().split(' ').map(part).filter(Boolean); }
+  function list(L, or) { return L.length < 2 ? L.join('') : L.slice(0, -1).join(', ') + (or ? ' or ' : ' and ') + L[L.length - 1]; }
+  /* --- which devices --- */
+  function light(d) { return /light|lamp|bulb|\bled\b|chandelier/i.test(d.name); }
+  function switches() { return env.tiles().filter(function (d) { return !d.kind; }); }
+  function find(t) {
+    var L = switches(), W = t.trim().split(' ').map(part), flat = W.join(''), ex = /\b(except|but not|besides|other than)\b(.*)/.exec(t), skip = [];
+    if (ex) { skip = named(L, ex[2]); t = t.slice(0, ex.index); }
+    function named(L, t) {
+      var W = t.trim().split(' ').map(part), flat = W.join('');
+      var M = L.filter(function (d) { var p = parts(d.name); return p.length && (p.every(function (x) { return W.indexOf(x) >= 0; }) || flat.indexOf(p.join('')) >= 0); });
+      return M.filter(function (d) { var p = parts(d.name); return !M.some(function (o) { var q = parts(o.name); return o !== d && q.length > p.length && p.every(function (x) { return q.indexOf(x) >= 0; }); }); });
+    }
+    function rest(M) { return M.filter(function (d) { return skip.indexOf(d) < 0; }); }
+    var all = /\b(all|every|both|everything|whole house)\b/.test(t);
+    if (all && /\bfans?\b/.test(t)) return { all: true, L: rest(L.filter(function (d) { return /fan/i.test(d.name); })), what: 'fans' };
+    if (all && /\b(lights?|lamps?)\b/.test(t)) return { all: true, L: rest(L.filter(light)), what: 'lights' };
+    if (/\b(everything|all off|all on|all the switches|all switches|all of (them|it)|whole house)\b/.test(t)) return { all: true, L: rest(L), what: 'everything' };
+    var F = named(L, t); if (F.length) return { L: F };
+    if (/\blights\b/.test(t)) { var near = L.filter(function (d) { return light(d) && parts(d.name).some(function (x) { return x !== 'light' && W.indexOf(x) >= 0; }); }); if (near.length) return { L: near }; return { all: true, L: L.filter(light), what: 'lights' }; }
+    var best = 0, M = [], plain = !W.some(function (x) { return x && !/^(light|lamp|fan|switch|heater|a|in|and|then|now|up|for|me|can|you|could|would|to|it|down)$/.test(x); });
+    /* 'the light' may be any light, but 'the kitchen light' is not the closet light */
+    L.forEach(function (d) { var n = parts(d.name).filter(function (x) { return (plain || !/^(light|lamp|fan|switch|system)$/.test(x)) && x.length > 2 && W.indexOf(x) >= 0; }).length; if (n > best) { best = n; M = [d]; } else if (n && n === best) M.push(d); });
+    return M.length > 1 ? { ask: M } : { L: M };
+  }
+  function flip(h, L, on, say) {
+    var C = L.filter(function (d) { return d.off; }), G = L.filter(function (d) { return !d.off && !(d.on === on); }), bad = [], n = G.length;
+    if (!L.length) return answer(h, 'I could not find that one.');
+    if (!n) return answer(h, C.length === L.length ? list(C.map(function (d) { return d.name; })) + (C.length > 1 ? ' are offline.' : ' is offline.') : (say || list(L.map(function (d) { return d.name; }))) + (L.length > 1 || say ? ' are' : ' is') + ' already ' + (on ? 'on.' : 'off.'));
+    hearing(false); show(h, 'One moment…');
+    G.forEach(function (d) { env.set(d, on, function (e) { if (e) bad.push(d.name); if (--n) return; var ok = G.length - bad.length;
+      answer(h, bad.length ? list(bad) + ' did not answer.' + (ok ? ' The rest ' + (ok > 1 ? 'are ' : 'is ') + (on ? 'on.' : 'off.') : '') : (say || list(G.map(function (d) { return d.name; }))) + (G.length > 1 || say ? ' are ' : ' is ') + (on ? 'on.' : 'off.') + (C.length ? ' ' + list(C.map(function (d) { return d.name; })) + (C.length > 1 ? ' are offline.' : ' is offline.') : '')); }); });
+  }
+  function change(h, t, on) {
+    var f = find(t); if (f.ask) { var A = f.ask; return answer(h, 'Which one: ' + list(A.map(function (d) { return d.name; }), true) + '?', { go: function (h2, t2) { if (/\b(all|both)\b/.test(t2)) return flip(h, A, on); var g = find(t2); return g.L && g.L.length ? sure(h2, g.L, on) : false; } }); }
+    if (!f.L.length) return f.all ? answer(h, 'I do not see any ' + (f.what === 'everything' ? 'switches' : f.what) + ' here yet.') : false;
+    /* never a heater, nor something meant to stay on, in one go with the rest */
+    var L = f.all ? f.L.filter(function (d) { return on ? !d.heat && !/heat/i.test(d.name) : !/always\s*on/i.test(d.name); }) : f.L;
+    if (f.all && f.what === 'everything' && on) return answer(h, 'Turn on everything? Say yes or no.', yes(function () { flip(h, L, true, 'All of them'); }));
+    return f.all ? flip(h, L, on, f.what === 'everything' ? 'All of them' : 'The ' + f.what) : sure(h, L, on);
+  }
+  function sure(h, L, on) {
+    var R = L.filter(function (d) { return on ? d.heat || /heat/i.test(d.name) : /always\s*on/i.test(d.name); }); if (!R.length) { flip(h, L, on); return true; }
+    answer(h, 'Turn ' + (on ? 'on ' : 'off ') + list(L.map(function (d) { return d.name; })) + '? Say yes or no.', yes(function () { flip(h, L, on); })); return true;
+  }
+  function yes(f) { return { go: function (h, t) { if (/\b(yes|yeah|yep|sure|ok|okay|do it|please)\b/.test(t)) { f(); return true; } if (/\b(no|nope|dont|cancel|stop|never)\b/.test(t)) { answer(h, 'OK, I left it.'); return true; } return false; } }; }
+  /* --- times --- */
+  function span(m) { m = Math.max(0, Math.ceil(m)); var h = Math.floor(m / 60), n = m % 60; return (h ? h + (h === 1 ? ' hour' : ' hours') : '') + (h && n ? ' and ' : '') + (n || !h ? n + (n === 1 ? ' minute' : ' minutes') : ''); }
+  function long(t) { /* a length of time, in minutes */
+    if (/half an hour|half hour/.test(t) && !/\d+ (hours?|and)/.test(t)) return 30; var m = 0, r;
+    if (r = /(\d+(?:\.\d+)?|\ban?) (?:hours?|hrs?)\b/.exec(t)) m += (parseFloat(r[1]) || 1) * 60 + (/and a half/.test(t) ? 30 : 0);
+    if (r = /(\d+(?:\.\d+)?|\ban?) ?(?:minutes?|mins?|m)\b/.exec(t)) m += (parseFloat(r[1]) || 1) + (!/hour/.test(t) && /and a half/.test(t) ? .5 : 0);
+    if (r = /(\d+) ?(?:seconds?|secs?)\b/.exec(t)) m += r[1] / 60; return m;
+  }
+  function hour(t) { /* a time of day */
+    var r = /\b(\d{1,2})(?::(\d\d)| (\d\d))? ?(am|pm)?\b/.exec(t.replace(/\boclock\b/g, '')), h, m, x = 0; if (/\bnoon\b/.test(t)) return { h: 12, m: 0 }; if (/\bmidnight\b/.test(t)) return { h: 0, m: 0 }; if (!r) return null;
+    h = +r[1]; m = +(r[2] || r[3] || 0); if (!r[2] && !r[3] && (x = /\b(\d{3,4}) ?(am|pm)?\b/.exec(t))) { h = Math.floor(x[1] / 100); m = x[1] % 100; r[4] = x[2]; }
+    if (/half past/.test(t)) m = 30; if (h > 23 || m > 59) return null; var ap = r[4] || (/\b(morning|tomorrow morning)\b/.test(t) ? 'am' : /\b(afternoon|evening|night|tonight)\b/.test(t) ? 'pm' : '');
+    if (h <= 12 && ap) h = h % 12 + (ap === 'pm' ? 12 : 0); else if (h <= 12 && !ap) { var now = new Date(), n = now.getHours() * 60 + now.getMinutes(), a = h % 12 * 60 + m; /* the next time the clock shows it */ if (a <= n && a + 720 > n) h = h % 12 + 12; else h = h % 12; }
+    return { h: h, m: m };
+  }
+  var DAYS = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
+  function days(t) { if (/\b(every ?day|daily|each day)\b/.test(t)) return [0, 1, 2, 3, 4, 5, 6]; if (/\bweekdays?\b/.test(t)) return [1, 2, 3, 4, 5]; if (/\bweekends?\b/.test(t)) return [0, 6]; var L = []; DAYS.forEach(function (d, i) { if (new RegExp('\\b' + d + 's?\\b').test(t)) L.push(i); }); return L; }
+  function alarm(h, t) {
+    if (/\b(stop|cancel|delete|remove|turn off|clear)\b/.test(t)) { var n = Alarms.on().length; if (!n) return answer(h, 'No alarms are on.'); Alarms.off(); return answer(h, n > 1 ? 'All ' + n + ' alarms are off.' : 'Your alarm is off.'); }
+    if (/\b(what|when|do i have|any|which|is there)\b/.test(t)) { var x = Alarms.next(); return answer(h, x ? 'Your next alarm is at ' + Alarms.text({ h: new Date(x.at).getHours(), m: new Date(x.at).getMinutes() }) + ', in ' + Alarms.far(x.a) + '.' : 'You have no alarms on.'); }
+    var p = prayerIn(t, true), a = hour(t), m = long(t);
+    if (p >= 0 && Faces.told) { var d = Faces.told.day.a[p]; a = { h: d.getHours(), m: d.getMinutes() }; if (m) { d = new Date(+d + (/\bafter\b/.test(t) ? 1 : -1) * m * 60000); a = { h: d.getHours(), m: d.getMinutes() }; } }
+    else if (m && /\b(in|from now)\b/.test(t)) { d = new Date(Date.now() + Math.max(1, m) * 60000); a = { h: d.getHours(), m: d.getMinutes() }; }
+    if (!a) { if (/\b(set|add|make|wake|new)\b/.test(t)) return answer(h, 'For what time?', { go: function (h2, t2) { if (!hour(t2) && prayerIn(t2, true) < 0 && !long(t2)) return false; alarm(h2, ' set alarm ' + t2); return true; } }); Alarms.open(true); return answer(h, 'Here are your alarms.'); }
+    var L = days(t), s = Alarms.add(a.h, a.m, L); return answer(h, 'Alarm set for ' + Alarms.text(s) + (L.length ? ', ' + Alarms.days(s).toLowerCase().replace(/\b(sun|mon|tue|wed|thu|fri|sat)\b/g, function (w) { return DAYS.filter(function (d) { return d.indexOf(w) === 0; })[0].replace(/^./, function (c) { return c.toUpperCase(); }); }) : '') + '. It rings in ' + Alarms.far(s) + '.');
+  }
+  /* --- prayer times --- */
+  function prayerIn(t, loose) { for (var i = 0; i < 6; i++) { var r = P[i][1].exec(t); if (r && (loose || !/^(door|answer|other|doer|major|badger|usher)$/.test(r[1]) || /\b(prayer|pray|time|when|iqama|adhan|azan|athan)\b/.test(t))) return i; } return -1; }
+  function prayer(h, t, i) {
+    var p = Faces.told; if (!p) return answer(h, 'The prayer times are not ready yet.'); var D = p.day, now = Date.now(), iq = /\b(iqama\w*|ikama\w*|iqaama\w*|a karma|jamat|jamaat|jamaah|congregation|comma)\b/.test(t);
+    function say(d) { var f = p.fmt(d); return f.t + ' ' + f.a; }
+    if (i < 0 && /\b(all|times|schedule|list)\b/.test(t)) { Faces.to('prayer'); return answer(h, p.names.filter(function (n, k) { return k !== 1; }).map(function (n) { return n + ' ' + say(D.a[p.names.indexOf(n)]); }).join(', ') + '.'); }
+    if (i < 0) return answer(h, p.next + '. ' + (D.q[p.on] ? 'Iqamah is at ' + say(D.q[p.on]) + '.' : ''));
+    var fri = i === 2 && D.j.length, a = D.a[i], q = fri ? D.j[0] : D.q[i], name = fri ? "Jumu'ah" : p.names[i], day = +a - now > 0 && new Date(a).toDateString() !== new Date().toDateString() ? ' tomorrow' : '';
+    if (/\b(how long|how much time|how many|until|till)\b/.test(t)) { var g = iq && q ? q : a; if (g < now) return answer(h, name + (iq ? ' iqamah' : '') + ' was at ' + say(g) + '.' + (!iq && q > now ? ' Iqamah is in ' + span((q - now) / 60000) + '.' : '')); return answer(h, name + (iq ? ' iqamah' : '') + ' is in ' + span((g - now) / 60000) + ', at ' + say(g) + '.'); }
+    if (iq && q) return answer(h, name + ' iqamah is at ' + say(q) + day + '.');
+    return answer(h, name + ' is at ' + say(a) + day + '.' + (i !== 1 && q ? ' ' + (fri ? 'The prayer' : 'Iqamah') + ' is at ' + (fri ? list(D.j.map(say)) : say(q)) + '.' : ''));
+  }
+  function weather(h, t) {
+    Faces.to('weather'); var w = Faces.now(), L = Faces.days(), i = /\btomorrow\b/.test(t) ? 1 : 0; if (!w || !L) return answer(h, 'The weather is not ready yet.');
+    DAYS.forEach(function (d, k) { if (t.indexOf(d) >= 0) i = (k - new Date().getDay() + 7) % 7; }); var d = L[i]; if (!d) return answer(h, 'I can see the next ' + L.length + ' days only.');
+    var n = i === 0 ? 'today' : i === 1 ? 'tomorrow' : 'on ' + DAYS[(new Date().getDay() + i) % 7].replace(/^./, function (c) { return c.toUpperCase(); });
+    if (/\b(rain|snow|umbrella|wet)\b/.test(t)) return answer(h, d.wet + '% chance of rain or snow ' + n + '. ' + d.say + ', high ' + d.hi + '°.');
+    return answer(h, (i ? '' : 'It is ' + w.deg + '° and ' + w.say.toLowerCase() + ' in ' + env.place() + '. ') + (i ? d.say + ' ' + n + ', high ' : 'High today ') + d.hi + '°, low ' + d.lo + '°.' + (d.wet >= 30 ? ' ' + d.wet + '% chance of rain or snow.' : ''));
+  }
+  function capital(s) { return s.replace(/^./, function (c) { return c.toUpperCase(); }); }
+  /* returns false when it was not understood */
+  function act(h, t, raw) {
+    var r, on, i, d;
+    if (/^ (stop|cancel|never ?mind|nothing|close|thats all|thank you|thanks|shut up|be quiet) $/.test(t)) { if (/thank/.test(t)) return answer(h, 'You are welcome.'); close(); return true; }
+    if (/\b(unpin|pin the (clock|app)|settings?)\b/.test(t)) { close(); Faces.settings(); return true; }
+    /* video */
+    if (r = /^ (?:please |can you )*(?:play|watch|put on|search(?: youtube)?(?: for)?|find|look up)\b(.*)$/.exec(t)) { var q = r[1].replace(/\b(on|in|from) (you ?tube)\b/g, ' ').replace(/\byou ?tube\b/, ' ').replace(/^ *(for|me|some|a video of|videos? (of|about)) /, ' ').trim(); if (q) { answer(h, 'Here is ' + q + ' on YouTube.'); setTimeout(function () { PAD.send({ act: 'youtube', q: q }); }, 1600); return true; } }
+    if (/\byou ?tube\b/.test(t)) { answer(h, 'Opening YouTube.'); setTimeout(function () { PAD.send({ act: 'youtube' }); }, 900); return true; }
+    if (/\b(alarms?|wake me)\b/.test(t)) return alarm(h, t);
+    if (/\btimer|countdown\b/.test(t) || /^ (set|start) .*(minutes?|hours?|seconds?) $/.test(t) || Watch.left() > 0 && /\b(time|much|long)\b.*\bleft\b/.test(t)) {
+      if (/\b(stop|cancel|end|clear|turn off|delete)\b/.test(t)) { Watch.stop(); return answer(h, 'Timer stopped.'); }
+      if (/\b(how|left|much|whats)\b/.test(t)) { d = Watch.left(); return answer(h, d > 0 ? span(d / 60000) + ' left.' : 'No timer is running.'); }
+      d = long(t); if (!d) return answer(h, 'For how long?', { go: function (h2, t2) { var m = long(t2) || +(/\d+/.exec(t2) || [0])[0]; if (!m) return false; Watch.begin(m); answer(h2, 'Timer set for ' + (m < 1 ? Math.round(m * 60) + ' seconds.' : span(m) + '.')); return true; } });
+      if (d > 1440) return answer(h, 'A timer can be up to 24 hours.'); Watch.begin(d); return answer(h, 'Timer set for ' + (d < 1 ? Math.round(d * 60) + ' seconds.' : span(d) + '.'));
+    }
+    /* cameras and doors */
+    d = env.tiles().filter(function (x) { return x.kind === 'cam'; }); var cam = d.filter(function (x) { return parts(x.name).every(function (w) { return t.split(' ').map(part).indexOf(w) >= 0; }); })[0];
+    if (d.length && (/\bcameras?\b/.test(t) || cam && /\b(show|see|look|check|open|whos|view)\b/.test(t))) { if (cam || d.length === 1) { cam = cam || d[0]; answer(h, cam.name + '.'); setTimeout(function () { Cams.tap(cam); }, 700); return true; } return answer(h, 'Which one: ' + list(d.map(function (x) { return x.name; }), true) + '?', { go: function (h2, t2) { return act(h2, ' show' + t2 + 'camera ', t2); } }); }
+    if (/\b(un)?lock\b|\b(open|close) (the )?(front |back )?(door|garage)\b/.test(t) && !/\bclock\b/.test(t)) return answer(h, 'I cannot open or lock doors. Use the eufy or myQ app for that.');
+    /* screen and sound */
+    if (/\b(bright|brighter|brightness|dim|dimmer|darker)\b/.test(t) && !switches().some(function (x) { return /dimmer/i.test(x.name) && find(t).L && find(t).L.indexOf(x) >= 0; })) { r = /(\d+)/.exec(t); d = r ? r[1] / 100 : /\b(full|max|maximum|all the way)\b/.test(t) ? 1 : Watch.lightNow() + (/\b(dim|dimmer|darker|down|lower|less)\b/.test(t) ? -.25 : .25); Watch.light(d); return answer(h, 'Brightness is ' + Math.round(Math.max(.02, Math.min(1, d)) * 100) + ' percent.'); }
+    if (/\b(volume|louder|quieter|mute)\b/.test(t)) { r = /(\d+)/.exec(t); PAD.send(r ? { act: 'volume', v: Math.min(1, r[1] / 100) } : /\bmute\b/.test(t) ? { act: 'volume', v: 0 } : { act: 'volume', by: /\b(down|lower|quieter)\b/.test(t) ? -.15 : .15 }); return answer(h, 'Done.'); }
+    if (/\bnight mode\b|^ good ?night $/.test(t)) { if (/\boff\b/.test(t)) { Watch.sleep(false); return answer(h, 'Night mode is off.'); } answer(h, 'Good night.'); setTimeout(function () { close(); Watch.sleep(true); }, 1800); return true; }
+    /* switches */
+    if (/\b(whats|what is|what are|which|anything|are any|what)\b.*\bon\b/.test(t) && !/\bcalendar|schedule\b/.test(t)) { d = switches().filter(function (x) { return x.on && !x.off && (!/\blights?\b/.test(t) || light(x)); }); return answer(h, d.length ? list(d.map(function (x) { return x.name; })) + (d.length > 1 ? ' are on.' : ' is on.') : 'Nothing is on.'); }
+    if (/^ (is|are) /.test(t) && /\b(on|off)\b/.test(t)) { d = find(t); if (d.L && d.L.length) return answer(h, d.L.map(function (x) { return x.name + ' is ' + (x.off ? 'offline' : x.on ? 'on' : 'off'); }).join(', ') + '.'); }
+    on = /\b(turn|switch|power|shut|put|leave)\b.*\boff\b|\boff\b|\bshut down\b|\bkill\b/.test(t) ? false : /\b(turn|switch|power|put)\b.*\bon\b|\bon $|\bstart\b/.test(t) ? true : null;
+    if (on === null && (r = /\b(turn|switch) (?:the )?(.*)/.exec(t)) && find(t).L && find(t).L.length) { d = find(t).L; return answer(h, 'Turn ' + list(d.map(function (x) { return x.name; })) + ' on or off?', { go: function (h2, t2) { if (/\boff\b/.test(t2)) { flip(h2, d, false); return true; } if (/\b(on|own)\b/.test(t2)) return sure(h2, d, true); return false; } }); }
+    if (on !== null) { r = change(h, t.replace(/\b(turn|switch|power|shut|put|on|off|the|please|my|start)\b/g, ' ').replace(/\s+/g, ' '), on); if (r !== false) return true; if (/\b(turn|switch|shut)\b/.test(t)) { miss = miss || (switches().length ? 'I could not find that switch.' : 'No switches are added yet. Tap Add Kasa switches or Add Dreo devices first.'); return false; } }
+    if (/\bspeed\b/.test(t)) return answer(h, 'I can turn a fan on or off, but not change its speed yet.');
+    /* prayer, weather, day */
+    i = prayerIn(t); if (i >= 0 || /\b(prayers?|pray|namaz|salah|salat|iqama\w*|adhan|azan|athan)\b/.test(t)) return prayer(h, t, i);
+    if (/\b(weather|temperature|rain|raining|snow|snowing|umbrella|forecast|hot|cold|degrees|outside|jacket|coat)\b/.test(t)) return weather(h, t);
+    if (/\b(calendar|appointments?|meetings?|schedule|next event|my day)\b/.test(t)) { Faces.to('cal'); d = Faces.soon(); return answer(h, d && d.t !== undefined ? 'Next is ' + d.t + ', ' + (d.all ? 'all day' : d.s < Date.now() ? 'now' : (new Date(d.s).toDateString() === new Date().toDateString() ? 'today' : capital(DAYS[new Date(d.s).getDay()])) + ' at ' + Faces.clock(d.s)) + '.' : d === 'none' ? 'Nothing is coming up.' : 'Tap Allow calendar first, then ask me again.'); }
+    d = new Date(); if (/\b(what|whats|tell me)\b.*\btime\b|^ time $/.test(t)) return answer(h, 'It is ' + (d.getHours() % 12 || 12) + ':' + (d.getMinutes() < 10 ? '0' : '') + d.getMinutes() + (d.getHours() < 12 ? ' AM.' : ' PM.'));
+    if (/\b(what|whats)\b.*\b(day|date)\b|^ (date|day) $/.test(t)) return answer(h, 'It is ' + d.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' }) + '.');
+    /* pages */
+    if (/^ (go )?back $/.test(t)) { close(); Nav.back(); return true; }
+    if (/\b(home|main) ?(screen|page)?\b|\bclock\b/.test(t)) { close(); Nav.home(); return true; }
+    if (/\bphotos?|pictures?\b/.test(t)) { close(); Faces.to('photo'); return true; }
+    if (/\b(switches|devices|controls)\b/.test(t)) { close(); Faces.to('switch'); return true; }
+    if (/\b(watch|dial)\b/.test(t)) { close(); Faces.to('dial'); return true; }
+    if (/\b(help|what can you do|what can i (say|ask))\b/.test(t)) return answer(h, 'Try: turn off all the lights. When is Maghrib? Set an alarm for 6 AM. Or, show the driveway.');
+    if (/^ (hi|hello|hey|salam|assalamu? ?alaikum|as salam.*|salaam.*)\b/.test(t)) return answer(h, /sala+m/.test(t) ? 'Wa alaikum assalam.' : 'Hello. What can I do?');
+    return false;
+  }
+  function hear(L) {
+    if (!B.classList.contains('talk')) return; L = (L || []).filter(Boolean); hearing(false); var p = pending; pending = null; miss = ''; if (!L.length) return trouble('quiet');
+    /* the tablet gives a few guesses at what was said; use the first one that makes sense */
+    for (var i = 0; i < L.length; i++) { var t = clean(L[i]), h = '“' + L[i] + '”'; if (p && p.go(h, t) !== false) return; if (act(h, t, L[i]) !== false) return; }
+    answer('“' + L[0] + '”', miss || 'I did not get that. I can run your switches, cameras, alarms, timers and YouTube, and tell you prayer times and the weather.');
+  }
+  function trouble(k) {
+    if (!B.classList.contains('talk')) return; hearing(false); pending = null; clearTimeout(gone); gone = setTimeout(close, 7000);
+    show('', k === 'quiet' ? 'I did not hear anything. Tap the microphone to try again.' : k === 'net' ? 'I need the internet to understand speech.' : k === 'may' ? 'The microphone is not allowed yet. Tap it again and choose While using the app.' : k === 'none' ? 'This tablet has no speech service. Install or update the Google app, then try again.' : 'Listening stopped (' + k + '). Tap the microphone to try again.');
+  }
+  $('nmic').onclick = function () { if (busy) return close(); pending = null; listen(); };
+  $('voice').onclick = close;
+  return { start: function (e) { env = e; }, hear: hear, trouble: trouble, close: close, clean: clean,
+    ready: function () { if (busy && !pending) show('', 'Listening…'); }, part: function (L) { if (busy && L[0]) show('“' + L[0] + '”', ''); },
+    spoken: function () { if (!B.classList.contains('talk') || busy) return; if (pending) return listen(); clearTimeout(gone); gone = setTimeout(close, 3500); } };
+})();

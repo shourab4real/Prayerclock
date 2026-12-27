@@ -5,7 +5,7 @@ var PAD = window.PAD || {};
   var port = window.ClockPort, wait = {}, last = 0;
   PAD.app = !!port;
   PAD.send = function (m) { if (port) port.post(JSON.stringify(m)); };
-  if (port) { var s = JSON.parse(port.start()); PAD.ip = s.ip; PAD.saved = s.saved; PAD.version = s.version; }
+  if (port) { var s = JSON.parse(port.start()); PAD.ip = s.ip; PAD.saved = s.saved; PAD.version = s.version; PAD.pinned = !!s.pinned; PAD.code = !!s.code; }
   window.addEventListener('error', function (e) { PAD.send({ act: 'broken', msg: String(e.message || 'error') + ' ' + String(e.filename || '').split('/').pop() + ':' + (e.lineno || 0) }); });
   /* saved settings live in the app's own locked storage; put them back before anything reads them */
   var kept = PAD.saved || {}; if (port) try { localStorage.clear(); } catch (e) {}

@@ -1,7 +1,7 @@
 /* Full-screen faces you swipe between, and a grid of app icons under a swipe up. */
 var Faces = (function () {
   var $ = function (i) { return document.getElementById(i); }, F = $('faces'), W = 1920, H = 1260, at = 0, env = null;
-  var ALL = [['clock', 'Clock'], ['dial', 'Watch'], ['mod', 'Modular'], ['prayer', 'Prayer times'], ['switch', 'Switches'], ['weather', 'Weather'], ['cal', 'Calendar'], ['photo', 'Photos']];
+  var shown = '', ALL = [['clock', 'Clock'], ['dial', 'Watch'], ['mod', 'Modular'], ['prayer', 'Prayer times'], ['switch', 'Switches'], ['weather', 'Weather'], ['cal', 'Calendar'], ['photo', 'Photos']];
   /* the icons: name, color, picture, Android apps to try */
   var APPS = [
     ['YouTube', '#c4371a', 'M4 6h16v12H4zM10 9v6l5-3z', ['com.google.android.youtube']],
@@ -18,17 +18,28 @@ var Faces = (function () {
   function on() { return sorted().filter(function (f) { return f[0] === 'clock' || !off['f:' + f[0]]; }); }
   function here() { return (on()[at] || on()[0])[0]; }
   function show() {
-    sorted().forEach(function (f, i) { $('f-' + f[0]).style.order = i; });
+    var L = on(), dots = L.map(function (f, i) { return '<i data-i="' + i + '" role="button" aria-label="' + f[1] + '"></i>'; }).join('');
+    sorted().forEach(function (f, i) { $('f-' + f[0]).style.order = i; }); if (dots !== shown) { shown = dots; $('dots').innerHTML = dots; }
     ALL.forEach(function (f) { $('f-' + f[0]).hidden = f[0] !== 'clock' && !!off['f:' + f[0]]; });
-    $('dots').innerHTML = on().map(function (f, i) { return '<i data-i="' + i + '" role="button" aria-label="' + f[1] + '"' + (i === at ? ' class="on"' : '') + '></i>'; }).join('');
+    marks();
     document.body.setAttribute('data-face', here()); document.body.classList.toggle('plain', !!off['b:' + here()]);
   }
-  function go(i, now) { at = Math.max(0, Math.min(on().length - 1, i)); F.scrollTo({ left: at * W, behavior: now ? 'auto' : 'smooth' }); show(); entered(); }
-  var settle;
-  F.addEventListener('scroll', function () {
-    var i = Math.max(0, Math.min(on().length - 1, Math.round(F.scrollLeft / W)));
-    if (i !== at) { at = i; show(); clearTimeout(settle); settle = setTimeout(entered, 250); }
-  });
+  function marks() {
+    [].forEach.call($('dots').children, function (n, i) { n.className = i === at ? 'on' : ''; });
+    if (document.body.getAttribute('data-face') !== here()) document.body.setAttribute('data-face', here());
+    document.body.classList.toggle('plain', !!off['b:' + here()]);
+  }
+  /* The pages move as finished pictures (transform only), so nothing has to be drawn again on the way.
+     Pages far from the one showing rest, and work such as looking up the weather waits until the page has stopped. */
+  var settle, x = 0, moving = false;
+  function put(v, ms) { x = v; F.style.transition = ms ? 'transform ' + ms + 'ms cubic-bezier(.22,.8,.3,1)' : 'none'; F.style.transform = 'translate3d(' + v + 'px,0,0)'; }
+  function near(a, b) { on().forEach(function (f, i) { $('f-' + f[0]).style.visibility = i >= a && i <= b ? '' : 'hidden'; }); }
+  function go(i, now) {
+    var was = at; at = Math.max(0, Math.min(on().length - 1, i)); var far = Math.abs(at - was) > 1; clearTimeout(settle);
+    if (now || far) { near(at - 1, at + 1); put(-at * W, 0); marks(); if (far && !now && F.animate) $('f-' + here()).animate([{ opacity: .1 }, { opacity: 1 }], 200); }
+    else { near(Math.min(at, was) - 1, Math.max(at, was) + 1); put(-at * W, 260); marks(); }
+    moving = !now; settle = setTimeout(function () { moving = false; near(at - 1, at + 1); entered(); }, now ? 0 : 320);
+  }
   function entered() {
     off.last = here(); keep(); Watch.face(here()); Nav.seen(here());
     if (here() === 'switch' && env) env.look();
@@ -38,17 +49,31 @@ var Faces = (function () {
   }
   $('dots').onclick = function (e) { var i = e.target.getAttribute('data-i'); if (i) go(+i); };
   /* --- swipe up for the apps, down to go back --- */
-  /* a sideways swipe turns one page by how far the finger went, even when the tablet is too busy to follow it */
-  var s0 = null;
-  document.addEventListener('touchstart', function (e) { var t = e.touches[0]; s0 = e.touches.length === 1 && e.target.closest('#faces') && !e.target.closest('.o') ? { x: t.clientX, y: t.clientY, at: at } : null; }, { passive: true });
-  document.addEventListener('touchend', function (e) {
-    var s = s0; s0 = null; if (!s || e.touches.length || document.body.classList.contains('editing')) return;
-    var t = e.changedTouches[0], x = s.x - t.clientX; if (Math.abs(x) > 60 && Math.abs(x) > Math.abs(s.y - t.clientY) * 1.4) go(s.at + (x > 0 ? 1 : -1));
+  /* the page follows the finger, then turns by how far or how fast it went */
+  var s0 = null, raf = 0;
+  document.addEventListener('touchstart', function (e) {
+    var t = e.touches[0]; if (s0 && s0.on) go(at); s0 = null;
+    if (e.touches.length > 1 || !e.target.closest('#faces') || e.target.closest('.o') || document.body.classList.contains('editing')) return;
+    s0 = { x: t.clientX, y: t.clientY, z: window.innerWidth / W, from: moving ? new DOMMatrix(getComputedStyle(F).transform).m41 : -at * W, last: t.clientX, when: e.timeStamp, speed: 0, on: false };
   }, { passive: true });
+  document.addEventListener('touchmove', function (e) {
+    var s = s0; if (!s) return; var t = e.touches[0], dx = t.clientX - s.x, dy = t.clientY - s.y;
+    if (!s.on) { if (Math.abs(dy) > 12 && Math.abs(dy) > Math.abs(dx)) { s0 = null; return; } if (Math.abs(dx) < 10) return; if (document.body.classList.contains('editing')) { s0 = null; return; } s.on = true; s.x = t.clientX; clearTimeout(settle); near(at - 1, at + 1); return; }
+    var dt = e.timeStamp - s.when; if (dt > 0) { s.speed = s.speed * .4 + (t.clientX - s.last) / dt * .6; s.last = t.clientX; s.when = e.timeStamp; }
+    var v = s.from + dx / s.z, end = -(on().length - 1) * W; s.to = v > 0 ? v / 3 : v < end ? end + (v - end) / 3 : v;
+    if (!raf) raf = requestAnimationFrame(function () { raf = 0; if (s0 && s0.on && s0.to !== undefined) put(s0.to, 0); });
+  }, { passive: true });
+  function lift(e) {
+    var s = s0; s0 = null; if (!s || !s.on) return; if (e.timeStamp - s.when > 90) s.speed = 0;
+    var d = ((s.to === undefined ? s.from : s.to) + at * W) / W, i = at;
+    if (e.type === 'touchend') { if (s.speed < -.35 || d < -.22 && s.speed < .2) i++; else if (s.speed > .35 || d > .22 && s.speed > -.2) i--; }
+    go(i);
+  }
+  document.addEventListener('touchend', lift, { passive: true }); document.addEventListener('touchcancel', lift, { passive: true });
   var y0 = null, x0, scroller;
   function grid(v) { document.body.classList.toggle('apps', v); if (v) { icons(); Watch.top(); } }
   document.addEventListener('touchstart', function (e) {
-    var t = e.touches[0]; y0 = null; if (e.touches.length > 1 || e.target.closest('.sheet,#ask,#edit,#timer,#night,.slide')) return;
+    var t = e.touches[0]; y0 = null; if (e.touches.length > 1 || e.target.closest('.sheet,#ask,#edit,#timer,#alarm,#lock,#nav,#voice,#night,.slide')) return;
     /* a face that scrolls up and down keeps its own swipes; the bar at the bottom always works */
     if (e.target.closest('.o')) return; scroller = e.target.closest('#cal'); if (scroller && scroller.scrollHeight > scroller.clientHeight + 4 && !e.target.closest('#bar')) return;
     y0 = t.clientY; x0 = t.clientX;
@@ -61,24 +86,26 @@ var Faces = (function () {
   $('gdone').onclick = function () { grid(false); };
   function icon(name, color, path, id) { return '<div class="app" role="button" aria-label="' + name + '" data-a="' + id + '"><u style="background:radial-gradient(circle at 35% 25%,rgba(255,235,180,.45),transparent 60%),' + color + '"><svg viewBox="0 0 24 24"><path fill-rule="evenodd" d="' + path + '"/></svg></u><span>' + name + '</span></div>'; }
   function icons() {
-    $('icons').innerHTML = APPS.map(function (a, i) { return off['a:' + a[0]] ? '' : icon(a[0], a[1], a[2], i); }).join('') +
-      icon('Timer', '#c25a12', 'M9 1h6v2H9zM12 5a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM11 8h2v7h-2z', 'time') +
-      icon('Settings', '#6e3b18', 'M3 6h10v2H3zM17 6h4v2h-4zM13.500 4H16v6h-2.500zM3 16h4v2H3zM11 16h10v2H11zM7.500 14H10v6H7.500z', 'set') + icon('Tablet settings', '#5a3a20', 'M5 2h14v20H5zM7 5v12h10V5zM11 18.500h2v2h-2z', 'tab');;
+    $('icons').innerHTML = APPS.map(function (a, i) { return off['a:' + a[0]] || PAD.pinned && i ? '' : icon(a[0], a[1], a[2], i); }).join('') +
+      icon('Timer', '#c25a12', 'M9 1h6v2H9zM12 5a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM11 8h2v7h-2z', 'time') + icon('Alarm', '#a84a12', 'M12 2a7 7 0 0 0-7 7v6l-2 3v1h18v-1l-2-3V9a7 7 0 0 0-7-7zM9.500 20.500a2.500 2.500 0 0 0 5 0z', 'alarm') +
+      icon('Settings', '#6e3b18', 'M3 6h10v2H3zM17 6h4v2h-4zM13.500 4H16v6h-2.500zM3 16h4v2H3zM11 16h10v2H11zM7.500 14H10v6H7.500z', 'set') + (PAD.pinned ? '' : icon('Tablet settings', '#5a3a20', 'M5 2h14v20H5zM7 5v12h10V5zM11 18.500h2v2h-2z', 'tab'));
   }
   $('icons').onclick = function (e) {
     var n = e.target.closest('.app'), k = n && n.getAttribute('data-a'); if (!k) return; if (pressed) { pressed = false; return; }
     if (k === 'set') { grid(false); return api.settings(); }
     if (k === 'tab') return PAD.send({ act: 'settings', all: true });
+    if (k === 'alarm') return Alarms.open(true);
     if (k === 'time') return Watch.timer(true);
     if (APPS[k][0] === 'YouTube') return PAD.send({ act: 'youtube' });
     PAD.send({ act: 'open', name: APPS[k][0], apps: APPS[k][3] });
   };
   /* hold YouTube for the real app, with your account */
-  var press, pressed = false; $('icons').addEventListener('touchstart', function (e) { var n = e.target.closest('.app'); clearTimeout(press); pressed = false; if (n && n.getAttribute('data-a') === '0') press = setTimeout(function () { pressed = true; PAD.send({ act: 'open', name: APPS[0][0], apps: APPS[0][3] }); }, 650); }, { passive: true });
+  var press, pressed = false; $('icons').addEventListener('touchstart', function (e) { var n = e.target.closest('.app'); clearTimeout(press); pressed = false; if (n && !PAD.pinned && n.getAttribute('data-a') === '0') press = setTimeout(function () { pressed = true; PAD.send({ act: 'open', name: APPS[0][0], apps: APPS[0][3] }); }, 650); }, { passive: true });
   ['touchend', 'touchmove'].forEach(function (t) { $('icons').addEventListener(t, function () { clearTimeout(press); }, { passive: true }); });
   var cams = 0;
   /* --- prayer --- */
   function prayer(p) {
+    api.told = p;
     var D = p.day; $('ph').textContent = p.next;
     $('pfoot').textContent = p.place;
     $('ptable').innerHTML = '<div class="pr h"><span></span><b>Adhan</b><b>Iqamah</b></div>' + p.names.map(function (n, i) {
@@ -119,7 +146,7 @@ var Faces = (function () {
   /* --- calendar: the app reads it, only on this tablet --- */
   function esc(t) { return String(t).replace(/[&<>"]/g, function (c) { return '&#' + c.charCodeAt(0) + ';'; }); }
   function clock(ms) { var d = new Date(ms), h = d.getHours() % 12 || 12, m = d.getMinutes(); return h + ':' + (m < 10 ? '0' : '') + m + (d.getHours() < 12 ? ' AM' : ' PM'); }
-  function button(where, act, text, label) { $(where).innerHTML = '<div class="allow"><p>' + text + '</p><button data-act="' + act + '">' + label + '</button></div>'; $(where).querySelector('button').onclick = function () { PAD.send({ act: act }); }; }
+  function button(where, act, text, label) { if (act === 'settings' && PAD.pinned) { $(where).innerHTML = '<p class="none">' + text + '</p>'; return; } $(where).innerHTML = '<div class="allow"><p>' + text + '</p><button data-act="' + act + '">' + label + '</button></div>'; $(where).querySelector('button').onclick = function () { PAD.send({ act: act }); }; }
   var soon = null;
   function cal(state, list) {
     soon = { state: state, list: list }; Watch.widgets();
@@ -150,10 +177,11 @@ var Faces = (function () {
     to: function (id) { on().forEach(function (f, i) { if (f[0] === id) go(i); }); grid(false); }, here: here, close: function () { grid(false); },
     now: function () { return got && env && got.city === env.place()[0] && Date.now() - got.at < 3 * 3600000 ? { deg: Math.round(got.now.temperature_2m), say: kind(got.now.weather_code)[0], art: art(kind(got.now.weather_code)[1], !got.now.is_day), hi: Math.round(got.days.temperature_2m_max[0]), lo: Math.round(got.days.temperature_2m_min[0]) } : null; },
     soon: function () { if (!soon || soon.state !== 'ok') return soon && soon.state; var n = Date.now(); return soon.list.filter(function (e) { return e.e > n; })[0] || 'none'; }, clock: clock,
+    redo: function () { if (document.body.classList.contains('apps')) icons(); }, days: function () { return got && env && got.city === env.place()[0] && Date.now() - got.at < 6 * 3600000 ? got.days.time.map(function (t, i) { return { say: kind(got.days.weather_code[i])[0], hi: Math.round(got.days.temperature_2m_max[i]), lo: Math.round(got.days.temperature_2m_min[i]), wet: got.days.precipitation_probability_max[i] }; }) : null; },
     settings: function () {}, prayer: prayer, weather: weather, cal: cal, photo: photo,
     cameras: function (n) { cams = n; if (document.body.classList.contains('apps')) icons(); },
     time: function (t, n) { $('pt').innerHTML = '<b>' + t + '</b><span>' + n + '</span>'; },
-    size: function (w, h) { W = w; H = h; F.scrollLeft = at * W; },
+    size: function (w, h) { W = w; H = h; put(-at * W, 0); },
     start: function (e) { env = e; if (off.last) on().forEach(function (f, i) { if (f[0] === off.last) at = i; }); show(); setTimeout(function () { go(at, true); }, 50); setInterval(function () { weather(); PAD.send({ act: 'cal' }); }, 5 * 60000); weather(); PAD.send({ act: 'cal' }); },
     wake: function () { grid(false); entered(); },
     rows: function () {

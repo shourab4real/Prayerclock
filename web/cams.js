@@ -12,7 +12,7 @@ var Cams = (function () {
   function all() {
     if (!ready()) return [];
     return s.list.map(function (c, i) { var l = look[i] || 'connecting'; return { key: 'cam' + i, i: i, eufy: true, kind: 'cam', name: c.name, on: l === 'moving', off: l === 'offline', word: !s.seen[i] && /^(waiting|noVideo)$/.test(l) ? 'No video yet' : WORD[l] }; })
-      .concat({ key: 'camdoor', eufy: true, kind: 'eufydoor', name: 'Front Door', on: false, off: false, word: 'Open eufy' });
+      .concat(PAD.pinned ? [] : { key: 'camdoor', eufy: true, kind: 'eufydoor', name: 'Front Door', on: false, off: false, word: 'Open eufy' });
   }
   function hidden(d) { return !!s.hide[d.key]; }
   function tap(d) {
