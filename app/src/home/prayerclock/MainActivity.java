@@ -376,6 +376,7 @@ public class MainActivity extends Activity {
 
   @Override protected void onNewIntent(Intent i) {
     super.onNewIntent(i);
+    if (i.hasExtra("js") && web != null && (getApplicationInfo().flags & ApplicationInfo.FLAG_DEBUGGABLE) != 0) web.evaluateJavascript(i.getStringExtra("js"), r -> android.util.Log.i("PrayerClock", "js " + r));
     if ("installed".equals(i.getAction())) {
       if (i.getIntExtra(PackageInstaller.EXTRA_STATUS, 0) == PackageInstaller.STATUS_PENDING_USER_ACTION) {
         Intent ask = i.getParcelableExtra(Intent.EXTRA_INTENT);
