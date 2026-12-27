@@ -38,6 +38,13 @@ var Faces = (function () {
   }
   $('dots').onclick = function (e) { var i = e.target.getAttribute('data-i'); if (i) go(+i); };
   /* --- swipe up for the apps, down to go back --- */
+  /* a sideways swipe turns one page by how far the finger went, even when the tablet is too busy to follow it */
+  var s0 = null;
+  document.addEventListener('touchstart', function (e) { var t = e.touches[0]; s0 = e.touches.length === 1 && e.target.closest('#faces') && !e.target.closest('.o') ? { x: t.clientX, y: t.clientY, at: at } : null; }, { passive: true });
+  document.addEventListener('touchend', function (e) {
+    var s = s0; s0 = null; if (!s || e.touches.length || document.body.classList.contains('editing')) return;
+    var t = e.changedTouches[0], x = s.x - t.clientX; if (Math.abs(x) > 60 && Math.abs(x) > Math.abs(s.y - t.clientY) * 1.4) go(s.at + (x > 0 ? 1 : -1));
+  }, { passive: true });
   var y0 = null, x0, scroller;
   function grid(v) { document.body.classList.toggle('apps', v); if (v) { icons(); Watch.top(); } }
   document.addEventListener('touchstart', function (e) {
