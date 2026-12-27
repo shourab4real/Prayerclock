@@ -83,6 +83,8 @@ final class Athan {
         for (byte x : MessageDigest.getInstance("SHA-256").digest(b)) s.append(String.format("%02x", x));
         if (!s.toString().equals(want)) throw new IOException("a different recording");
       }
+      JSONArray cut = v.optJSONArray("cut");
+      if (cut != null) b = Cut.out(b, cut.getLong(0), cut.getLong(1));
       try (OutputStream o = new FileOutputStream(part)) { o.write(b); }
       if (!part.renameTo(to)) throw new IOException("could not keep it");
       android.util.Log.i("PrayerClock", "athan kept " + to.getName() + " " + b.length);

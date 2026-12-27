@@ -6,6 +6,8 @@ var Athan = (function () {
   /* id, name, about it, address, how much louder or quieter to play it, fingerprint */
   var DAY = [
     ['alafasy', 'Mishary Alafasy', 'Kuwait. Slow and soft, 4 min', I + 'fajr/168409.mp3', -4.300, '957724488d78ebdd3a69c0f8a42a5a542bc8fafbe3513f7fbdd5f5693a89d944'],
+    /* his Fajr Athan with the two "prayer is better than sleep" calls left out */
+    ['alafasy-2', 'Mishary Alafasy, second style', 'Kuwait, 2 and a half min', I + 'fajr/168410.mp3', -1, 'e025f8cf040e6490edc3aef1dc13b5883339b6b9481092b4bed00b7b54087d5a', [128200, 156500]],
     ['zahrani', 'Mansour Al-Zahrani', '2 min', A + 'a11-mansour-al-zahrani.mp3', 0, ''],
     ['nafees', 'Ahmad Al-Nafees', '3 and a half min', A + 'a1.mp3', 0, ''],
     ['ozcan', 'Mustafa Özcan', 'Turkey. The Istanbul style, 4 min', A + 'a2.mp3', 0, ''],
@@ -22,10 +24,12 @@ var Athan = (function () {
   var N = [0, 2, 3, 4, 5], VOL = [['Quiet', .35], ['Medium', .65], ['Loud', 1]];
   var s = { on: [1, 0, 1, 1, 1, 1], day: 'alafasy', fajr: 'alafasy-fajr', vol: .65, done: {} };
   try { var o = JSON.parse(localStorage.getItem('athan')); if (o) for (var k in o) s[k] = o[k]; } catch (e) {}
+  /* chosen for Fajr when it was not offered for the other prayers yet */
+  if (!s.both) { s.both = 1; if (s.fajr === 'alafasy-fajr2' && s.day === 'alafasy') s.day = 'alafasy-2'; }
   function keep() { try { localStorage.setItem('athan', JSON.stringify(s)); } catch (e) {} }
   function pick(L, id) { return L.filter(function (v) { return v[0] === id; })[0] || L[0]; }
   function mine(fajr) { return fajr ? pick(FAJR, s.fajr) : pick(DAY, s.day); }
-  function pack(v, act) { return { act: act, id: v[0], url: v[3], db: v[4], sha: v[5], vol: s.vol, fajr: FAJR.indexOf(v) >= 0 }; }
+  function pack(v, act) { return { act: act, id: v[0], url: v[3], db: v[4], sha: v[5], cut: v[6], vol: s.vol, fajr: FAJR.indexOf(v) >= 0 }; }
   function fetch_() { PAD.send({ act: 'athanGet', list: [mine(true), mine(false)].filter(function (v) { return v[3]; }).map(function (v) { return pack(v, ''); }) }); }
   /* the times are remembered by prayer and day: after Isha the page already shows tomorrow */
   function learn() {
