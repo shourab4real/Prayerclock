@@ -14,7 +14,7 @@ body.plain #fire,body.asleep #fire{visibility:hidden}body.plain #dark{background
 #top{display:flex;justify-content:center;gap:30px;margin-bottom:46px}#top .w{width:420px;height:230px}#top .w b{font-size:92px;line-height:96px}#top .w .wx{width:70px;height:70px}#top .w i{font-size:32px;line-height:40px}#top .w em{font-size:30px;line-height:38px}.tall #top .w{width:350px}
 #grid .app{margin-bottom:30px;width:236px}#grid .app u{width:150px;height:150px}#grid .app svg{width:78px;height:78px}#gdone{height:84px;margin-top:4px}
 .pane{position:absolute;left:0;top:0;transform-origin:0 0;z-index:4;background:rgba(14,6,2,.93);opacity:0;visibility:hidden;transition:opacity .25s,visibility .25s}
-.cc #cc,.timing #timer,.alarming #alarm,.athaning #athan,.motioning #motion,.editing #edit{opacity:1;visibility:visible}
+.cc #cc,.timing #timer,.alarming #alarm,.athaning #athan,.editing #edit{opacity:1;visibility:visible}
 #cc{display:flex;align-items:center;justify-content:center}.ccbox{display:flex;align-items:center}
 .slide{position:relative;width:200px;height:620px;border-radius:60px;overflow:hidden;background:#32170a;border:3px solid #6b3613;touch-action:none}.slide i{position:absolute;left:0;right:0;bottom:0;height:60%;background:linear-gradient(0deg,#ff8a26,#ffd98a)}.slide svg{position:absolute;left:66px;bottom:38px;width:64px;height:64px;fill:#3a1705}
 #ccb{display:flex;flex-wrap:wrap;width:840px;margin-left:80px;justify-content:center}.tall .ccbox{flex-direction:column}.tall #ccb{margin:60px 0 0}

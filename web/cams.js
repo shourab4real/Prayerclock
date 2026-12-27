@@ -67,7 +67,7 @@ var Cams = (function () {
   return {
     moved: moved, found: found, start: function (e) { env = e; send(); }, ready: ready, all: all, list: function () { return all().filter(function (d) { return !hidden(d); }); }, hidden: hidden, tap: tap, open: open, plan: plan,
     hide: function (d) { s.hide[d.key] = !hidden(d); save(); },
-    push: function (L) { var was = look; look = {}; (L || []).forEach(function (c) { look[c.id] = c.look; if (c.look === 'moving' && was[c.id] !== 'moving' && s.list[c.id]) Motion.add(s.list[c.id].name); if (/^(live|moving)$/.test(c.look) && !s.seen[c.id]) { s.seen[c.id] = 1; keep(); } }); if (env) env.draw(); },
+    push: function (L) { look = {}; (L || []).forEach(function (c) { look[c.id] = c.look; if (/^(live|moving)$/.test(c.look) && !s.seen[c.id]) { s.seen[c.id] = 1; keep(); } }); if (env) env.draw(); },
     out: function () { s = { list: [], user: '', pass: '', pop: s.pop, hide: {}, seen: {} }; look = {}; save(); },
     pop: function (d) { var K = ['always', 'day', 'off']; if (d === undefined) return POP[s.pop]; s.pop = K[(K.indexOf(s.pop) + d + 3) % 3]; save(); }
   };

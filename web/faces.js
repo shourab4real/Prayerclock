@@ -75,7 +75,7 @@ var Faces = (function () {
   var y0 = null, x0, scroller;
   function grid(v) { document.body.classList.toggle('apps', v); if (v) { icons(); Watch.top(); } }
   document.addEventListener('touchstart', function (e) {
-    var t = e.touches[0]; y0 = null; if (e.touches.length > 1 || e.target.closest('.sheet,#ask,#edit,#timer,#alarm,#athan,#motion,#lock,#nav,#voice,#night,.slide')) return;
+    var t = e.touches[0]; y0 = null; if (e.touches.length > 1 || e.target.closest('.sheet,#ask,#edit,#timer,#alarm,#athan,#lock,#nav,#voice,#night,.slide')) return;
     /* a face that scrolls up and down keeps its own swipes; the bar at the bottom always works */
     if (e.target.closest('.o')) return; scroller = e.target.closest('#cal'); if (scroller && scroller.scrollHeight > scroller.clientHeight + 4 && !e.target.closest('#bar')) return;
     y0 = t.clientY; x0 = t.clientX;

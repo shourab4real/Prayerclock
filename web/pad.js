@@ -91,14 +91,13 @@
   }
   function esc(t) { return String(t).replace(/[&<>"]/g, function (c) { return '&#' + c.charCodeAt(0) + ';'; }); }
   /* round buttons that are not switches */
-  var EXTRA = [{ key: ':yt', tail: 1, icon: 'play', name: 'YouTube', run: function () { PAD.send({ act: 'youtube' }); } }, { key: ':time', tail: 1, icon: 'time', name: 'Timer', run: function () { Watch.timer(true); } }, { key: ':alarm', tail: 1, icon: 'bell', name: 'Alarm', run: function () { Alarms.open(true); } }, { key: ':off', tail: 1, icon: 'off', name: 'All off', run: function () { if (sure === ':off' && Date.now() - sureAt < 6000) { sure = null; return Watch.allOff(); } sure = ':off'; sureAt = Date.now(); say('Tap again to turn everything off.'); } }, { key: ':quran', tail: 1, icon: 'quran', name: 'Quran', run: function () { PAD.send({ act: 'quran' }); } }, { key: ':athan', tail: 1, icon: 'minaret', name: 'Athan', run: function () { Athan.open(true); } }, { key: ':motion', tail: 1, icon: 'walk', name: 'Motion', run: function () { Motion.open(true); } }];
-  function extra() { return EXTRA.filter(function (d) { return d.key !== ':motion' || Cams.ready(); }); }
+  var EXTRA = [{ key: ':yt', tail: 1, icon: 'play', name: 'YouTube', run: function () { PAD.send({ act: 'youtube' }); } }, { key: ':time', tail: 1, icon: 'time', name: 'Timer', run: function () { Watch.timer(true); } }, { key: ':alarm', tail: 1, icon: 'bell', name: 'Alarm', run: function () { Alarms.open(true); } }, { key: ':off', tail: 1, icon: 'off', name: 'All off', run: function () { if (sure === ':off' && Date.now() - sureAt < 6000) { sure = null; return Watch.allOff(); } sure = ':off'; sureAt = Date.now(); say('Tap again to turn everything off.'); } }, { key: ':quran', tail: 1, icon: 'quran', name: 'Quran', run: function () { PAD.send({ act: 'quran' }); } }, { key: ':athan', tail: 1, icon: 'minaret', name: 'Athan', run: function () { Athan.open(true); } }];
   function drawSwitches() {
-    var T = tiles().concat(extra()), a = Alarms.next(), m = Motion.last(); EXTRA[6].word = m ? (Motion.day(m.t) === 'Today' ? '' : Motion.day(m.t).slice(0, 3) + ' ') + Motion.text(m.t) : ''; EXTRA[2].word = a ? Faces.clock(a.at) : '';
+    var T = tiles().concat(EXTRA), a = Alarms.next(); EXTRA[2].word = a ? Faces.clock(a.at) : '';
     Bubbles.draw(T);
     Watch.widgets();
   }
-  function byKey(k) { return tiles().concat(extra()).filter(function (d) { return d.key === k; })[0]; }
+  function byKey(k) { return tiles().concat(EXTRA).filter(function (d) { return d.key === k; })[0]; }
   var sure = null, sureAt = 0;
   function flip(d) {
     if (!d || d.busy) return;
