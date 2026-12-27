@@ -14,9 +14,9 @@ var Alarms = (function () {
     return 0;
   }
   function next() { var b = null, now = Date.now(); L.forEach(function (a) { if (!a.on) return; var t = when(a, now); if (t && (!b || t < b.at)) b = { at: t, a: a }; }); return b; }
-  function plan() { var n = next(), t = n ? n.at : 0; if (t !== told) { told = t; PAD.send({ act: 'alarmAt', at: t }); } }
+  function plan() { var n = next(), t = n ? n.at : 0, a = window.Athan ? Athan.next() : 0; if (a && (!t || a < t)) t = a; if (t !== told) { told = t; PAD.send({ act: 'alarmAt', at: t }); } }
   function check() {
-    if (ringing) return; var now = Date.now();
+    if (ringing || window.Athan && Athan.calling()) return; var now = Date.now();
     L.some(function (a) {
       if (!a.on) return false; var t = when(a, now, true); if (!t || t <= (a.done || 0) || now - t > 600000) return false;
       ringing = a; a.done = now; a.snooze = 0; if (!a.days.length) a.on = false; keep(); told = null; plan(); Watch.up();
@@ -33,7 +33,7 @@ var Alarms = (function () {
     $('albox').innerHTML = ed ? '<div class="alt"><div>' + b('+', 'h+') + '<b>' + (ed.h % 12 || 12) + '</b>' + b('–', 'h-') + '</div><i>:</i><div>' + b('+', 'm+') + '<b>' + two(ed.m) + '</b>' + b('–', 'm-') + '</div><div>' + b('AM', 'am', '', ed.h < 12 ? 'on' : '') + b('PM', 'pm', '', ed.h < 12 ? '' : 'on') + '</div></div><div class="ald">' + D.map(function (d, i) { return b(d, 'day', i, ed.days.indexOf(i) >= 0 ? 'on' : ''); }).join('') + '</div><p>' + (ed.days.length ? days(ed) : 'Rings once. Tap days to repeat it.') + '</p><div class="alr">' + b('Save', 'save', '', 'on') + (ed.i >= 0 ? b('Delete', 'del') : '') + '</div>'
       : (L.map(function (a, i) { return '<div class="al' + (a.on ? '' : ' no') + '"><div data-a="edit" data-i="' + i + '" role="button"><b>' + text(a) + '</b><span>' + days(a) + (a.on && a.snooze > Date.now() ? ' · snoozed' : '') + '</span></div>' + b(a.on ? 'On' : 'Off', 'flip', i, a.on ? 'on' : '') + '</div>'; }).join('') || '<p>No alarms yet.</p>') + '<div class="alr">' + b('Add alarm', 'new', '', 'on') + '</div>';
   }
-  function open(v) { Faces.close(); Watch.panel(false); ed = null; B.classList.toggle('alarming', v); paint(); }
+  function open(v) { Faces.close(); Watch.panel(false); if (v && B.classList.contains('athaning')) Athan.open(false); ed = null; B.classList.toggle('alarming', v); paint(); }
   $('albox').onclick = function (e) {
     var n = e.target.closest('[data-a]'); if (!n) return; var k = n.getAttribute('data-a'), i = +n.getAttribute('data-i');
     if (k === 'new') ed = { i: -1, h: 6, m: 0, days: [] };
@@ -49,7 +49,7 @@ var Alarms = (function () {
   };
   $('aldone').onclick = function () { if (ed) { ed = null; paint(); } else open(false); };
   return {
-    start: function (e) { env = e; plan(); setInterval(check, 1000); check(); }, check: check, stopped: stopped, open: open, add: add, text: text, days: days, far: far,
+    start: function (e) { env = e; plan(); setInterval(check, 1000); check(); }, check: check, stopped: stopped, open: open, plan: plan, ringing: function () { return !!ringing; }, add: add, text: text, days: days, far: far,
     next: next, on: function () { return L.filter(function (a) { return a.on; }); }, off: function () { L = L.filter(function (a) { return a.days.length; }); L.forEach(function (a) { a.on = false; a.snooze = 0; }); keep(); paint(); }
   };
 })();

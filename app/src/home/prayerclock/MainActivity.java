@@ -34,6 +34,9 @@ public class MainActivity extends Activity {
   private final ExecutorService work = Executors.newSingleThreadExecutor();
   private final Net net = new Net();
   private FrameLayout root, cameras, tube;
+  private LinearLayout book;
+  private WebView bookWeb;
+  private Athan athan;
   private WebView web, tubeWeb;
   private View tubeFull;
   private Store store;
@@ -64,6 +67,7 @@ public class MainActivity extends Activity {
     library = new Library(this);
     center = new Center(this::stage);
     code = new Code(this);
+    athan = new Athan(this, this::run, this::mayHear);
     voice = new Voice(this, this::run);
     if ((getApplicationInfo().flags & ApplicationInfo.FLAG_DEBUGGABLE) != 0) testing();
     root = new FrameLayout(this);
@@ -190,6 +194,11 @@ public class MainActivity extends Activity {
       }
       case "alarmAt": Wake.at(this, m.getLong("at")); break;
       case "ring": ring(m.optString("time"), m.optString("label")); break;
+      case "athan": call(m); break;
+      case "athanTry": if (ringing == null) { voice.hush(); athan.listen(m); } break;
+      case "athanStop": if (ringing == null) athan.stop(); break;
+      case "athanGet": athan.get(m.optJSONArray("list")); break;
+      case "quran": book(true); break;
       case "face": leave(() -> {
         Intent i = Build.VERSION.SDK_INT >= 33 ? new Intent(android.provider.MediaStore.ACTION_PICK_IMAGES) : new Intent(Intent.ACTION_GET_CONTENT).addCategory(Intent.CATEGORY_OPENABLE);
         try { startActivityForResult(i.setType("image/*"), 6); } catch (Exception e) { say("This tablet has no picture chooser."); }
@@ -235,8 +244,8 @@ public class MainActivity extends Activity {
   private FrameLayout ringing;
   private android.media.MediaPlayer bell;
   private final Runnable tired = () -> rung(false);
-  private void ring(String time, String label) {
-    if (ringing != null) return;
+  private boolean calling; // the Athan, not an alarm
+  private void cover(String label, String time, String more, String later) {
     voice.hush();
     ringing = new FrameLayout(this);
     ringing.setBackgroundColor(0xff1a0b04);
@@ -244,25 +253,47 @@ public class MainActivity extends Activity {
     LinearLayout l = new LinearLayout(this);
     l.setOrientation(LinearLayout.VERTICAL);
     l.setGravity(Gravity.CENTER);
-    TextView n = text(label, 34), t = text(time, 110), stop = text("Stop", 44), later = text("Snooze 10 min", 30);
-    n.setBackground(null);
-    t.setBackground(null);
+    List<TextView> all = new ArrayList<>();
+    for (String w : new String[] {label, time, more}) if (w != null) { TextView t = text(w, w == time ? 110 : w == more ? 26 : more == null ? 34 : 56); t.setBackground(null); if (w == more) { t.setTextColor(0xffe0944a); t.setGravity(Gravity.CENTER); } all.add(t); }
+    TextView stop = text("Stop", 44);
     stop.setPadding(dp(110), dp(26), dp(110), dp(26));
-    later.setPadding(dp(60), dp(20), dp(60), dp(20));
     ((GradientDrawable) stop.getBackground()).setColor(0xffff9a2e);
     ((GradientDrawable) stop.getBackground()).setCornerRadius(dp(60));
     stop.setTextColor(0xff2a0f04);
-    ((GradientDrawable) later.getBackground()).setColor(0xff4a2411);
-    ((GradientDrawable) later.getBackground()).setCornerRadius(dp(50));
-    for (TextView x : new TextView[] {n, t, stop, later}) { LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-2, -2); p.bottomMargin = dp(22); x.setMaxLines(1); l.addView(x, p); }
     stop.setOnClickListener(v -> rung(false));
-    later.setOnClickListener(v -> rung(true));
+    all.add(stop);
+    if (later != null) {
+      TextView t = text(later, 30);
+      t.setPadding(dp(60), dp(20), dp(60), dp(20));
+      ((GradientDrawable) t.getBackground()).setColor(0xff4a2411);
+      ((GradientDrawable) t.getBackground()).setCornerRadius(dp(50));
+      t.setOnClickListener(v -> rung(true));
+      all.add(t);
+    }
+    for (TextView x : all) { LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-2, -2); p.bottomMargin = dp(22); x.setMaxLines(x.getText().toString().equals(more) ? 2 : 1); l.addView(x, p); }
     ringing.addView(l, full());
     root.addView(ringing, full());
     ringing.setElevation(dp(20));
     mayHear();
-    if (tubeWeb != null) tubeWeb.evaluateJavascript("(function(){var v=document.querySelector('video');if(v)v.pause()})()", null);
+    if (tubeWeb != null) tubeWeb.evaluateJavascript("(function(){var v=document.querySelector('video');if(v&&!v.paused){window.__athan=v;v.pause()}})()", null);
+    if (bookWeb != null) bookWeb.evaluateJavascript("document.querySelectorAll('audio,video').forEach(function(a){a.pause()})", null);
     dim();
+  }
+
+  /** A prayer time: its name over everything and the call to prayer. */
+  private void call(JSONObject m) {
+    if (ringing != null) return;
+    athan.stop();
+    calling = true;
+    cover(m.optString("label"), m.optString("time"), m.optString("more"), null);
+    athan.call(m, () -> { if (calling && ringing != null) rung(false); });
+  }
+
+  private void ring(String time, String label) {
+    if (ringing != null) return;
+    athan.stop();
+    calling = false;
+    cover(label, time, null, "Snooze 10 min");
     try {
       android.media.AudioManager s = getSystemService(android.media.AudioManager.class);
       int top = s.getStreamMaxVolume(android.media.AudioManager.STREAM_ALARM), least = Math.round(top * .5f);
@@ -290,9 +321,14 @@ public class MainActivity extends Activity {
     root.removeView(ringing);
     ringing = null;
     if (bell != null) { bell.release(); bell = null; }
+    boolean was = calling;
+    calling = false;
+    if (was) athan.stop();
     mayHear();
     dim();
-    run("Alarms.stopped(" + snooze + ")");
+    /* a video that the Athan stopped goes on */
+    if (was && tubeWeb != null && onStage.isEmpty()) tubeWeb.evaluateJavascript("window.__athan&&(__athan.play(),__athan=null)", null);
+    run(was ? "window.Athan&&Athan.ended()" : "Alarms.stopped(" + snooze + ")");
   }
 
   /** The picture chosen for the assistant: a small square copy, kept with the clock's other settings. */
@@ -322,7 +358,7 @@ public class MainActivity extends Activity {
   private JSONArray hints, names;
   private boolean waits;
   /** It waits for its name only while the clock is showing: not behind YouTube, whose sound it would hear, and not during an alarm. */
-  private void mayHear() { voice.may(front && tube == null && ringing == null); }
+  private void mayHear() { voice.may(front && tube == null && book == null && ringing == null && !athan.on()); }
   private boolean owner() { return System.currentTimeMillis() < owner; }
   private void pin(boolean on) {
     getSharedPreferences("clock-pin", 0).edit().putBoolean("on", on).commit();
@@ -460,7 +496,7 @@ public class MainActivity extends Activity {
         column.addView(pane, column.getOrientation() == LinearLayout.HORIZONTAL ? new LinearLayout.LayoutParams(0, -1, 1) : new LinearLayout.LayoutParams(-1, 0, 1));
       }
       cameras.addView(column, full());
-      if (!want.isEmpty()) cameras.addView(buttons(center::close, () -> { center.close(); tube(false); run("window.Nav&&Nav.home()"); }), corner(14));
+      if (!want.isEmpty()) cameras.addView(buttons(center::close, () -> { center.close(); tube(false); book(false); run("window.Nav&&Nav.home()"); }), corner(14));
       if (open != null && !pinned()) {
         TextView e = text("Open eufy app", 18);
         e.setOnClickListener(v -> { try { open(new JSONObject("{\"name\":\"eufy\",\"apps\":[\"com.oceanwing.battery.cam\"]}")); } catch (Exception x) { /* not possible */ } });
@@ -514,7 +550,7 @@ public class MainActivity extends Activity {
     return t;
   }
 
-  private void covered() { mayHear(); run("window.Watch&&Watch.away(" + (tube != null || !onStage.isEmpty()) + ")"); }
+  private void covered() { mayHear(); run("window.Watch&&Watch.away(" + (tube != null || book != null || !onStage.isEmpty()) + ")"); }
 
   // --- YouTube's own website, inside the clock ---
 
@@ -526,6 +562,7 @@ public class MainActivity extends Activity {
 
   private void tube(boolean on) {
     if (on == (tube != null)) return;
+    if (on) book(false);
     center.close(); // a camera opened by hand does not stay behind it
     if (!on) {
       tubeWeb.loadUrl("about:blank"); // stops the sound
@@ -557,10 +594,52 @@ public class MainActivity extends Activity {
     covered();
   }
 
+  // --- the Quran, from the app itself ---
+
+  private void book(boolean on) {
+    if (on == (book != null)) return;
+    center.close();
+    if (!on) {
+      root.removeView(book);
+      bookWeb.destroy();
+      book = null; bookWeb = null;
+    } else {
+      tube(false);
+      touched = System.currentTimeMillis();
+      bookWeb = new WebView(this);
+      bookWeb.setBackgroundColor(0xff0c4a44);
+      bookWeb.setOverScrollMode(View.OVER_SCROLL_NEVER);
+      WebSettings s = bookWeb.getSettings();
+      s.setJavaScriptEnabled(true);
+      s.setDomStorageEnabled(true);
+      s.setMediaPlaybackRequiresUserGesture(false);
+      s.setAllowFileAccess(false);
+      s.setTextZoom(100);
+      bookWeb.setWebViewClient(new WebViewClient() {
+        @Override public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest r) { return Pages.mine(r.getUrl()) ? Pages.file(getAssets(), r.getUrl()) : null; }
+        @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) { return r.isForMainFrame() && !Pages.may(r.getUrl()); }
+        @Override public boolean onRenderProcessGone(WebView v, RenderProcessGoneDetail d) { if (v == bookWeb) { root.removeView(book); v.destroy(); book = null; bookWeb = null; covered(); } return true; }
+      });
+      bookWeb.setWebChromeClient(new WebChromeClient() {
+        @Override public boolean onConsoleMessage(ConsoleMessage m) { if (Pages.mine(Uri.parse(String.valueOf(m.sourceId())))) android.util.Log.i("PrayerClock", "quran " + m.message() + " " + m.lineNumber()); return true; }
+      });
+      book = new LinearLayout(this);
+      book.setOrientation(LinearLayout.VERTICAL);
+      book.setBackgroundColor(0xff1a0b04);
+      book.addView(bookWeb, new LinearLayout.LayoutParams(-1, 0, 1));
+      View b = buttons(this::onBackPressed, () -> { book(false); run("window.Nav&&Nav.home()"); });
+      b.setPadding(dp(14), dp(7), 0, dp(7));
+      book.addView(b, new LinearLayout.LayoutParams(-1, -2));
+      root.addView(book, full());
+      bookWeb.loadUrl(Pages.START);
+    }
+    covered();
+  }
+
   // --- updates ---
 
   private final Runnable every = new Runnable() {
-    @Override public void run() { if (!front) return; long now = System.currentTimeMillis(); if (now - checked > gap) update(false); ui.postDelayed(this, Math.min(gap, 30_000)); }
+    @Override public void run() { if (!front) return; long now = System.currentTimeMillis(); if (now - checked > gap) update(false); if (book != null && now - touched > 45 * 60_000L) book(false); ui.postDelayed(this, Math.min(gap, 30_000)); }
   };
 
   private void update(boolean told) {
@@ -595,13 +674,14 @@ public class MainActivity extends Activity {
 
   /** New screens are shown when nobody is using the clock. */
   private void swap(boolean now) {
-    if (ringing != null || !now && (System.currentTimeMillis() - touched < 20_000 || tube != null || !onStage.isEmpty())) { ui.postDelayed(() -> swap(false), 5000); return; }
+    if (ringing != null || !now && (System.currentTimeMillis() - touched < 20_000 || tube != null || book != null || !onStage.isEmpty())) { ui.postDelayed(() -> swap(false), 5000); return; }
     load();
   }
 
   @Override protected void onNewIntent(Intent i) {
     super.onNewIntent(i);
     if (i.hasExtra("js") && web != null && (getApplicationInfo().flags & ApplicationInfo.FLAG_DEBUGGABLE) != 0) web.evaluateJavascript(i.getStringExtra("js"), r -> android.util.Log.i("PrayerClock", "js " + r));
+    if (i.hasExtra("book") && bookWeb != null && (getApplicationInfo().flags & ApplicationInfo.FLAG_DEBUGGABLE) != 0) bookWeb.evaluateJavascript(i.getStringExtra("book"), r -> android.util.Log.i("PrayerClock", "book " + r));
     if (i.hasExtra("tube") && tubeWeb != null && (getApplicationInfo().flags & ApplicationInfo.FLAG_DEBUGGABLE) != 0) tubeWeb.evaluateJavascript(i.getStringExtra("tube"), r -> android.util.Log.i("PrayerClock", "tube " + r));
     if ("installed".equals(i.getAction())) {
       if (i.getIntExtra(PackageInstaller.EXTRA_STATUS, 0) == PackageInstaller.STATUS_PENDING_USER_ACTION) {
@@ -613,7 +693,7 @@ public class MainActivity extends Activity {
         android.util.Log.w("PrayerClock", "install " + m);
         if (i.getIntExtra(PackageInstaller.EXTRA_STATUS, 0) != PackageInstaller.STATUS_SUCCESS) say("Android did not install the update: " + m);
       }
-    } else if (Intent.ACTION_MAIN.equals(i.getAction()) && i.hasCategory(Intent.CATEGORY_HOME)) { tube(false); center.close(); run("window.Nav&&Nav.home()"); }
+    } else if (Intent.ACTION_MAIN.equals(i.getAction()) && i.hasCategory(Intent.CATEGORY_HOME)) { tube(false); book(false); center.close(); run("window.Nav&&Nav.home()"); }
   }
 
   // --- the screen ---
@@ -638,15 +718,16 @@ public class MainActivity extends Activity {
     if (c != null) { c.setSystemBarsBehavior(pinned() ? WindowInsetsController.BEHAVIOR_SHOW_BARS_BY_SWIPE : WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE); c.hide(WindowInsets.Type.systemBars()); }
   }
   @Override protected void onStart() { super.onStart(); front = true; mayHear(); center.run(true); run("window.PAD&&(PAD.ip=" + q(Net.address()) + ",PAD.awake&&PAD.awake())"); if (web != null) web.onResume(); ui.removeCallbacks(every); ui.postDelayed(every, 5000); ui.removeCallbacks(watchPin); ui.postDelayed(watchPin, 800); }
-  @Override protected void onStop() { super.onStop(); front = false; owner = 0; voice.hush(); mayHear(); run("window.Voice&&Voice.close()"); center.run(false); store.flush(); if (web != null) web.onPause(); if (tubeWeb != null) tubeWeb.onPause(); }
-  @Override protected void onResume() { super.onResume(); allowed(); if (tubeWeb != null) tubeWeb.onResume(); }
-  @Override protected void onDestroy() { super.onDestroy(); voice.end(); if (bell != null) bell.release(); center.clear(); if (web != null) { web.destroy(); web = null; } if (tubeWeb != null) tubeWeb.destroy(); }
+  @Override protected void onStop() { super.onStop(); front = false; owner = 0; voice.hush(); mayHear(); run("window.Voice&&Voice.close()"); center.run(false); store.flush(); if (web != null) web.onPause(); if (tubeWeb != null) tubeWeb.onPause(); if (bookWeb != null) bookWeb.onPause(); if (!calling && athan.on()) athan.stop(); }
+  @Override protected void onResume() { super.onResume(); allowed(); if (tubeWeb != null) tubeWeb.onResume(); if (bookWeb != null) bookWeb.onResume(); }
+  @Override protected void onDestroy() { super.onDestroy(); athan.stop(); voice.end(); if (bell != null) bell.release(); if (bookWeb != null) bookWeb.destroy(); center.clear(); if (web != null) { web.destroy(); web = null; } if (tubeWeb != null) tubeWeb.destroy(); }
   @Override public void onConfigurationChanged(Configuration c) { super.onConfigurationChanged(c); }
   @Override @SuppressWarnings("deprecation") public void onBackPressed() {
-    if (ringing != null) return;
+    if (ringing != null) { if (calling) rung(false); return; }
     if (!onStage.isEmpty()) center.close();
     else if (tubeFull != null) tubeFull.post(() -> { if (tubeWeb != null) tubeWeb.evaluateJavascript("document.exitFullscreen&&document.exitFullscreen()", null); });
     else if (tubeWeb != null) { if (tubeWeb.canGoBack()) tubeWeb.goBack(); else tube(false); }
+    else if (bookWeb != null) bookWeb.evaluateJavascript("!!(window.clockBack&&clockBack())", r -> { if (bookWeb == null || "true".equals(r)) return; if (!Pages.mine(Uri.parse(String.valueOf(bookWeb.getUrl()))) && bookWeb.canGoBack()) bookWeb.goBack(); else book(false); });
     else run("window.Nav&&Nav.back()");
   }
 }

@@ -91,7 +91,7 @@
   }
   function esc(t) { return String(t).replace(/[&<>"]/g, function (c) { return '&#' + c.charCodeAt(0) + ';'; }); }
   /* round buttons that are not switches */
-  var EXTRA = [{ key: ':yt', tail: 1, icon: 'play', name: 'YouTube', run: function () { PAD.send({ act: 'youtube' }); } }, { key: ':time', tail: 1, icon: 'time', name: 'Timer', run: function () { Watch.timer(true); } }, { key: ':alarm', tail: 1, icon: 'bell', name: 'Alarm', run: function () { Alarms.open(true); } }, { key: ':off', tail: 1, icon: 'off', name: 'All off', run: function () { if (sure === ':off' && Date.now() - sureAt < 6000) { sure = null; return Watch.allOff(); } sure = ':off'; sureAt = Date.now(); say('Tap again to turn everything off.'); } }];
+  var EXTRA = [{ key: ':yt', tail: 1, icon: 'play', name: 'YouTube', run: function () { PAD.send({ act: 'youtube' }); } }, { key: ':time', tail: 1, icon: 'time', name: 'Timer', run: function () { Watch.timer(true); } }, { key: ':alarm', tail: 1, icon: 'bell', name: 'Alarm', run: function () { Alarms.open(true); } }, { key: ':off', tail: 1, icon: 'off', name: 'All off', run: function () { if (sure === ':off' && Date.now() - sureAt < 6000) { sure = null; return Watch.allOff(); } sure = ':off'; sureAt = Date.now(); say('Tap again to turn everything off.'); } }, { key: ':quran', tail: 1, icon: 'quran', name: 'Quran', run: function () { PAD.send({ act: 'quran' }); } }, { key: ':athan', tail: 1, icon: 'minaret', name: 'Athan', run: function () { Athan.open(true); } }];
   function drawSwitches() {
     var T = tiles().concat(EXTRA), a = Alarms.next(); EXTRA[2].word = a ? Faces.clock(a.at) : '';
     Bubbles.draw(T);
@@ -226,6 +226,7 @@
     else if (no.cams) R.push(['Eufy cameras button', 'Show it again', function () { setNo('cams', false); drawSwitches(); }]);
     if (Home.state()) R.push(['Apple Home', Home.state() === 'ok' ? Home.all().length + ' switches' : Home.state(), function () { if (Home.state() !== 'ok') PAD.send({ act: 'settings' }); else Home.refresh(); }]);
     Home.all().forEach(shows);
+    R.push(['Athan at prayer times', Athan.word(), function () { $('settings').querySelector('.done').click(); Athan.open(true); }]);
     Voice.rows(esc).forEach(function (r) { R.push(r); });
     Watch.rows().forEach(function (r) { R.push(r); });
     R.push(['Pin the clock, so nothing else opens', PAD.pinned ? 'On. Tap to unpin' : 'Off. Tap to pin', function () { PAD.send({ act: 'pin' }); }], ['PIN for Settings and unpinning', PAD.code ? 'Change' : 'Choose one', function () { Lock.make(false); }], ['Open the clock by itself', 'Set up', function () { PAD.send({ act: 'home' }); }], ['Version ' + (PAD.version || ''), 'Check for update', function () { say('Looking for an update…'); PAD.send({ act: 'update' }); }]);
@@ -246,7 +247,7 @@
       if (tell === true) say(ok ? 'Mosque times updated.' : 'Could not reach the mosque schedule. Check the internet connection.');
     });
   }
-  PAD.awake = function () { draw(true); Alarms.check(); burn(); refresh(); Faces.wake(); };
+  PAD.awake = function () { draw(true); Alarms.check(); Athan.check(); burn(); refresh(); Faces.wake(); };
   document.addEventListener('visibilitychange', function () { if (!document.hidden) PAD.awake(); });
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(drawSwitches);
   Cams.start({ say: say, draw: drawSwitches, closed: function () { size(); if (open) rows(); } });
@@ -255,6 +256,7 @@
   PAD.pin = function (on, code) { if (PAD.pinned === on && PAD.code === code) return; PAD.pinned = on; PAD.code = code; document.body.classList.toggle('pinned', on); if (on && open && !Lock.fresh()) $('settings').querySelector('.done').click(); if (open) rows(); Faces.redo(); drawSwitches(); PAD.send({ act: 'cal' }); };
   document.body.classList.toggle('pinned', !!PAD.pinned);
   Alarms.start({ say: say, draw: drawSwitches });
+  Athan.start({ say: say });
   Voice.start({ tiles: mine, say: say, closed: function () { size(); if (open) rows(); }, place: function () { return (CITIES[cfg.city] || CITIES[0])[0]; }, set: function (d, on, done) { d.busy = true; drawSwitches(); svc(d).set(d, on, function (e) { d.busy = false; drawSwitches(); done(e); }, true); } });
   var tick = 0;
   setInterval(function () { if (++tick % 3) refresh(); else keepUp(); }, 100000);

@@ -1,0 +1,18 @@
+# The Athan and the Quran. Used by new.sh.
+bk() { adb shell "am start -n home.prayerclock/.MainActivity --es book '$1'" > /dev/null; sleep ${2:-2}; }
+Q='tS.textContent+" | "+tP.textContent+" | load hidden "+load.hidden+" | "+innerWidth+"x"+innerHeight+" | "+document.fonts.check("40px KFGQPC Hafs")+" | "+document.querySelectorAll(".v").length'
+js 'Nav.home();Faces.to("switch");1' 3; shot 50-circles; js 'PAD.send({act:"quran"})' 12; shot 51-quran; bk "$Q"
+bk 'document.querySelector("#nextB").click();document.querySelector("#nextB").click();1' 4; bk 'document.querySelector("#rib").click();document.querySelector("#setB").click();1' 3; shot 52-quran-settings
+adb shell input keyevent 4; sleep 2; bk 'document.querySelector("#setS").hidden'; adb shell input keyevent 4; sleep 2; js 'document.body.className+" quran closed"'; js 'PAD.send({act:"quran"})' 10; bk "$Q"; shot 53-quran-again
+bk 'var a=document.createElement("a");a.href="https://quran.com/2/255";document.body.appendChild(a);a.click();1' 15; shot 54-qurancom; bk 'location.href' ; bk 'location.href="https://example.com/";1' 4; bk 'location.href'; adb shell input keyevent 4; sleep 8; bk 'location.href+" "+tP.textContent'; taptext Home; sleep 2; shot 55-home
+js 'Athan.open(true);1' 2; shot 56-athan; js 'document.querySelector("[data-a=try][data-i=zahrani]").click();1' 12; shot 57-listening; js 'document.querySelector("[data-a=try][data-i=zahrani]").textContent'; note "listening: $(adb shell dumpsys audio | grep -m1 'USAGE_ALARM' | cut -c1-200)"
+js 'document.querySelector("[data-a=try][data-i=zahrani]").click();1' 2; for v in nafees ozcan haddad kourdi basit alafasy-fajr2 majlad-fajr own-fajr; do js "document.querySelector(\"[data-a=try][data-i=$v]\").click();1" 9; done; js 'document.querySelector("[data-a=try][data-i=own-fajr]").click();atdone.click();1'
+note "voices kept: $(adb exec-out run-as home.prayerclock ls files/athan | tr '\r\n' '  ')"
+soon() { js "Faces.told=(function(T){var a=T.day.a.slice();a[$1]=new Date(Date.now()+$2);return Object.assign({},T,{day:Object.assign({},T.day,{a:a})})})(Faces.told);Object.keys(JSON.parse(localStorage.athan).done).length" 1; }
+V='(function(){var v=document.querySelector("video");return v?v.currentTime+" paused "+v.paused:"no video"})()'
+tb() { adb shell "am start -n home.prayerclock/.MainActivity --es tube '$1'" > /dev/null; sleep ${2:-2}; }
+soon 4 50000; js 'PAD.send({act:"youtube"})' 8; tb 'document.body.innerHTML="<video loop muted src=\"https://cdn.aladhan.com/audio/adhans/a2.mp3\"></video>";document.querySelector("video").play();1' 5; tb "$V"; sleep 36; shot 58-athan-calls; tb "$V"; note "athan sound: $(adb shell dumpsys audio | grep 'USAGE_ALARM' | grep -m1 started | cut -c1-200)"; note "alarm volume: $(adb shell cmd media_session volume --stream 4 --get 2>/dev/null | tail -1)"
+taptext Stop; sleep 3; tb "$V"; tb "$V"; note "alarm volume after: $(adb shell cmd media_session volume --stream 4 --get 2>/dev/null | tail -1)"; js 'Athan.calling()'; js 'Nav.home();1' 1; adb shell input keyevent 4; sleep 1; adb shell input keyevent 4; sleep 2
+soon 5 45000; adb shell input keyevent 3; sleep 3; top "left the clock"; sleep 50; top "the Athan brought it back"; shot 59-back; adb shell input keyevent 4; sleep 2; js 'Athan.calling()'
+js 'PAD.send({act:"athan",id:"missing",url:"https://cdn.aladhan.com/audio/adhans/none.mp3",sha:"",db:0,vol:.5,fajr:true,label:"Fajr",time:"5:40 AM",more:"Iqamah at 6:30 AM\nMishary Alafasy"});1' 6; shot 60-own; sleep 104; note "after it ended: $(adb shell dumpsys audio | grep -c 'USAGE_ALARM.*started')"; shot 61-ended
+grep -E 'athan|quran|book' "$L" | cut -c1-260 | tail -60 > "$O/athan.txt"; note "crashes: $(grep -c 'FATAL EXCEPTION' "$L")"

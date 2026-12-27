@@ -75,7 +75,7 @@ var Faces = (function () {
   var y0 = null, x0, scroller;
   function grid(v) { document.body.classList.toggle('apps', v); if (v) { icons(); Watch.top(); } }
   document.addEventListener('touchstart', function (e) {
-    var t = e.touches[0]; y0 = null; if (e.touches.length > 1 || e.target.closest('.sheet,#ask,#edit,#timer,#alarm,#lock,#nav,#voice,#night,.slide')) return;
+    var t = e.touches[0]; y0 = null; if (e.touches.length > 1 || e.target.closest('.sheet,#ask,#edit,#timer,#alarm,#athan,#lock,#nav,#voice,#night,.slide')) return;
     /* a face that scrolls up and down keeps its own swipes; the bar at the bottom always works */
     if (e.target.closest('.o')) return; scroller = e.target.closest('#cal'); if (scroller && scroller.scrollHeight > scroller.clientHeight + 4 && !e.target.closest('#bar')) return;
     y0 = t.clientY; x0 = t.clientX;
@@ -88,14 +88,16 @@ var Faces = (function () {
   $('gdone').onclick = function () { grid(false); };
   function icon(name, color, path, id) { return '<div class="app" role="button" aria-label="' + name + '" data-a="' + id + '"><u style="background:radial-gradient(circle at 35% 25%,rgba(255,235,180,.45),transparent 60%),' + color + '"><svg viewBox="0 0 24 24"><path fill-rule="evenodd" d="' + path + '"/></svg></u><span>' + name + '</span></div>'; }
   function icons() {
-    $('icons').innerHTML = APPS.map(function (a, i) { return off['a:' + a[0]] || PAD.pinned && i ? '' : icon(a[0], a[1], a[2], i); }).join('') +
-      icon('Timer', '#c25a12', 'M9 1h6v2H9zM12 5a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM11 8h2v7h-2z', 'time') + icon('Alarm', '#a84a12', 'M12 2a7 7 0 0 0-7 7v6l-2 3v1h18v-1l-2-3V9a7 7 0 0 0-7-7zM9.500 20.500a2.500 2.500 0 0 0 5 0z', 'alarm') +
+    $('icons').innerHTML = icon('Quran', '#a8641a', 'M12 6.500C10 4.800 7 4.300 3 4.500v14c4-.2 7 .3 9 2 2-1.700 5-2.200 9-2v-14c-4-.2-7 .3-9 2zM11 8v9.500c-1.700-.8-3.700-1.100-6-1.100V6.500c2.500 0 4.500.4 6 1.500zM13 8c1.500-1.100 3.500-1.500 6-1.500v9.900c-2.300 0-4.300.3-6 1.100z', 'quran') + APPS.map(function (a, i) { return off['a:' + a[0]] || PAD.pinned && i ? '' : icon(a[0], a[1], a[2], i); }).join('') +
+      icon('Timer', '#c25a12', 'M9 1h6v2H9zM12 5a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM11 8h2v7h-2z', 'time') + icon('Alarm', '#a84a12', 'M12 2a7 7 0 0 0-7 7v6l-2 3v1h18v-1l-2-3V9a7 7 0 0 0-7-7zM9.500 20.500a2.500 2.500 0 0 0 5 0z', 'alarm') + icon('Athan', '#b05a14', 'M18 3h2v3h1v2h-1v13H4v-7a7 7 0 0 1 6-6.900V5h2v2.100A7 7 0 0 1 17 10V8h-1V6h2zM9 21h4v-3.500a2 2 0 0 0-4 0z', 'athan') +
       icon('Settings', '#6e3b18', 'M3 6h10v2H3zM17 6h4v2h-4zM13.500 4H16v6h-2.500zM3 16h4v2H3zM11 16h10v2H11zM7.500 14H10v6H7.500z', 'set') + (PAD.pinned ? '' : icon('Tablet settings', '#5a3a20', 'M5 2h14v20H5zM7 5v12h10V5zM11 18.500h2v2h-2z', 'tab'));
   }
   $('icons').onclick = function (e) {
     var n = e.target.closest('.app'), k = n && n.getAttribute('data-a'); if (!k) return; if (pressed) { pressed = false; return; }
     if (k === 'set') { grid(false); return api.settings(); }
     if (k === 'tab') return PAD.send({ act: 'settings', all: true });
+    if (k === 'quran') return PAD.send({ act: 'quran' });
+    if (k === 'athan') return Athan.open(true);
     if (k === 'alarm') return Alarms.open(true);
     if (k === 'time') return Watch.timer(true);
     if (APPS[k][0] === 'YouTube') return PAD.send({ act: 'youtube' });

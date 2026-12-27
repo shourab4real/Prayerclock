@@ -133,7 +133,15 @@ var Voice = (function () {
   function act(h, t, raw) {
     var r, on, i, d;
     if (/^ (stop|cancel|never ?mind|nothing|close|thats all|thank you|thanks|shut up|be quiet) $/.test(t)) { if (/thank/.test(t)) return answer(h, 'You are welcome.'); close(); return true; }
-    if (/\b(unpin|pin the (clock|app)|settings?)\b/.test(t)) { close(); Faces.settings(); return true; }
+    if (/\b(unpin|pin the (clock|app)|settings?)\b/.test(t) && !/\b(athan|adhan|azan)\b/.test(t)) { close(); Faces.settings(); return true; }
+    /* the Quran and the Athan */
+    if (/\b(quran|koran|kuran|qur an|mushaf)\b/.test(t) && !/\b(play|watch|listen|recitation|video|you ?tube)\b/.test(t)) { did(h, 'Opening the Quran.'); setTimeout(function () { PAD.send({ act: 'quran' }); }, 900); return true; }
+    if (/\b(athan|athaan|adhan|azan|azaan|adan|a than|a thon|adhaan)\b/.test(t) && !/\b(when|what time|how long|until|till|you ?tube)\b/.test(t)) {
+      i = prayerIn(t, true); on = /\b(off|stop|disable|mute|no)\b/.test(t) ? false : /\b(on|enable)\b/.test(t) ? true : null;
+      if (on !== null) { if (i >= 0 && i !== 1) Athan.set(i, on); else Athan.all(on); return did(h, 'The Athan is ' + (on ? 'on' : 'off') + (i >= 0 && i !== 1 ? ' for ' + P[i][0] : '') + '.'); }
+      if (/\b(play|hear|listen|test)\b/.test(t)) { did(h, 'Here is the Athan.'); setTimeout(function () { close(); Athan.play(i === 0); }, 1500); return true; }
+      if (/\b(voice|voices|setting|settings|change|open|show|choose|pick)\b/.test(t)) { close(); Athan.open(true); return true; }
+    }
     /* video */
     if (r = /^ (?:please |can you )*(?:play|watch|put on|search(?: youtube)?(?: for)?|find|look up)\b(.*)$/.exec(t)) { var q = r[1].replace(/\b(on|in|from) (you ?tube)\b/g, ' ').replace(/\byou ?tube\b/, ' ').replace(/^ *(for|me|some|a video of|videos? (of|about)) /, ' ').trim(); if (q) { did(h, 'Here is ' + q + ' on YouTube.'); setTimeout(function () { PAD.send({ act: 'youtube', q: q }); }, 1600); return true; } }
     if (/\byou ?tube\b/.test(t)) { did(h, 'Opening YouTube.'); setTimeout(function () { PAD.send({ act: 'youtube' }); }, 900); return true; }

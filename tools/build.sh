@@ -14,10 +14,10 @@ APP=${APP_VERSION:-$(git rev-list --count HEAD -- app tools/build.sh web/fire.mp
 W=$(mktemp -d)
 mkdir -p "$W"/{res,gen,cls,dex,assets}
 cp -r web "$W/assets/web"
-cp app/assets/* "$W/assets/"
+cp -r app/assets/* "$W/assets/"
 echo "$WEB" > "$W/assets/web/version.txt"
 "$T/aapt2" compile --dir app/res -o "$W/res/r.zip"
-"$T/aapt2" link -I "$P" --manifest app/AndroidManifest.xml -A "$W/assets" -0 mp4 \
+"$T/aapt2" link -I "$P" --manifest app/AndroidManifest.xml -A "$W/assets" -0 mp4 -0 ogg \
   --version-code "$APP" --version-name "$APP" ${DEBUG:+--debug-mode} --java "$W/gen" -o "$W/a.apk" "$W/res/r.zip"
 javac -nowarn -source 17 -target 17 -classpath "$P" -d "$W/cls" $(find app/src "$W/gen" -name '*.java')
 "$T/d8" --release --min-api 30 --lib "$P" --output "$W/dex" $(find "$W/cls" -name '*.class')

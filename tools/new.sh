@@ -26,3 +26,4 @@ js 'Nav.home();Faces.settings();1' 2; shot 45-asks; js 'PAD.send({act:"code",cod
 adb shell input keyevent 4; sleep 5; shot 47-back; taptext 'Got it'; sleep 6; top "pinned again"
 js 'Nav.home();Faces.settings();PAD.send({act:"code",code:"1234"});1' 5; js 'PAD.send({act:"pin"});1' 4; top "unpinned"; note "crashes: $(grep -c 'FATAL EXCEPTION' "$L")"
 js 'Nav.home();1' 1
+. tools/athan.sh
