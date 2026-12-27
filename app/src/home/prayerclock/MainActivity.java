@@ -283,6 +283,7 @@ public class MainActivity extends Activity {
     ui.postDelayed(this::tellPinned, 600);
   }
   /** Another screen of the tablet. While pinned nothing happens, unless the owner's PIN was just typed; the clock pins itself again on the way back. */
+  private final Runnable watchPin = new Runnable() { @Override public void run() { if (!front) return; if (pinned() != toldPinned) tellPinned(); ui.postDelayed(this, 800); } };
   private void leave(Runnable go) {
     if (!pinned()) { go.run(); return; }
     if (!owner()) return;
@@ -292,7 +293,7 @@ public class MainActivity extends Activity {
   /** The page hides everything that leads out of the clock while it is pinned. */
   private void tellPinned() {
     boolean p = pinned();
-    if (p != toldPinned) { toldPinned = p; bars(); }
+    if (p != toldPinned) { toldPinned = p; bars(); if (opened != null) center.close(); }
     run("window.PAD&&PAD.pin&&PAD.pin(" + p + "," + code.set() + ")");
   }
   private void code(JSONObject m) {
@@ -588,7 +589,7 @@ public class MainActivity extends Activity {
     WindowInsetsController c = getWindow().getInsetsController();
     if (c != null) { c.setSystemBarsBehavior(pinned() ? WindowInsetsController.BEHAVIOR_SHOW_BARS_BY_SWIPE : WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE); c.hide(WindowInsets.Type.systemBars()); }
   }
-  @Override protected void onStart() { super.onStart(); front = true; center.run(true); run("window.PAD&&(PAD.ip=" + q(Net.address()) + ",PAD.awake&&PAD.awake())"); if (web != null) web.onResume(); ui.removeCallbacks(every); ui.postDelayed(every, 5000); }
+  @Override protected void onStart() { super.onStart(); front = true; center.run(true); run("window.PAD&&(PAD.ip=" + q(Net.address()) + ",PAD.awake&&PAD.awake())"); if (web != null) web.onResume(); ui.removeCallbacks(every); ui.postDelayed(every, 5000); ui.removeCallbacks(watchPin); ui.postDelayed(watchPin, 800); }
   @Override protected void onStop() { super.onStop(); front = false; owner = 0; voice.hush(); run("window.Voice&&Voice.close()"); center.run(false); store.flush(); if (web != null) web.onPause(); if (tubeWeb != null) tubeWeb.onPause(); }
   @Override protected void onResume() { super.onResume(); allowed(); if (tubeWeb != null) tubeWeb.onResume(); }
   @Override protected void onDestroy() { super.onDestroy(); voice.end(); if (bell != null) bell.release(); center.clear(); if (web != null) { web.destroy(); web = null; } if (tubeWeb != null) tubeWeb.destroy(); }

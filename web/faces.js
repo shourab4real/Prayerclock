@@ -58,14 +58,16 @@ var Faces = (function () {
   }, { passive: true });
   document.addEventListener('touchmove', function (e) {
     var s = s0; if (!s) return; var t = e.touches[0], dx = t.clientX - s.x, dy = t.clientY - s.y;
-    if (!s.on) { if (Math.abs(dy) > 12 && Math.abs(dy) > Math.abs(dx)) { s0 = null; return; } if (Math.abs(dx) < 10) return; if (document.body.classList.contains('editing')) { s0 = null; return; } s.on = true; s.x = t.clientX; clearTimeout(settle); near(at - 1, at + 1); return; }
+    if (!s.on) { if (Math.abs(dy) > 12 && Math.abs(dy) > Math.abs(dx)) { s0 = null; return; } if (Math.abs(dx) < 10) return; if (document.body.classList.contains('editing')) { s0 = null; return; } s.on = true; s.x += dx > 0 ? 10 : -10; clearTimeout(settle); near(at - 1, at + 1); }
     var dt = e.timeStamp - s.when; if (dt > 0) { s.speed = s.speed * .4 + (t.clientX - s.last) / dt * .6; s.last = t.clientX; s.when = e.timeStamp; }
-    var v = s.from + dx / s.z, end = -(on().length - 1) * W; s.to = v > 0 ? v / 3 : v < end ? end + (v - end) / 3 : v;
-    if (!raf) raf = requestAnimationFrame(function () { raf = 0; if (s0 && s0.on && s0.to !== undefined) put(s0.to, 0); });
+    follow(s, t.clientX);
+    if (!raf) raf = requestAnimationFrame(function () { raf = 0; if (s0 && s0.on) put(s0.to, 0); });
   }, { passive: true });
+  function follow(s, x) { var v = s.from + (x - s.x) / s.z, end = -(on().length - 1) * W; s.to = v > 0 ? v / 3 : v < end ? end + (v - end) / 3 : v; }
   function lift(e) {
     var s = s0; s0 = null; if (!s || !s.on) return; if (e.timeStamp - s.when > 90) s.speed = 0;
-    var d = ((s.to === undefined ? s.from : s.to) + at * W) / W, i = at;
+    if (e.type === 'touchend') follow(s, e.changedTouches[0].clientX);
+    var d = (s.to + at * W) / W, i = at;
     if (e.type === 'touchend') { if (s.speed < -.35 || d < -.22 && s.speed < .2) i++; else if (s.speed > .35 || d > .22 && s.speed > -.2) i--; }
     go(i);
   }

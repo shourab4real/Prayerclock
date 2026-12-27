@@ -9,7 +9,7 @@ var Lock = (function () {
   function make(p) { pin = p; if (PAD.code) show('old', 'Enter your PIN now'); else show('new', 'Choose a PIN', '4 to 8 numbers. You need it to unpin the clock.'); }
   function ok() {
     if (busy || typed.length < 4) { if (!busy) $('kw').textContent = 'Use at least 4 numbers.'; return; }
-    if (mode === 'ask' || mode === 'old') { busy = true; if (mode === 'old') old = typed; return PAD.send({ act: 'code', code: typed }); }
+    if (mode === 'ask' || mode === 'old') { busy = true; if (mode === 'old') old = typed; $('kw').textContent = 'Checking…'; return PAD.send({ act: 'code', code: typed }); }
     if (mode === 'new') { first = typed; return show('again', 'Type it once more'); }
     if (typed !== first) { first = ''; return show('new', 'Choose a PIN', 'Those were different. Try again.'); }
     busy = true; PAD.send({ act: 'code', make: true, code: typed, old: old, pin: pin });

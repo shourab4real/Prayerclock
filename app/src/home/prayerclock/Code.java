@@ -32,6 +32,6 @@ final class Code {
     p.edit().putString("salt", Base64.getEncoder().encodeToString(salt)).putString("hash", Base64.getEncoder().encodeToString(scramble(code, salt))).putInt("bad", 0).putLong("until", 0).commit();
   }
   private static byte[] scramble(String code, byte[] salt) throws Exception {
-    return SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256").generateSecret(new PBEKeySpec(code.toCharArray(), salt, 120_000, 256)).getEncoded();
+    return SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256").generateSecret(new PBEKeySpec(code.toCharArray(), salt, 30_000, 256)).getEncoded();
   }
 }
