@@ -60,8 +60,12 @@ final class Updater {
       int v = number(f.getName());
       if (v > best && !bad(v) && new File(f, ".done").exists()) best = v;
     }
-    for (File f : files(dir)) if (number(f.getName()) != best && number(f.getName()) != own) delete(f);
     return new File(dir, "" + best);
+  }
+
+  /** These screens started properly: they are the ones to go back to, and older ones can go. */
+  synchronized void worked(int v) {
+    for (File f : files(dir)) { int n = number(f.getName()); if (n < v && n != prefs.getInt("base", 0) || bad(n)) delete(f); }
   }
 
   int version() { try { return number(screens().getName()); } catch (Exception e) { return 0; } }

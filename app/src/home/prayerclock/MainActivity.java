@@ -146,7 +146,7 @@ public class MainActivity extends Activity {
 
   private void handle(String act, JSONObject m) throws Exception {
     switch (act) {
-      case "ready": ready = true; pushCameras(); break;
+      case "ready": { ready = true; pushCameras(); int v = running; work.execute(() -> updater.worked(v)); break; }
       case "broken": if (!ready) wrong(m.optString("msg")); break;
       case "youtube": tube(true); break;
       case "bright":
@@ -164,6 +164,8 @@ public class MainActivity extends Activity {
       case "settings": startActivity(m.optBoolean("all") ? new Intent(Settings.ACTION_SETTINGS) : new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + getPackageName()))); break;
       case "pin": startLockTask(); break;
       case "home":
+        /* "Appear on top" lets the clock come back by itself after an update or a restart */
+        if (!Settings.canDrawOverlays(this)) { startActivity(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + getPackageName()))); break; }
         RoleManager r = getSystemService(RoleManager.class);
         if (r != null && r.isRoleAvailable(RoleManager.ROLE_HOME) && !r.isRoleHeld(RoleManager.ROLE_HOME)) startActivityForResult(r.createRequestRoleIntent(RoleManager.ROLE_HOME), 5);
         else startActivity(new Intent(Settings.ACTION_HOME_SETTINGS));
