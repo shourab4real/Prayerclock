@@ -10,6 +10,7 @@
 @font-face{font-family:"KFGQPC Hafs";src:url(kfgqpc-hafs.otf) format("opentype");font-display:block}
 @font-face{font-family:"Amiri Quran Local";src:url(amiri-quran.woff2) format("woff2");font-display:swap}
 :root{color-scheme:light dark;--bg:light-dark(#efe7d3,#0b100f);--page:light-dark(#fdf8ea,#131a18);--ink:light-dark(#1a1510,#ebe5d6);--mute:light-dark(#6b604f,#97a39f);--line:light-dark(#e2d6b8,#26322f);--band:#0c4a44;--gold:#c9a14a;--goldi:light-dark(#86641b,#d9b45f);--asz:40px;--tsz:18px}
+@supports not (color:light-dark(#000,#fff)){:root{--bg:#0b100f;--page:#131a18;--ink:#ebe5d6;--mute:#97a39f;--line:#26322f;--goldi:#d9b45f;color-scheme:dark}}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 body.p-white{--bg:#ececec;--page:#fff;--ink:#111;--mute:#555;--line:#e3e3e3;--goldi:#86641b;color-scheme:light}
 body.p-cream{--bg:#e9dfc6;--page:#fbf4e1;--ink:#24190e;--mute:#6d6150;--line:#e0d3b4;--goldi:#85621a;color-scheme:light}
