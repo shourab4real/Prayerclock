@@ -15,7 +15,21 @@ adb shell am start -W -n home.prayerclock/.MainActivity --es set "$S2" --es from
 js 'PAD.send({act:"waitName",on:true,ask:true,names:["Hey Noor"]});1' 22; shot 50-words
 for i in $(seq 14); do taptext 'Download' && break; sleep 3; done; sleep 100; shot 51-downloaded
 adb shell am force-stop home.prayerclock; sleep 2
-adb shell am start -W -n home.prayerclock/.MainActivity --es set "$S2" --es from http://10.0.2.2:8000/ --es pcm talk.pcm; sleep 14
-js 'var K=["Shelf light","LED","Bathroom Light"].map(function(n){return{key:n,name:n,on:false,off:false}});Kasa.list=function(){return K};Kasa.ready=function(){return true};Kasa.set=function(d,on,done){console.log("SWITCH "+d.name+" "+on);d.on=on;setTimeout(function(){done(null)},300)};["heard","hear","part","spoken","trouble","voices"].forEach(function(k){var f=Voice[k];Voice[k]=function(a,b){console.log(k+" "+JSON.stringify(a)+" "+b);return f(a,b)}});var s=PAD.send;PAD.send=function(m){if(/speak|listen|alarmAt|hush/.test(m.act))console.log("SEND "+JSON.stringify(m).slice(0,120));s(m)};1' 1
-sleep 12; shot 52-a; sleep 14; shot 53-b; sleep 100; shot 54-c; M='nmute.click();1'; js "$M" 3; shot 56-muted; note "microphone while muted: $(adb shell dumpsys activity services | grep -c RecognitionService) $(adb exec-out run-as home.prayerclock cat shared_prefs/clock-voice.xml | tr -d '\n')"; js 'nmic.click();document.body.className' 1; js "$M" 1; js 'localStorage.alarms'; adb shell run-as home.prayerclock ls -la cache/said; sleep 15; shot 55-end; js 'document.body.className'
+# say <text> <seconds after> <speed> <filter>
+say2() { pico2wave -l en-US -w /tmp/s.wav "$1"; ffmpeg -loglevel error -y -i /tmp/s.wav -af "aresample=16000,atempo=$3,$4,apad=pad_dur=$2" -ar 16000 -ac 1 -f s16le /tmp/s.pcm; cat /tmp/s.pcm >> /tmp/talk2.raw; }
+FAR="aecho=0.8:0.9:23|47|81|130:0.45|0.35|0.3|0.2,volume=0.06"; NEAR="volume=0.6"
+head -c 640000 /dev/zero > /tmp/talk2.raw
+for v in 1 0.93 1.08 1.03 0.96; do say2 "Hey Noor." 3 $v "$NEAR"; done
+say2 "Hey, how was your day today?" 3 1 "$NEAR"; say2 "Hey everyone, who wants some dinner?" 3 1 "$NEAR"; say2 "I am going to the store to get some milk and bread." 12 1 "$NEAR"
+say2 "Hey Noor. Turn on the shelf light." 7 1 "$FAR"; say2 "Hey Noor." 4 1.1 "$FAR"; say2 "When is Maghrib?" 8 1 "$FAR"
+say2 "I think we should make dinner and turn off the lights." 5 1 "$FAR"; say2 "Hey guys, what do you want to eat tonight?" 5 1 "$FAR"; say2 "Hey nurse, are you there?" 5 1 "$FAR"; say2 "They normally come home at six." 5 1 "$FAR"
+say2 "Hey Noor, set an alarm for six thirty A M." 7 0.9 "$FAR"; say2 "Hey Noor." 4 0.95 "$FAR"; say2 "Turn off all the lights." 8 1 "$FAR"; say2 "Hey Noor, what is the weather tomorrow?" 9 1.05 "$FAR"
+ffmpeg -loglevel error -y -f s16le -ar 16000 -ac 1 -i /tmp/talk2.raw -f lavfi -i "anoisesrc=r=16000:color=pink:amplitude=0.004" -filter_complex "[0][1]amix=inputs=2:duration=first:normalize=0" -ar 16000 -ac 1 -f s16le /tmp/talk2.pcm
+adb push /tmp/talk2.pcm /data/local/tmp/talk2.pcm; adb shell "run-as home.prayerclock sh -c 'cat > files/talk2.pcm' < /data/local/tmp/talk2.pcm"
+adb shell am start -W -n home.prayerclock/.MainActivity --es set "$SET" --es from http://10.0.2.2:8000/ --es pcm talk2.pcm; sleep 14
+js 'var K=["Shelf light","LED","Bathroom Light"].map(function(n){return{key:n,name:n,on:false,off:false}});Kasa.list=function(){return K};Kasa.ready=function(){return true};Kasa.set=function(d,on,done){console.log("SWITCH "+d.name+" "+on);d.on=on;setTimeout(function(){done(null)},300)};["heard","hear","trouble","woke","silent","got","learned"].forEach(function(k){var f=Voice[k];Voice[k]=function(a,b){if(k!="heard"||b)console.log(k+" "+JSON.stringify(a)+" "+b);return f(a,b)}});var s=PAD.send;PAD.send=function(m){if(/speak|teach/.test(m.act))console.log("SEND "+JSON.stringify(m).slice(0,140));s(m)};PAD.mic=true;Voice.open();aname.value="Noor";ame.value="Sho";agform.requestSubmit();1' 8
+shot 50-teach; sleep 30; shot 51-read; sleep 30; shot 52-learning
+for i in $(seq 30); do grep -q "learned true" "$L" && break; sleep 4; done; sleep 20; shot 53-a; sleep 110; shot 54-b
+adb shell top -b -n 1 -m 6 | tail -7
+M='nmute.click();1'; js "$M" 3; shot 56-muted; note "$(adb shell dumpsys audio | grep -c 'home.prayerclock.*recording')"; js "$M" 1; js 'localStorage.alarms' 1; adb shell run-as home.prayerclock ls -la files
 note "crashes: $(grep -c 'FATAL EXCEPTION' "$L")"

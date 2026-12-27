@@ -13,7 +13,7 @@ var Voice = (function () {
   function waitName(ask) { PAD.send({ act: 'waitName', on: !!who.on, ask: !!ask, names: ['Hey ' + name(), name()].concat(hints()) }); }
   function hearing(v) { busy = v; B.classList.toggle('hearing', v); $('nmic').className = v ? 'on' : ''; }
   function show(h, a) { B.classList.add('talk'); $('vn').textContent = who.name; $('vh').textContent = h; $('va').textContent = a; $('va').className = a.length > 90 ? 'long' : ''; }
-  function close() { clearTimeout(gone); if (busy || B.classList.contains('talk')) PAD.send({ act: 'hush' }); hearing(false); pending = null; B.classList.remove('talk'); }
+  function close() { clearTimeout(gone); if (busy || B.classList.contains('talk')) PAD.send({ act: 'hush' }); hearing(false); pending = null; tail = null; tone = false; clearTimeout(still); B.classList.remove('talk'); }
   function listen() { clearTimeout(gone); if (!pending) first = true; Watch.up(); hearing(true); show('', pending ? pending.ask : name() + ' is listening…'); PAD.send({ act: 'listen', hints: hints() }); clearTimeout(gone); gone = setTimeout(close, who.on ? 8000 : 25000); }
   /* it did what was asked: say a short OK at once, and show the rest */
   function did(h, a, more) { first = false; hearing(false); pending = null; show(h, a); clearTimeout(gone); speak(ok().trim() + (more ? ' ' + more : '')); gone = setTimeout(close, 9000); return true; }
@@ -182,6 +182,7 @@ var Voice = (function () {
     if (!B.classList.contains('talk')) return; L = (L || []).filter(Boolean); hearing(false); var p = pending; pending = null; miss = ''; if (!L.length) return trouble('quiet');
     /* the tablet gives a few guesses at what was said; use the first one that makes sense */
     for (var i = 0; i < L.length; i++) { var t = clean(L[i]), h = '“' + L[i] + '”'; if (p && p.go(h, t) !== false) return; if (act(h, t, L[i]) !== false) return; }
+    if (doubt && !miss) return close();
     answer('“' + L[0] + '”', miss || 'Sorry' + (who.me ? ', ' + who.me : '') + '. I did not get that. Try: turn off the lights, when is Maghrib, set an alarm, or play something on YouTube.', null, miss || 'Sorry, I didn\'t get that.');
   }
   function trouble(k) {
@@ -205,49 +206,77 @@ var Voice = (function () {
   }
   function near(w) { var x = String(w).split(' '); return /^(hey|hay|hei|heya|a|hi|he|hate|k)$/.test(x[0]) && x.length > 1 && x.length < 5 && (function (r, n) { var a = bones(r), b = bones(n); return r.length > 2 && r[0] === n[0] && (apart(r, n) <= Math.max(1, Math.floor(n.length / 2) - 1) || a.length >= b.length && apart(a, b) <= 1); })(x.slice(1).join(''), who.name.toLowerCase().replace(/[^a-z]/g, '')); }
   function commit(early) {
-    clearTimeout(still); var t = (tail || '').trim(); tail = null; calledAt = early === true ? 0 : Date.now(); if (t) return hear([t]);
+    clearTimeout(still); var t = (tail || '').trim(); tail = null; tone = false; calledAt = early === true ? 0 : Date.now(); if (t) return hear([t]);
+    /* it sounded like its name, but the words say it was ordinary talk */
+    if (doubt && said.split(' ').length > 4) return close();
     /* only its name: answer, then listen */
     hearing(false); var a = yes_(); show('', a); first = false; pending = { ask: a, go: function () { return false; } }; clearTimeout(gone); gone = setTimeout(close, 9000); speak(a);
   }
+  /* The app knows the sound of its name. "tone": it was sure, so the words only have to say what is wanted. */
+  var tone = false, doubt = false, said = '', DO = /\b(turn|switch|set|when|whens|what|whats|which|is|are|will|how|show|play|open|stop|cancel|tell|wake|make|call|good|go|mute|volume|brightness|brighter|dimmer|start|put|close|search|find|night|lights?|weather|time|help|remind|timer|alarm|unlock|lock|next|do|can|could|please|who|where|watch|salam|assalamu)\b/;
+  function after(text) {
+    var t = called(text); if (t !== null) return t; var W = clean(text).trim().split(' ').filter(Boolean), n = name().trim().split(/\s+/).length;
+    if (W.length <= n + 2 && !DO.test(W.slice(1).join(' '))) return ' '; var i = 1; for (; i < Math.min(W.length, n + 4); i++) if (DO.test(W[i])) break; if (DO.test(W[0]) && W.length > 1) i = 0;
+    return ' ' + W.slice(i < Math.min(W.length, n + 4) ? i : n + 1).join(' ') + ' ';
+  }
+  /* it was only a likely match: the words must at least begin like its name */
+  function likely(text) { var W = clean(text).trim().split(' '); for (var n = 3; n > 1; n--) if (W.length >= n && near(W.slice(0, n).join(' '))) return ' ' + W.slice(n).join(' ') + ' '; return null; }
+  function woke() {
+    if (teach || busy || !$('agent').hidden || PAD.mute) return; if (B.classList.contains('talk')) { clearTimeout(gone); pending = null; }
+    if (tail !== null) return; tone = true; doubt = true; said = ''; tail = ''; calledAt = 0; clearTimeout(gone); clearTimeout(still); Watch.up(); hearing(true); show('', name() + ' is listening…'); still = setTimeout(commit, 6000);
+  }
+  function silent() { if (tone && tail !== null && !tail.trim()) { clearTimeout(still); still = setTimeout(commit, said ? 350 : 1100); } }
   function heard(L, end) {
-    if (teach) return learn(L, end); if (!$('agent').hidden || busy && tail === null ) return;
+    if (teach || !$('agent').hidden || busy && tail === null) return; L = (L || []).filter(Boolean);
     /* already acted on this sentence before it was finished */
     if (calledAt && Date.now() - calledAt < 3000) { if (end) calledAt = 0; return; }
-    var t = null; for (var i = 0; i < (L || []).length && t === null; i++) t = called(L[i]);
+    var t = null, i; for (i = 0; i < L.length && t === null; i++) t = called(L[i]); if (t !== null) doubt = false;
+    if (t === null && PAD.taught) for (i = 0; i < L.length && t === null; i++) t = likely(L[i]);
+    if (t === null && tone && L[0]) t = after(L[0]);
     if (t === null) { if (tail !== null && end) commit(true); return; } /* not its name: forgotten at once */
-    if (tail === null) { clearTimeout(gone); Watch.up(); hearing(true); }
-    var changed = tail === null || t !== tail; tail = t; show(t.trim() ? '“' + t.trim() + '”' : '', t.trim() ? '' : name() + ' is listening…');
-    if (end) return commit(true); if (changed) { clearTimeout(still); still = setTimeout(commit, t.trim() ? 1000 : 1200); }
+    if (tail === null) { doubt = false; clearTimeout(gone); Watch.up(); hearing(true); }
+    said = L[0] || said; var changed = tail === null || t !== tail; tail = t; show(t.trim() ? '“' + t.trim() + '”' : '', t.trim() ? '' : name() + ' is listening…');
+    if (end) return commit(true); if (changed) { clearTimeout(still); still = setTimeout(commit, t.trim() ? 1000 : 1400); }
   }
-  /* --- choosing the names, and saying "Hey ..." three times so it knows how the tablet hears it --- */
+  /* --- choosing the names, and saying "Hey ..." five times so it knows the sound --- */
   function open() { teach = null; $('agent').hidden = false; $('agform').hidden = false; $('teach').hidden = true; $('aname').value = who.name; $('ame').value = who.me; $('awhy').textContent = ''; }
-  function shut() { teach = null; $('aname').blur(); $('ame').blur(); $('agent').hidden = true; env.closed(); }
-  function ask3() { $('tt').textContent = 'Say “Hey ' + name() + '”' + (teach.n ? ' again' : ''); $('th').textContent = teach.n + ' of 3'; }
-  function learn(L, end) {
-    if (!end || Date.now() < teach.after) return; var w = clean(L[0] || '').trim(); if (!w || w.split(' ').length > 5) return;
-    if (called(w) === null) { if (!near(w)) { if (++teach.miss > 5) { $('th').textContent = 'The tablet hears “' + w + '”. If this keeps happening, tap Cancel and pick another name.'; } return; } who.as.push(w); }
-    teach.after = Date.now() + 900; if (++teach.n < 3) return ask3(); keep(); shut(); sayings(); B.classList.add('talk'); answer('', 'Say “Hey ' + name() + '” any time.', null, 'Got it' + (who.me ? ', ' + who.me : '') + '. Just say hey ' + name() + ' whenever you need me.');
+  function shut() { if (teach) PAD.send({ act: 'teach', step: '' }); teach = null; $('aname').blur(); $('ame').blur(); $('agent').hidden = true; env.closed(); }
+  /* teaching: its name five times, then three sentences to know the owner's ordinary voice */
+  var READ = ['Hey, how was your day today?', 'Hey everyone, who wants some dinner?', 'I am going to the store to get some milk and bread.'];
+  function ask3(no) {
+    var s = teach.n >= 5; $('tt').textContent = s ? 'Now read this: “' + READ[teach.n - 5] + '”' : 'Say “Hey ' + name() + '”' + (teach.n ? ' again' : '');
+    $('th').textContent = (no ? (s ? 'I did not get all of it. Read it once more. ' : 'I did not get that. Say it once more, a bit louder. ') : teach.n === 2 ? 'Good. Now from a little farther away. ' : teach.n ? 'Good. ' : 'Wait for the count to change before saying it again. ') + (s ? teach.n - 4 + ' of 3' : teach.n + ' of 5');
+  }
+  function begin() { $('agent').hidden = false; $('agform').hidden = true; $('teach').hidden = false; $('tskip').hidden = false; teach = { n: 0 }; ask3(); if (!PAD.mic) waitName(true); if (PAD.mute) { mute(false); PAD.send({ act: 'mute', on: false }); } PAD.send({ act: 'teach', step: 'name' }); }
+  function got(ok, talk) {
+    if (!teach || talk !== teach.n >= 5) return; if (!ok) return ask3(true);
+    if (++teach.n === 5) PAD.send({ act: 'teach', step: 'talk' }); if (teach.n < 8) return ask3();
+    $('tt').textContent = 'Learning your voice…'; $('th').textContent = 'This takes a few seconds.'; $('tskip').hidden = true; PAD.send({ act: 'teach', step: 'learn' });
+  }
+  function learned(ok) {
+    if (!teach) { PAD.taught = ok || PAD.taught; return; } if (!ok) { teach = { n: 0 }; $('tskip').hidden = false; ask3(true); return PAD.send({ act: 'teach', step: 'name' }); }
+    PAD.taught = true; teach = null; who.on = true; keep(); shut(); waitName(true); sayings(); B.classList.add('talk'); answer('', 'Say “Hey ' + name() + '” any time.', null, 'Got it' + (who.me ? ', ' + who.me : '') + '. Just say hey ' + name() + ' whenever you need me.');
   }
   $('agform').onsubmit = function (e) {
     e.preventDefault(); var n = $('aname').value.replace(/[^A-Za-z' -]/g, '').trim(), m = $('ame').value.replace(/[<>&"]/g, '').trim();
     if (n.replace(/[^A-Za-z]/g, '').length < 3) { $('awhy').textContent = 'Use a name with at least 3 English letters.'; return; }
-    var other = n.toLowerCase() !== who.name.toLowerCase(); who.name = n; who.me = m; if (other) who.as = []; var was = who.on; who.on = other || was; keep();
+    var other = n.toLowerCase() !== who.name.toLowerCase(); who.name = n; who.me = m; if (other) { who.as = []; PAD.taught = false; PAD.send({ act: 'unlearn' }); } var was = who.on; who.on = other || was; keep();
     if (!other) { shut(); if (was) waitName(false); sayings(); return env.say('Saved.'); }
-    $('aname').blur(); $('ame').blur(); $('agform').hidden = true; $('teach').hidden = false; teach = { n: 0, after: 0, miss: 0 }; ask3(); waitName(true);
+    $('aname').blur(); $('ame').blur(); waitName(true); begin();
   };
   $('apick').onclick = function () { $('aname').blur(); $('ame').blur(); PAD.send({ act: 'face' }); }; $('aoff').onclick = function () { face(''); }; face();
   $('tskip').onclick = function () { shut(); env.say('Say “Hey ' + name() + '” any time.'); };
   $('agent').querySelector('.done').onclick = shut;
   function rows(esc) {
     var at = voices.indexOf(using);
-    return [['Assistant’s name', esc(name()), open], ['What it calls you', esc(who.me || 'Not set'), open], ['Its voice', at < 0 ? 'Tap to hear it' : 'Voice ' + (at + 1) + ' of ' + voices.length + (/network/.test(using) ? '' : ' <small>works offline</small>'), function (d) { if (voices.length) { who.voice = voices[(at + d + voices.length) % voices.length]; keep(); PAD.send({ act: 'voice', name: who.voice }); sayings(); } PAD.send({ act: 'speak', text: 'Hi' + (who.me ? ' ' + who.me : '') + '. How do I sound?' }); }], ['Wait for “Hey ' + esc(name()) + '”', who.on ? 'On' : 'Off', function () { who.on = !who.on; keep(); waitName(true); }]];
+    return [['Assistant’s name', esc(name()), open], ['What it calls you', esc(who.me || 'Not set'), open], ['Its voice', at < 0 ? 'Tap to hear it' : 'Voice ' + (at + 1) + ' of ' + voices.length + (/network/.test(using) ? '' : ' <small>works offline</small>'), function (d) { if (voices.length) { who.voice = voices[(at + d + voices.length) % voices.length]; keep(); PAD.send({ act: 'voice', name: who.voice }); sayings(); } PAD.send({ act: 'speak', text: 'Hi' + (who.me ? ' ' + who.me : '') + '. How do I sound?' }); }], ['Teach it your voice', PAD.taught ? 'Done. Tap to do it again' : 'Not done yet', begin], ['Wait for “Hey ' + esc(name()) + '”', who.on ? 'On' : 'Off', function () { who.on = !who.on; keep(); waitName(true); }]];
   }
   function mute(v) { if (v) close(); PAD.mute = v; B.classList.toggle('mute', v); $('nmute').setAttribute('aria-label', v ? 'Muted. Unmute the microphone' : 'Mute the microphone'); }
   $('nmute').onclick = function () { mute(!PAD.mute); PAD.send({ act: 'mute', on: PAD.mute }); env.say(PAD.mute ? 'Muted. ' + name() + ' cannot hear anything until you unmute.' : 'The microphone is on again.'); };
   mute(!!PAD.mute);
   $('nmic').onclick = function () { if (PAD.mute) return env.say('Muted. Tap the red button to unmute.'); if (busy) return close(); pending = null; if (!PAD.mic) return PAD.send({ act: 'listen', hints: [] }); /* the tablet asks first */ listen(); };
   $('voice').onclick = close;
-  return { start: function (e) { env = e; PAD.send({ act: 'voice', name: who.voice }); sayings(); if (who.on) waitName(false); }, voices: function (L, u) { voices = L; using = u; if (!$('settings').hidden) env.closed(); }, hear: hear, heard: heard, trouble: trouble, rows: rows, open: open, called: called, face: face, allowed: function () { PAD.mic = true; setTimeout(listen, 400); }, close: close, clean: clean,
+  return { start: function (e) { env = e; PAD.send({ act: 'voice', name: who.voice }); sayings(); if (who.on) { waitName(false); if (!PAD.taught) setTimeout(function () { env.say('New: open Settings and tap “Teach it your voice”, so ' + name() + ' hears you every time.'); }, 6000); } }, voices: function (L, u) { voices = L; using = u; if (!$('settings').hidden) env.closed(); }, hear: hear, heard: heard, woke: woke, silent: silent, got: got, learned: learned, trouble: trouble, rows: rows, open: open, called: called, face: face, allowed: function () { PAD.mic = true; setTimeout(listen, 400); }, close: close, clean: clean,
     ready: function () { if (busy && !pending) show('', name() + ' is listening…'); }, part: function (L) { clearTimeout(gone); gone = setTimeout(close, 9000); if (busy && L[0]) show('“' + L[0] + '”', ''); },
     spoken: function () { if (!B.classList.contains('talk') || busy) return; if (pending && !PAD.mute) { listen(); return; } clearTimeout(gone); gone = setTimeout(close, 2600); } };
 })();

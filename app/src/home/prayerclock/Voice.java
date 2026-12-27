@@ -174,12 +174,59 @@ final class Voice implements RecognitionListener {
   private SpeechRecognizer ear;
   private boolean inside; // ear is the recognizer inside the tablet
   private Ear mic;
+  private int ears; // what mic is listening for
+  private Sound.Numbers numbers;
+  private Called called; // the sound of its name, once the owner has taught it
+  private boolean teaching, talkNow, loading;
+  private final List<short[]> names5 = new ArrayList<>(), talk3 = new ArrayList<>();
   private boolean want, may, asking, plain; // wait for its name; the clock is in front; one request now; that request uses the tablet's ordinary recognizer
   private boolean fetch, busy;
   private ParcelFileDescriptor sound, next;
   private JSONArray names;
   private int bad;
   private long hold;
+
+  private File mine() { return new File(a.getFilesDir(), "name.bin"); }
+  boolean taught() { return mine().exists(); }
+  private synchronized Sound.Numbers numbers() throws java.io.IOException { if (numbers == null) numbers = new Sound.Numbers(a.getAssets().open("ear.bin")); return numbers; }
+  private void load() {
+    if (called != null || loading || !taught()) return;
+    loading = true;
+    new Thread(() -> {
+      Called c = null;
+      try { c = Called.kept(numbers(), mine()); } catch (Exception e) { android.util.Log.w("PrayerClock", "name", e); }
+      Called d = c;
+      ui.post(() -> { loading = false; called = d; if (d != null) { stopMic(); tend(); } });
+    }, "load").start();
+  }
+  /** step: "name" (say it), "talk" (read a sentence), "learn", "" (stop). */
+  void teach(String step) {
+    if (step.equals("name")) { names5.clear(); talk3.clear(); }
+    boolean on = step.equals("name") || step.equals("talk");
+    talkNow = step.equals("talk");
+    if (on != teaching) { teaching = on; stopMic(); }
+    tend();
+    if (!step.equals("learn")) return;
+    List<short[]> n = new ArrayList<>(names5), t = new ArrayList<>(talk3);
+    names5.clear();
+    talk3.clear();
+    loading = true;
+    new Thread(() -> {
+      Called c = null;
+      try { c = Called.learn(numbers(), n, t); if (c != null) c.keep(mine()); } catch (Exception e) { c = null; android.util.Log.w("PrayerClock", "learn", e); }
+      Called d = c;
+      ui.post(() -> { loading = false; if (d != null) called = d; stopMic(); tend(); page.run("Voice.learned(" + (d != null) + ")"); });
+    }, "learn").start();
+  }
+  /** Another name: what was learned about the old one goes. */
+  void unlearn() { mine().delete(); called = null; stopMic(); tend(); }
+  private void clip(short[] x) {
+    if (!teaching) return;
+    int[] w = Called.words(x);
+    boolean ok = talkNow ? w != null && w[1] - w[0] > 16000 : Called.name(x);
+    if (ok) (talkNow ? talk3 : names5).add(x);
+    page.run("Voice.got(" + ok + "," + talkNow + ")");
+  }
 
   void wait_(boolean on, JSONArray n, boolean asked) { want = on; names = n; bad = 0; hold = 0; if (asked) fetch = true; tend(); }
   /** Only while the clock itself is showing. */
@@ -222,13 +269,22 @@ final class Voice implements RecognitionListener {
   private void tend() {
     ui.removeCallbacks(again);
     long now = System.currentTimeMillis();
-    boolean go = !mute && (want || asking && !plain) && may && !talking && !(asking && plain) && a.checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED;
+    load();
+    boolean go = !mute && (teaching || want && !loading || asking && !plain) && may && !talking && !(asking && plain) && a.checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED;
     if (go && now < hold) { ui.postDelayed(again, hold - now + 50); go = false; }
     if (!go) { stopMic(); return; }
-    if (mic != null && !mic.failed) return;
-    if (!can()) { want = false; page.run("Voice.trouble('name')"); return; }
+    int job = teaching ? Ear.TEACH : asking ? Ear.ASK : Ear.NAME;
+    if (mic != null && !mic.failed && ears == job) return;
+    if (mic != null) stopMic();
+    if (!teaching && !can()) { want = false; page.run("Voice.trouble('name')"); return; }
     Ear[] me = new Ear[1];
-    me[0] = mic = new Ear(p -> ui.post(() -> speech(me[0], p)));
+    ears = job;
+    me[0] = mic = new Ear(job, job == Ear.NAME ? called : null, new Ear.Heard() {
+      @Override public void speech(ParcelFileDescriptor p) { ui.post(() -> Voice.this.speech(me[0], p)); }
+      @Override public void name() { ui.post(() -> { if (mic == me[0]) page.run("Voice.woke()"); }); }
+      @Override public void silent() { ui.post(() -> { if (mic == me[0]) page.run("Voice.silent()"); }); }
+      @Override public void clip(short[] x) { ui.post(() -> { if (mic == me[0]) Voice.this.clip(x); }); }
+    });
     mic.start();
     ui.postDelayed(() -> { if (mic == me[0] && mic.failed) { mic = null; hold = System.currentTimeMillis() + 5000; tend(); } }, 1500);
   }
@@ -262,11 +318,12 @@ final class Voice implements RecognitionListener {
   /** The recognizer gives its last words as "partial" ones, and its result is then empty: take the last words. */
   private void finish() {
     ui.removeCallbacks(settle);
-    if (told || last == null) return;
+    if (told) return;
+    if (last == null) { if (!asking) { told = true; page.run("Voice.heard([],true)"); } return; }
     told = true;
     JSONArray l = last;
     boolean ask = asking;
-    if (ask) asking = false;
+    if (ask) { asking = false; ui.postDelayed(again, 50); }
     page.run((ask ? "Voice.hear(" : "Voice.heard(") + l + (ask ? ")" : ",true)"));
   }
   private final Runnable stuck = () -> { if (inside && busy) { drop(); free(); } };
