@@ -46,6 +46,9 @@ sw 80 10 20 10 1500; js "$F"; sw 80 85 20 85 400; js "$F"; js 'fire.pause();docu
 js 'Faces.to("mod")' 4; shot 2-modular; js 'Faces.to("switch")' 4; shot 3-switches
 adb shell input tap $((W/2)) $((H/2)); sleep 3; shot 4-tapped; js "$F"
 js 'var t=[],n=0,q=performance.now();requestAnimationFrame(function f(x){t.push(x-q);q=x;if(++n<120)requestAnimationFrame(f);else window.fps=t.slice(5).reduce(function(a,b){return a+b})/115});1' 12; js 'window.fps'
+sudo iptables -t nat -A OUTPUT -p tcp -d 127.0.0.1 --dport 554 -j REDIRECT --to-ports 8654
+js 'Cams.open();cfind.click();1' 16; js 'cl0.value+" | "+cwhy.textContent'; shot 18-find; js 'camset.querySelector(".done").click();1'
+[ -f tools/quick ] && exit 0
 js 'PAD.send({act:"youtube"})' 12
 tube() { adb shell "am start -n home.prayerclock/.MainActivity --es tube '$1'" > /dev/null; sleep ${2:-2}; }
 V='(function(){var v=document.querySelector("video");return location.pathname+" "+(v?v.currentTime+" paused "+v.paused+" "+v.videoWidth:"no video")+" "+document.title})()'

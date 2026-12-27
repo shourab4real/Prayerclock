@@ -155,6 +155,7 @@ public class MainActivity extends Activity {
         break;
       case "night": night = m.optBoolean("on"); center.night(night); dim(); break;
       case "cams": setCameras(m); break;
+      case "camFind": new Thread(() -> { String t = "Cams.found(" + new JSONArray(Net.cameras()) + ")"; ui.post(() -> run(t)); }, "find").start(); break;
       case "camOpen": center.open(m.getInt("i")); break;
       case "homeSet": run("Home.done(" + m.getInt("id") + ",'Apple Home does not work on this tablet.')"); break;
       case "cal": calendar(); break;
@@ -371,7 +372,7 @@ public class MainActivity extends Activity {
     checking = true;
     checked = System.currentTimeMillis();
     new Thread(() -> {
-      String r = updater.check();
+      String r = updater.check(told);
       ui.post(() -> {
         checking = false;
         if (r.equals("web")) swap(told);
