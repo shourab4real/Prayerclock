@@ -94,7 +94,7 @@ var Watch = (function () {
   var awake = 0, manual = false, away = false; /* away: YouTube or the cameras are covering the clock */
   function dark(h) { return s.from > s.to ? h >= s.from || h < s.to : h >= s.from && h < s.to; }
   function sleep(v) { manual = v; if (v) { awake = 0; night(); } else night(); }
-  function busy() { return away || B.classList.contains('timing') || B.classList.contains('alarming') || B.classList.contains('athaning') || B.classList.contains('editing') || ring || !$('settings').hidden || !$('login').hidden || !$('camset').hidden || !$('lock').hidden || !$('agent').hidden || B.classList.contains('talk'); }
+  function busy() { return away || B.classList.contains('timing') || B.classList.contains('alarming') || B.classList.contains('athaning') || B.classList.contains('motioning') || B.classList.contains('editing') || ring || !$('settings').hidden || !$('login').hidden || !$('camset').hidden || !$('lock').hidden || !$('agent').hidden || B.classList.contains('talk'); }
   function night() {
     var on = (manual || s.night === 'auto' && dark(new Date().getHours())) && Date.now() > awake && !busy();
     if (on === B.classList.contains('asleep')) return;
@@ -105,7 +105,7 @@ var Watch = (function () {
   /* --- leave it alone for 2 minutes and it goes back to the face --- */
   var touched = Date.now();
   document.addEventListener('touchstart', function () { touched = Date.now(); if (awake > Date.now()) awake = Date.now() + 60000; if (T) wake(); }, { passive: true, capture: true });
-  function idle() { if (Date.now() - touched > 120000) { Faces.close(); panel(false); if (B.classList.contains('editing')) edit(false); if (B.classList.contains('timing')) timer(false); if (B.classList.contains('alarming')) Alarms.open(false); if (B.classList.contains('athaning')) Athan.open(false); } night(); }
+  function idle() { if (Date.now() - touched > 120000) { Faces.close(); panel(false); if (B.classList.contains('editing')) edit(false); if (B.classList.contains('timing')) timer(false); if (B.classList.contains('alarming')) Alarms.open(false); if (B.classList.contains('athaning')) Athan.open(false); if (B.classList.contains('motioning')) Motion.open(false); } night(); }
   /* --- hold a face to edit --- */
   var hold, held = false, hx, hy;
   $('faces').addEventListener('touchstart', function (e) {

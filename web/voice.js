@@ -152,6 +152,10 @@ var Voice = (function () {
       d = long(t); if (!d) return answer(h, 'For how long?', { go: function (h2, t2) { var m = long(t2) || +(/\d+/.exec(t2) || [0])[0]; if (!m) return false; Watch.begin(m); did(h2, 'Timer set for ' + (m < 1 ? Math.round(m * 60) + ' seconds.' : span(m) + '.')); return true; } });
       if (d > 1440) return answer(h, 'A timer can be up to 24 hours.'); Watch.begin(d); return did(h, 'Timer set for ' + (d < 1 ? Math.round(d * 60) + ' seconds.' : span(d) + '.'));
     }
+    if (/\b(motion|anyone|anybody|somebody|someone|who was|what happened)\b/.test(t) && /\b(motion|cameras?|outside|door|there|come|came|history|miss|missed)\b/.test(t)) {
+      if (!Cams.ready()) return answer(h, 'No cameras are set up yet.'); d = Motion.today(); Motion.open(true); if (!d.length) return answer(h, 'No motion today.');
+      return answer(h, (d.length === 1 ? 'Once today. ' : d.length + ' times today. The last was ') + d[0].n + ' at ' + Motion.text(d[0].t) + '.');
+    }
     /* cameras and doors */
     d = env.tiles().filter(function (x) { return x.kind === 'cam'; });
     if (/\b(cameras?|driveway|backyard|back yard|front yard|doorbell|garage cam)\b/.test(t) && /\b(show|see|look|check|open|view|whos)\b/.test(t) && !d.some(function (x) { return parts(x.name).every(function (w) { return t.split(' ').map(part).indexOf(w) >= 0; }); })) {

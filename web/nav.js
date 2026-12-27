@@ -14,6 +14,7 @@ var Nav = (function () {
     else if (has('editing')) $('edone').click();
     else if (has('alarming')) $('aldone').click();
     else if (has('athaning')) $('atdone').click();
+    else if (has('motioning')) $('modone').click();
     else if (has('timing')) $('tdone').click();
     else if (has('cc')) Watch.panel(false);
     else if (has('apps')) Faces.close();
