@@ -3,7 +3,7 @@ taptext() { adb shell uiautomator dump /sdcard/u.xml > /dev/null; set -- $(adb e
 adb shell pm grant home.prayerclock android.permission.RECORD_AUDIO
 say() { pico2wave -l en-US -w /tmp/s.wav "$1"; ffmpeg -loglevel error -y -i /tmp/s.wav -af "volume=2,apad=pad_dur=$2" -ar 16000 -ac 1 -f s16le /tmp/s.pcm; cat /tmp/s.pcm >> /tmp/talk.pcm; }
 head -c 800000 /dev/zero > /tmp/talk.pcm
-say "Hey Noor. Turn on the shelf light." 8; say "Hey Noor." 5; say "When is Maghrib?" 9; say "I think we should make dinner and turn off the lights." 6; say "Hey nurse, are you there?" 5; say "Hey Noor, set an alarm for six thirty A M." 8; say "Hey Noor." 14
+say "Hey Noor. Turn on the shelf light." 8; say "Hey Noor." 5; say "When is Maghrib?" 9; say "I think we should make dinner and turn off the lights." 6; say "Hey nurse, are you there?" 5; say "Hey Noor, set an alarm for six thirty A M." 8; say "Hey Noor." 5; say "Turn off all the lights." 14
 adb push /tmp/talk.pcm /data/local/tmp/talk.pcm; adb shell "run-as home.prayerclock sh -c 'cat > files/talk.pcm' < /data/local/tmp/talk.pcm"
 S2=$(python3 - "$SET" <<'P'
 import sys,json,base64

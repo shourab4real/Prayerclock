@@ -104,9 +104,28 @@ final class Voice implements RecognitionListener {
     String s = making.remove(id);
     if (s == null || mouth == null) return;
     File f = file(s), t = new File(f.getPath() + id);
-    if (ok) ok = t.renameTo(f);
+    if (ok) { trim(t); ok = t.renameTo(f); }
     if (!s.equals(wanted)) return;
     if (ok) play(f); else live(s);
+  }
+  /** Takes the silence off both ends, so it answers and listens sooner. */
+  private static void trim(File f) {
+    try {
+      byte[] b = java.nio.file.Files.readAllBytes(f.toPath());
+      if (b.length < 2000 || b[36] != 'd' || b[37] != 'a' || b[22] != 1 || b[34] != 16) return;
+      int rate = b[24] & 255 | (b[25] & 255) << 8 | (b[26] & 255) << 16, from = 44, to = b.length / 2 * 2 - 2;
+      while (to > from && Math.abs((short) (b[to] & 255 | b[to + 1] << 8)) < 260) to -= 2;
+      while (from < to && Math.abs((short) (b[from] & 255 | b[from + 1] << 8)) < 260) from += 2;
+      if (to <= from) return;
+      from = Math.max(44, from - rate / 20 * 2);
+      to = Math.min(b.length / 2 * 2, to + rate / 8 * 2);
+      int n = to - from;
+      byte[] o = new byte[44 + n];
+      System.arraycopy(b, 0, o, 0, 44);
+      System.arraycopy(b, from, o, 44, n);
+      for (int i = 0; i < 4; i++) { o[4 + i] = (byte) (36 + n >> 8 * i); o[40 + i] = (byte) (n >> 8 * i); }
+      java.nio.file.Files.write(f.toPath(), o);
+    } catch (Exception e) { /* played as it is */ }
   }
   /** The voice needs the internet and it is slow or gone: use one that is on the tablet. */
   private void live(String s) {
@@ -218,7 +237,7 @@ final class Voice implements RecognitionListener {
     shut(next);
     next = null;
     if (inside && ear != null && busy) ear.cancel();
-    if (inside) { busy = false; shut(sound); sound = null; }
+    if (inside) { busy = false; shut(sound); sound = null; last = null; ui.removeCallbacks(settle); ui.removeCallbacks(stuck); }
   }
   private static void shut(ParcelFileDescriptor p) { if (p != null) try { p.close(); } catch (Exception e) { /* closed */ } }
   private void drop() { if (ear != null) ear.destroy(); ear = null; busy = false; shut(sound); sound = null; }
@@ -230,10 +249,25 @@ final class Voice implements RecognitionListener {
     if (ear == null || !inside) { drop(); ear = SpeechRecognizer.createOnDeviceSpeechRecognizer(a); ear.setRecognitionListener(this); inside = true; }
     sound = p;
     busy = true;
+    last = null;
+    told = false;
     ear.startListening(words(true).putExtra(RecognizerIntent.EXTRA_AUDIO_SOURCE, p).putExtra(RecognizerIntent.EXTRA_AUDIO_SOURCE_CHANNEL_COUNT, 1)
         .putExtra(RecognizerIntent.EXTRA_AUDIO_SOURCE_ENCODING, AudioFormat.ENCODING_PCM_16BIT).putExtra(RecognizerIntent.EXTRA_AUDIO_SOURCE_SAMPLING_RATE, Ear.RATE));
     ui.removeCallbacks(stuck);
     ui.postDelayed(stuck, 16_000);
+  }
+  private JSONArray last; // the best words so far of this piece
+  private boolean told;
+  private final Runnable settle = this::finish;
+  /** The recognizer gives its last words as "partial" ones, and its result is then empty: take the last words. */
+  private void finish() {
+    ui.removeCallbacks(settle);
+    if (told || last == null) return;
+    told = true;
+    JSONArray l = last;
+    boolean ask = asking;
+    if (ask) asking = false;
+    page.run((ask ? "Voice.hear(" : "Voice.heard(") + l + (ask ? ")" : ",true)"));
   }
   private final Runnable stuck = () -> { if (inside && busy) { drop(); free(); } };
   /** That piece is finished; take the one that came meanwhile. */
@@ -278,20 +312,30 @@ final class Voice implements RecognitionListener {
     JSONArray l = list(b);
     boolean ask = asking, nothing = l.length() == 0 || l.optString(0).trim().isEmpty();
     bad = 0;
-    if (inside) { if (!nothing && ask) asking = false; free(); if (!nothing) page.run((ask ? "Voice.hear(" : "Voice.heard(") + l + (ask ? ")" : ",true)")); return; }
+    if (inside) { if (!nothing) last = l; finish(); free(); return; }
     if (!ask) return;
     asking = false;
     drop();
     page.run("Voice.hear(" + l + ")");
     tend();
   }
-  @Override public void onPartialResults(Bundle b) { JSONArray l = list(b); if (l.length() > 0) page.run(asking ? "Voice.part(" + l + ")" : "Voice.heard(" + l + ",false)"); }
+  @Override public void onPartialResults(Bundle b) {
+    JSONArray l = list(b);
+    if (l.length() == 0 || l.optString(0).trim().isEmpty() || inside && told) return;
+    if (inside) {
+      last = l;
+      ui.removeCallbacks(settle);
+      if (l.length() > 1) ui.postDelayed(settle, 380); // several guesses: it thinks the sentence is over
+    }
+    page.run(asking ? "Voice.part(" + l + ")" : "Voice.heard(" + l + ",false)");
+  }
   @Override public void onError(int e) {
     if (inside) {
       boolean none = e == SpeechRecognizer.ERROR_NO_MATCH || e == SpeechRecognizer.ERROR_SPEECH_TIMEOUT;
       if (!none) android.util.Log.w("PrayerClock", "ear " + e);
+      if (none) finish();
       free();
-      if (none) { bad = 0; if (!asking) page.run("Voice.heard([],true)"); return; }
+      if (none) { bad = 0; return; }
       if (e == 12 || e == 13) { /* the English words are not on the tablet yet */
         if (fetch) {
           fetch = false;
