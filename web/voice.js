@@ -1,6 +1,6 @@
 /* Ask the clock. The tablet turns speech into words; this works out what was meant, does it, and answers. */
 var Voice = (function () {
-  var $ = function (i) { return document.getElementById(i); }, B = document.body, env = null, pending = null, gone, miss = '', first = false, tail = null, still, teach = null, calledAt = 0, voices = [], busy = false;
+  var $ = function (i) { return document.getElementById(i); }, B = document.body, env = null, pending = null, gone, miss = '', first = false, tail = null, still, teach = null, calledAt = 0, until = 0, WAIT = 15000, /* how long it waits for a request after it said yes */ voices = [], busy = false;
   /* its name, what it calls the owner, whether it waits for its name, and how the tablet hears that name */
   var who = { name: '', me: '', on: false, as: [], voice: '' }; try { var o = JSON.parse(localStorage.getItem('agent')); if (o) for (var k in o) who[k] = o[k]; } catch (e) {}
   /* only something that starts like "hey" and is close to the name may stand for it */
@@ -14,7 +14,7 @@ var Voice = (function () {
   function hearing(v) { busy = v; B.classList.toggle('hearing', v); $('nmic').className = v ? 'on' : ''; }
   function show(h, a) { B.classList.add('talk'); $('vn').textContent = who.name; $('vh').textContent = h; $('va').textContent = a; $('va').className = a.length > 90 ? 'long' : ''; }
   function close() { clearTimeout(gone); if (busy || B.classList.contains('talk')) PAD.send({ act: 'hush' }); hearing(false); pending = null; tail = null; tone = false; clearTimeout(still); B.classList.remove('talk'); }
-  function listen() { doubt = false; clearTimeout(gone); if (!pending) first = true; Watch.up(); hearing(true); show('', pending ? pending.ask : name() + ' is listening…'); PAD.send({ act: 'listen', hints: hints() }); clearTimeout(gone); gone = setTimeout(close, who.on ? 8000 : 25000); }
+  function listen() { doubt = false; clearTimeout(gone); if (!pending) first = true; Watch.up(); hearing(true); show('', pending ? pending.ask : name() + ' is listening…'); PAD.send({ act: 'listen', hints: hints() }); clearTimeout(gone); var ms = who.on ? WAIT : 25000; until = Date.now() + ms; gone = setTimeout(close, ms); }
   /* it did what was asked: say a short OK at once, and show the rest */
   function did(h, a, more) { first = false; hearing(false); pending = null; show(h, a); clearTimeout(gone); speak(ok().trim() + (more ? ' ' + more : '')); gone = setTimeout(close, 9000); return true; }
   function speak(a) { PAD.send({ act: 'speak', text: human(a) }); }
@@ -197,7 +197,7 @@ var Voice = (function () {
     if (k === 'name') { who.on = false; keep(); teach = null; if (!$('agent').hidden) shut(); return env.say('This tablet cannot wait for a name by itself yet. Update "Speech Recognition and Synthesis" in the Play Store, then turn it on again. The microphone button still works.'); }
     if (k === 'words') return env.say('The tablet is getting its English words, to hear ' + name() + '. Give it a few minutes on Wi-Fi.');
     if (k === 'may' && !B.classList.contains('talk')) { who.on = false; keep(); teach = null; if (!$('agent').hidden) shut(); return env.say('The microphone is not allowed yet, so it cannot hear its name. Turn it on again and choose While using the app.'); }
-    if (!B.classList.contains('talk')) return; if (k === 'quiet' && who.on) return close(); hearing(false); pending = null; clearTimeout(gone); gone = setTimeout(close, 7000);
+    if (!B.classList.contains('talk')) return; if (k === 'quiet' && who.on) { /* the tablet's own listening gives up sooner: start it again until the time is over */ if (busy && until - Date.now() > 1000) return PAD.send({ act: 'listen', hints: hints() }); return close(); } hearing(false); pending = null; clearTimeout(gone); gone = setTimeout(close, 7000);
     show('', k === 'quiet' ? 'I did not hear anything. Tap the microphone to try again.' : k === 'net' ? 'I need the internet to understand speech.' : k === 'may' ? 'The microphone is not allowed yet. Tap it again and choose While using the app.' : k === 'none' ? 'This tablet has no speech service. Install or update the Google app, then try again.' : 'Listening stopped (' + k + '). Tap the microphone to try again.');
   }
   /* --- "Hey" and its name --- */
