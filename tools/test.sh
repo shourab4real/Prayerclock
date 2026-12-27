@@ -78,9 +78,9 @@ fi
 adb shell appops set home.prayerclock SYSTEM_ALERT_WINDOW allow
 cp /tmp/up5/* /tmp/up/; note "may install: $(adb shell appops get home.prayerclock REQUEST_INSTALL_PACKAGES | tr -d '\r\n')"; sleep 3
 js 'PAD.send({act:"update"})' 12; shot 25-allow; note "asking: $(adb shell dumpsys activity activities | grep -m1 -i ResumedActivity)"
-adb shell uiautomator dump /sdcard/u.xml > /dev/null; B=$(adb exec-out cat /sdcard/u.xml | tr '>' '\n' | grep 'class="android.widget.Switch"' | grep -oE 'bounds="[^"]+"' | head -1 | grep -oE '[0-9]+' | tr '\n' ' '); set -- $B
-adb shell input tap $((($1+$3)/2)) $((($2+$4)/2)); sleep 3; shot 26-allowed; adb shell input keyevent 4; sleep 6; js 'PAD.send({act:"update"})' 1; shot 27-going; sleep 75; note "app version now: $(adb shell dumpsys package home.prayerclock | grep versionCode | tr -d '\r')"; shot 10-app-update
+adb shell input tap $((W*967/1000)) $((H*467/1000)); sleep 3; shot 26-allowed; adb shell input keyevent 4; sleep 6; js 'PAD.send({act:"update"})' 1; shot 27-going; sleep 75; note "app version now: $(adb shell dumpsys package home.prayerclock | grep versionCode | tr -d '\r')"; shot 10-app-update
 note "on screen: $(adb shell dumpsys activity activities | grep -m1 -i ResumedActivity)"
+[ -f tools/onlyupdate ] && { note "crashes: $(grep -c 'FATAL EXCEPTION' "$L")"; exit 0; }
 adb shell am start -W -n home.prayerclock/.MainActivity; sleep 8; sw 50 4 50 60; shot 11-panel; sw 50 60 50 10
 adb shell appops write-settings; adb shell reboot; sleep 5; timeout 200 adb wait-for-device shell 'while [ -z "$(getprop sys.boot_completed)" ]; do sleep 2; done'; sleep 120; adb logcat -d -v time | grep -iE 'PrayerClock|background activity' | tail -20 > $O/boot.txt; shot 12-after-restart; note "after a restart: $(adb shell dumpsys activity activities | grep -m1 -i ResumedActivity)"
 note "crashes: $(grep -c 'FATAL EXCEPTION' "$L")"
