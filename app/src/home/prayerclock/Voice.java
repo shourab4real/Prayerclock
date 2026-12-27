@@ -2,155 +2,303 @@ package home.prayerclock;
 
 import android.app.Activity;
 import android.content.Intent;
-import android.os.Build;
-import android.os.Bundle;
-import android.os.Handler;
-import android.os.Looper;
+import android.content.pm.PackageManager;
+import android.media.AudioAttributes;
+import android.media.AudioFormat;
+import android.media.MediaPlayer;
+import android.net.ConnectivityManager;
+import android.os.*;
 import android.speech.*;
 import android.speech.tts.TextToSpeech;
 import android.speech.tts.UtteranceProgressListener;
+import java.io.File;
 import java.util.*;
 import org.json.JSONArray;
 
 /** Turns speech into words and answers into speech, with what the tablet already has.
-    After a tap, or after its name, it listens for one request. While it waits for its name it uses only the recognizer that
-    works inside the tablet, so what is said in the room is not sent anywhere; the page throws away everything without the name. */
+    While it waits for its name it uses only the recognizer that works inside the tablet, so what is said in the room is not
+    sent anywhere; the page throws away everything without the name. */
 final class Voice implements RecognitionListener {
   interface Page { void run(String js); }
   private final Activity a;
   private final Page page;
-  private SpeechRecognizer ear;
-  private TextToSpeech mouth;
-  private boolean speaks, listening;
-  private String later;
   private final Handler ui = new Handler(Looper.getMainLooper());
-  private boolean want, may, waking, talking; // the owner wants it to wait for its name; the clock is in front; it is waiting; it is speaking
-  private JSONArray names;
-  private long began;
-  private int quick;
 
-  Voice(Activity a, Page p) {
-    this.a = a;
-    page = p;
-  }
+  Voice(Activity a, Page p) { this.a = a; page = p; }
+
+  // --- speaking: answers are made into sound once and kept, so the short ones start at once ---
+
+  private static final String GOOGLE = "com.google.android.tts";
+  private TextToSpeech mouth;
+  private boolean speaks, talking;
+  private String voice = "";
+  private final List<String> later = new ArrayList<>();
+  private String wanted; // being made into sound, to be played as soon as it is ready
+  private MediaPlayer player;
+  private int turn;
+
   private void mouth() {
     if (mouth != null) return;
-    mouth = new TextToSpeech(a, ok -> a.runOnUiThread(() -> {
-      if (ok != TextToSpeech.SUCCESS || mouth == null) { later = null; done(); return; }
-      mouth.setLanguage(Locale.US);
+    TextToSpeech.OnInitListener ready = ok -> ui.post(() -> {
+      if (ok != TextToSpeech.SUCCESS || mouth == null) { later.clear(); if (talking) done(); return; }
       speaks = true;
-      if (later != null) { String s = later; later = null; say(s); }
-    }));
+      mouth.setLanguage(Locale.US);
+      pick();
+      List<String> l = new ArrayList<>(later);
+      later.clear();
+      for (String s : l) make(s);
+    });
+    boolean google = false;
+    try { a.getPackageManager().getPackageInfo(GOOGLE, 0); google = true; } catch (Exception e) { /* the tablet's own voice */ }
+    mouth = google ? new TextToSpeech(a, ready, GOOGLE) : new TextToSpeech(a, ready);
+    mouth.setSpeechRate(1.06f);
     mouth.setOnUtteranceProgressListener(new UtteranceProgressListener() {
       @Override public void onStart(String id) { }
-      @Override public void onDone(String id) { a.runOnUiThread(() -> done()); }
-      @Override public void onError(String id) { onDone(id); }
+      @Override public void onDone(String id) { ui.post(() -> made(id, true)); }
+      @Override public void onError(String id) { ui.post(() -> made(id, false)); }
     });
   }
-  private void done() { talking = false; page.run("Voice.spoken()"); tend(); }
+  private boolean online() { ConnectivityManager c = a.getSystemService(ConnectivityManager.class); return c != null && c.getActiveNetwork() != null; }
+  /** English voices, the most natural first. The ones made online sound the most like a person. */
+  private List<android.speech.tts.Voice> voices() {
+    List<android.speech.tts.Voice> l = new ArrayList<>();
+    try {
+      for (android.speech.tts.Voice v : mouth.getVoices())
+        if (v.getLocale() != null && "en".equals(v.getLocale().getLanguage()) && !v.getName().endsWith("-language") && !v.getFeatures().contains(TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED)) l.add(v);
+    } catch (Exception e) { /* none */ }
+    l.sort(Comparator.comparingInt((android.speech.tts.Voice v) -> (v.isNetworkConnectionRequired() ? 0 : 1000) + (Locale.US.getCountry().equals(v.getLocale().getCountry()) ? 0 : 500) - v.getQuality() / 10 + liked(v.getName())).thenComparing(android.speech.tts.Voice::getName));
+    return l;
+  }
+  private static int liked(String n) { String[] k = {"-tpf-", "-iom-", "-sfg-", "-tpd-", "-iob-", "-iol-", "-tpc-", "-iog-"}; for (int i = 0; i < k.length; i++) if (n.contains(k[i])) return i; return 20; }
+  private void pick() {
+    android.speech.tts.Voice best = null, local = null;
+    List<android.speech.tts.Voice> l = voices();
+    for (android.speech.tts.Voice v : l) { if (best == null || v.getName().equals(voice)) best = v; if (local == null && !v.isNetworkConnectionRequired()) local = v; }
+    if (best != null && best.isNetworkConnectionRequired() && !online() && local != null) best = local;
+    if (best != null) mouth.setVoice(best);
+    JSONArray n = new JSONArray();
+    for (android.speech.tts.Voice v : l) n.put(v.getName());
+    page.run("Voice.voices(" + n + "," + org.json.JSONObject.quote(best == null ? "" : best.getName()) + ")");
+  }
+  void use(String name) { voice = name == null ? "" : name; mouth(); if (speaks) pick(); }
+  private File file(String s) {
+    android.speech.tts.Voice v = null;
+    try { v = mouth.getVoice(); } catch (Exception e) { /* default */ }
+    File d = new File(a.getCacheDir(), "said");
+    d.mkdirs();
+    return new File(d, Integer.toHexString((s + (v == null ? "" : v.getName())).hashCode()) + "-" + s.length() + ".wav");
+  }
+  /** Ahead of time, for what it says all the time. */
+  void ready(JSONArray l) { mouth(); for (int i = 0; l != null && i < l.length(); i++) if (speaks) make(l.optString(i)); else later.add(l.optString(i)); }
+  private final Map<String, String> making = new HashMap<>();
+  private void make(String s) {
+    File f = file(s);
+    if (f.length() > 100) { if (s.equals(wanted)) play(f); return; }
+    if (making.containsValue(s)) return;
+    String id = "u" + ++turn;
+    making.put(id, s);
+    if (mouth.synthesizeToFile(s, new Bundle(), new File(f.getPath() + id), id) != TextToSpeech.SUCCESS) made(id, false);
+  }
+  private void made(String id, boolean ok) {
+    if (id.equals("live")) { if (talking) done(); return; }
+    String s = making.remove(id);
+    if (s == null || mouth == null) return;
+    File f = file(s), t = new File(f.getPath() + id);
+    if (ok) ok = t.renameTo(f);
+    if (!s.equals(wanted)) return;
+    if (ok) play(f); else live(s);
+  }
+  /** The voice needs the internet and it is slow or gone: use one that is on the tablet. */
+  private void live(String s) {
+    wanted = null;
+    for (android.speech.tts.Voice v : voices()) if (!v.isNetworkConnectionRequired()) { mouth.setVoice(v); break; }
+    if (mouth.speak(s, TextToSpeech.QUEUE_FLUSH, null, "live") != TextToSpeech.SUCCESS) done();
+    ui.postDelayed(() -> { if (speaks && !talking) pick(); }, 15_000);
+  }
+  private void play(File f) {
+    wanted = null;
+    ui.removeCallbacks(slow);
+    quiet();
+    try {
+      player = new MediaPlayer();
+      player.setAudioAttributes(new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ASSISTANT).setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build());
+      player.setDataSource(f.getPath());
+      player.setOnCompletionListener(p -> done());
+      player.setOnErrorListener((p, x, y) -> { done(); return true; });
+      player.prepare();
+      player.start();
+      f.setLastModified(System.currentTimeMillis());
+    } catch (Exception e) { android.util.Log.w("PrayerClock", "play", e); f.delete(); done(); }
+  }
+  private void quiet() { if (player != null) { player.release(); player = null; } }
+  private final Runnable slow = () -> { if (wanted != null && speaks) live(wanted); };
+  private void done() { talking = false; wanted = null; quiet(); page.run("Voice.spoken()"); tend(); }
   void say(String s) {
     talking = true;
+    wanted = s;
     tend();
     mouth();
-    if (!speaks) { later = s; return; }
-    mouth.speak(s, TextToSpeech.QUEUE_FLUSH, null, "a");
+    ui.removeCallbacks(slow);
+    ui.postDelayed(slow, 2200);
+    if (speaks) make(s); else later.add(s);
+    tidy();
+  }
+  private void tidy() {
+    File[] l = new File(a.getCacheDir(), "said").listFiles();
+    if (l == null || l.length < 120) return;
+    Arrays.sort(l, Comparator.comparingLong(File::lastModified));
+    for (int i = 0; i < l.length - 80; i++) l[i].delete();
   }
 
-  void listen(JSONArray hints) {
-    hush();
-    mouth();
-    boolean any = SpeechRecognizer.isRecognitionAvailable(a);
-    if (!any && !(Build.VERSION.SDK_INT >= 31 && SpeechRecognizer.isOnDeviceRecognitionAvailable(a))) { page.run("Voice.trouble('none')"); return; }
-    if (ear != null) ear.destroy();
-    ear = any ? SpeechRecognizer.createSpeechRecognizer(a) : SpeechRecognizer.createOnDeviceSpeechRecognizer(a);
-    ear.setRecognitionListener(this);
-    Intent i = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
-        .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-        .putExtra(RecognizerIntent.EXTRA_LANGUAGE, "en-US")
-        .putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
-        .putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 5);
-    if (Build.VERSION.SDK_INT >= 33 && hints != null) {
-      ArrayList<String> h = new ArrayList<>();
-      for (int k = 0; k < hints.length(); k++) h.add(hints.optString(k));
-      i.putStringArrayListExtra(RecognizerIntent.EXTRA_BIASING_STRINGS, h);
-    }
-    listening = true;
-    ear.startListening(i);
-  }
+  // --- listening ---
 
-  // --- waiting for its name ---
+  private SpeechRecognizer ear;
+  private boolean inside; // ear is the recognizer inside the tablet
+  private Ear mic;
+  private boolean want, may, asking, plain; // wait for its name; the clock is in front; one request now; that request uses the tablet's ordinary recognizer
+  private boolean fetch, busy;
+  private ParcelFileDescriptor sound, next;
+  private JSONArray names;
+  private int bad;
+  private long hold;
 
-  private boolean fetch; // the owner just turned it on: the tablet may ask once to download its English words
-  void wait_(boolean on, JSONArray n, boolean asked) { want = on; names = n; quick = 0; if (asked) fetch = true; tend(); }
+  void wait_(boolean on, JSONArray n, boolean asked) { want = on; names = n; bad = 0; hold = 0; if (asked) fetch = true; tend(); }
   /** Only while the clock itself is showing. */
-  void may(boolean on) { if (may == on) return; may = on; quick = 0; tend(); }
+  void may(boolean on) { if (may == on) return; may = on; tend(); }
+
+  /** One request, after a tap or after its name. */
+  void listen(JSONArray hints) {
+    quiet();
+    wanted = null;
+    talking = false;
+    asking = true;
+    if (hints != null && names == null) names = hints;
+    plain = !(want && can() && System.currentTimeMillis() > hold);
+    if (plain) {
+      stopMic();
+      boolean any = SpeechRecognizer.isRecognitionAvailable(a);
+      if (!any && !(Build.VERSION.SDK_INT >= 31 && SpeechRecognizer.isOnDeviceRecognitionAvailable(a))) { asking = false; page.run("Voice.trouble('none')"); return; }
+      drop();
+      ear = any ? SpeechRecognizer.createSpeechRecognizer(a) : SpeechRecognizer.createOnDeviceSpeechRecognizer(a);
+      inside = false;
+      ear.setRecognitionListener(this);
+      ear.startListening(words(false));
+    } else { tend(); page.run("Voice.ready()"); }
+  }
+  private boolean can() { return Build.VERSION.SDK_INT >= 33 && SpeechRecognizer.isOnDeviceRecognitionAvailable(a); }
   private final Runnable again = this::tend;
+
+  /** Opens or closes the microphone as things change. */
   private void tend() {
     ui.removeCallbacks(again);
-    boolean go = want && may && !listening && !talking && a.checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) == android.content.pm.PackageManager.PERMISSION_GRANTED;
-    if (go == waking) return;
-    if (!go) { waking = false; if (ear != null) ear.cancel(); return; }
-    if (Build.VERSION.SDK_INT < 31 || !SpeechRecognizer.isOnDeviceRecognitionAvailable(a)) { want = false; page.run("Voice.trouble('name')"); return; }
-    if (ear != null) ear.destroy();
-    ear = SpeechRecognizer.createOnDeviceSpeechRecognizer(a);
-    ear.setRecognitionListener(this);
-    waking = true;
-    began = System.currentTimeMillis();
-    ear.startListening(name());
+    long now = System.currentTimeMillis();
+    boolean go = (want || asking && !plain) && may && !talking && !(asking && plain) && a.checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED;
+    if (go && now < hold) { ui.postDelayed(again, hold - now + 50); go = false; }
+    if (!go) { stopMic(); return; }
+    if (mic != null && !mic.failed) return;
+    if (!can()) { want = false; page.run("Voice.trouble('name')"); return; }
+    Ear[] me = new Ear[1];
+    me[0] = mic = new Ear(p -> ui.post(() -> speech(me[0], p)));
+    mic.start();
+    ui.postDelayed(() -> { if (mic == me[0] && mic.failed) { mic = null; hold = System.currentTimeMillis() + 5000; tend(); } }, 1500);
   }
-  private Intent name() {
+  private void stopMic() {
+    if (mic != null) { mic.end(); mic = null; }
+    shut(next);
+    next = null;
+    if (inside && ear != null && busy) ear.cancel();
+    if (inside) { busy = false; shut(sound); sound = null; }
+  }
+  private static void shut(ParcelFileDescriptor p) { if (p != null) try { p.close(); } catch (Exception e) { /* closed */ } }
+  private void drop() { if (ear != null) ear.destroy(); ear = null; busy = false; shut(sound); sound = null; }
+
+  /** Someone started talking. */
+  private void speech(Ear from, ParcelFileDescriptor p) {
+    if (from != mic || Build.VERSION.SDK_INT < 33) { shut(p); return; }
+    if (busy) { shut(next); next = p; return; }
+    if (ear == null || !inside) { drop(); ear = SpeechRecognizer.createOnDeviceSpeechRecognizer(a); ear.setRecognitionListener(this); inside = true; }
+    sound = p;
+    busy = true;
+    ear.startListening(words(true).putExtra(RecognizerIntent.EXTRA_AUDIO_SOURCE, p).putExtra(RecognizerIntent.EXTRA_AUDIO_SOURCE_CHANNEL_COUNT, 1)
+        .putExtra(RecognizerIntent.EXTRA_AUDIO_SOURCE_ENCODING, AudioFormat.ENCODING_PCM_16BIT).putExtra(RecognizerIntent.EXTRA_AUDIO_SOURCE_SAMPLING_RATE, Ear.RATE));
+    ui.removeCallbacks(stuck);
+    ui.postDelayed(stuck, 16_000);
+  }
+  private final Runnable stuck = () -> { if (inside && busy) { drop(); free(); } };
+  /** That piece is finished; take the one that came meanwhile. */
+  private void free() {
+    ui.removeCallbacks(stuck);
+    busy = false;
+    shut(sound);
+    sound = null;
+    ParcelFileDescriptor p = next;
+    next = null;
+    if (p != null && mic != null) speech(mic, p); else shut(p);
+  }
+
+  private Intent words(boolean offline) {
     Intent i = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
         .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
         .putExtra(RecognizerIntent.EXTRA_LANGUAGE, "en-US")
-        .putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
         .putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
         .putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 5);
-    if (Build.VERSION.SDK_INT >= 33) {
-      /* one long session instead of starting over every few seconds */
-      i.putExtra(RecognizerIntent.EXTRA_SEGMENTED_SESSION, RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS).putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 3_600_000);
+    if (offline) i.putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true);
+    if (Build.VERSION.SDK_INT >= 33 && names != null) {
       ArrayList<String> h = new ArrayList<>();
-      for (int k = 0; names != null && k < names.length(); k++) h.add(names.optString(k));
+      for (int k = 0; k < names.length(); k++) h.add(names.optString(k));
       i.putStringArrayListExtra(RecognizerIntent.EXTRA_BIASING_STRINGS, h);
     }
     return i;
   }
-  /** That session ended: start the next one, more slowly when they keep ending at once. */
-  private void next(int e) {
-    waking = false;
-    quick = System.currentTimeMillis() - began < 1500 ? quick + 1 : 0;
-    if (e == 12 || e == 13) { /* the English words are not on the tablet yet */
-      if (fetch) {
-        fetch = false;
-        if (Build.VERSION.SDK_INT >= 33 && ear != null) try { ear.triggerModelDownload(name()); } catch (Exception x) { /* later */ }
-        page.run("Voice.trouble('words')");
-      }
-      ui.postDelayed(again, 60_000);
-    } else ui.postDelayed(again, quick < 3 ? 250 : Math.min(60_000, 1000L << Math.min(6, quick - 3)));
-  }
-  void hush() {
-    later = null;
-    talking = waking = false;
-    if (mouth != null && speaks) mouth.stop();
-    listening = false;
-    if (ear != null) ear.cancel();
-    ui.removeCallbacks(again);
-    ui.postDelayed(again, 600);
-  }
-  void end() { want = false; hush(); ui.removeCallbacks(again); if (ear != null) ear.destroy(); if (mouth != null) mouth.shutdown(); ear = null; mouth = null; speaks = false; }
 
-  private static JSONArray words(Bundle b) { ArrayList<String> l = b.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION); return new JSONArray(l == null ? new ArrayList<>() : l); }
-  @Override public void onResults(Bundle b) { if (waking) { page.run("Voice.heard(" + words(b) + ",true)"); next(0); return; } if (!listening) return; listening = false; page.run("Voice.hear(" + words(b) + ")"); ui.postDelayed(again, 600); }
-  @Override public void onPartialResults(Bundle b) { if (waking) page.run("Voice.heard(" + words(b) + ",false)"); else if (listening) page.run("Voice.part(" + words(b) + ")"); }
-  @Override public void onSegmentResults(Bundle b) { if (waking) page.run("Voice.heard(" + words(b) + ",true)"); }
-  @Override public void onEndOfSegmentedSession() { if (waking) next(0); }
-  @Override public void onError(int e) {
-    if (waking) { next(e); return; }
-    if (!listening) return;
-    listening = false;
-    ui.postDelayed(again, 600);
-    page.run("Voice.trouble('" + (e == SpeechRecognizer.ERROR_NO_MATCH || e == SpeechRecognizer.ERROR_SPEECH_TIMEOUT ? "quiet" : e == SpeechRecognizer.ERROR_NETWORK || e == SpeechRecognizer.ERROR_NETWORK_TIMEOUT ? "net" : e == SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS ? "may" : "" + e) + "')");
+  void hush() {
+    later.clear();
+    wanted = null;
+    talking = asking = false;
+    quiet();
+    if (mouth != null && speaks) mouth.stop();
+    if (!inside && ear != null) drop();
+    tend();
   }
-  @Override public void onReadyForSpeech(Bundle b) { if (listening) page.run("Voice.ready()"); }
+  void end() { want = false; hush(); stopMic(); drop(); if (mouth != null) mouth.shutdown(); mouth = null; speaks = false; ui.removeCallbacksAndMessages(null); }
+
+  private static JSONArray list(Bundle b) { ArrayList<String> l = b.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION); return new JSONArray(l == null ? new ArrayList<>() : l); }
+  @Override public void onResults(Bundle b) {
+    JSONArray l = list(b);
+    boolean ask = asking, nothing = l.length() == 0 || l.optString(0).trim().isEmpty();
+    bad = 0;
+    if (inside) { if (!nothing && ask) asking = false; free(); if (!nothing) page.run((ask ? "Voice.hear(" : "Voice.heard(") + l + (ask ? ")" : ",true)")); return; }
+    if (!ask) return;
+    asking = false;
+    drop();
+    page.run("Voice.hear(" + l + ")");
+    tend();
+  }
+  @Override public void onPartialResults(Bundle b) { JSONArray l = list(b); if (l.length() > 0) page.run(asking ? "Voice.part(" + l + ")" : "Voice.heard(" + l + ",false)"); }
+  @Override public void onError(int e) {
+    if (inside) {
+      boolean none = e == SpeechRecognizer.ERROR_NO_MATCH || e == SpeechRecognizer.ERROR_SPEECH_TIMEOUT;
+      if (!none) android.util.Log.w("PrayerClock", "ear " + e);
+      free();
+      if (none) { bad = 0; if (!asking) page.run("Voice.heard([],true)"); return; }
+      if (e == 12 || e == 13) { /* the English words are not on the tablet yet */
+        if (fetch) {
+          fetch = false;
+          if (Build.VERSION.SDK_INT >= 33 && ear != null) try { ear.triggerModelDownload(words(true)); } catch (Exception x) { /* later */ }
+          page.run("Voice.trouble('words')");
+        }
+        hold = System.currentTimeMillis() + 30_000;
+        tend();
+      } else if (++bad > 3) { drop(); hold = System.currentTimeMillis() + Math.min(60_000, 2000L * bad); tend(); }
+      return;
+    }
+    if (!asking) return;
+    asking = false;
+    drop();
+    page.run("Voice.trouble('" + (e == SpeechRecognizer.ERROR_NO_MATCH || e == SpeechRecognizer.ERROR_SPEECH_TIMEOUT ? "quiet" : e == SpeechRecognizer.ERROR_NETWORK || e == SpeechRecognizer.ERROR_NETWORK_TIMEOUT ? "net" : e == SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS ? "may" : "" + e) + "')");
+    tend();
+  }
+  @Override public void onReadyForSpeech(Bundle b) { if (asking && !inside) page.run("Voice.ready()"); }
   @Override public void onBeginningOfSpeech() { }
   @Override public void onRmsChanged(float v) { }
   @Override public void onBufferReceived(byte[] b) { }

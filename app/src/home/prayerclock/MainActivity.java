@@ -86,6 +86,8 @@ public class MainActivity extends Activity {
     try {
       String set = getIntent().getStringExtra("set"), from = getIntent().getStringExtra("from");
       if (from != null) { Updater.from = from; gap = 15_000; }
+      String pcm = getIntent().getStringExtra("pcm");
+      if (pcm != null) Ear.pretend = new File(getFilesDir(), pcm);
       if (set == null) return;
       JSONObject o = new JSONObject(new String(Base64.getDecoder().decode(set), "UTF-8"));
       for (Iterator<String> i = o.keys(); i.hasNext(); ) { String k = i.next(); store.put(k, o.getString(k)); }
@@ -175,6 +177,8 @@ public class MainActivity extends Activity {
         break;
       case "speak": voice.say(m.getString("text")); break;
       case "hush": voice.hush(); break;
+      case "voice": voice.use(m.optString("name")); break;
+      case "sayings": voice.ready(m.optJSONArray("list")); break;
       case "volume": {
         android.media.AudioManager s = getSystemService(android.media.AudioManager.class);
         int top = s.getStreamMaxVolume(android.media.AudioManager.STREAM_MUSIC), v = m.has("v") ? (int) Math.round(top * m.getDouble("v")) : s.getStreamVolume(android.media.AudioManager.STREAM_MUSIC) + (int) Math.round(top * m.optDouble("by", .15));

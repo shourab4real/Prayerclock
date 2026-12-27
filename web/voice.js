@@ -1,10 +1,12 @@
 /* Ask the clock. The tablet turns speech into words; this works out what was meant, does it, and answers. */
 var Voice = (function () {
-  var $ = function (i) { return document.getElementById(i); }, B = document.body, env = null, pending = null, gone, miss = '', first = false, tail = null, still, teach = null, busy = false;
+  var $ = function (i) { return document.getElementById(i); }, B = document.body, env = null, pending = null, gone, miss = '', first = false, tail = null, still, teach = null, calledAt = 0, voices = [], busy = false;
   /* its name, what it calls the owner, whether it waits for its name, and how the tablet hears that name */
-  var who = { name: '', me: '', on: false, as: [] }; try { var o = JSON.parse(localStorage.getItem('agent')); if (o) for (var k in o) who[k] = o[k]; } catch (e) {}
+  var who = { name: '', me: '', on: false, as: [], voice: '' }; try { var o = JSON.parse(localStorage.getItem('agent')); if (o) for (var k in o) who[k] = o[k]; } catch (e) {}
+  /* only something that starts like "hey" and is close to the name may stand for it */
+  who.as = (who.as || []).filter(near);
   function keep() { try { localStorage.setItem('agent', JSON.stringify(who)); } catch (e) {} }
-  var pic = localStorage.getItem('agentpic') || ''; if (!/^data:image\/webp;base64,[A-Za-z0-9+\/=]+$/.test(pic)) pic = '';
+  var using = '', pic = localStorage.getItem('agentpic') || ''; if (!/^data:image\/webp;base64,[A-Za-z0-9+\/=]+$/.test(pic)) pic = '';
   function face(p) { if (p !== undefined) { pic = p; try { localStorage.setItem('agentpic', p); } catch (e) {} } [].forEach.call(document.querySelectorAll('.orb'), function (n) { n.style.backgroundImage = pic ? 'url(' + pic + ')' : ''; }); $('aoff').hidden = !pic; $('apick').textContent = pic ? 'Change the picture' : 'Choose a picture'; }
   function name() { return who.name || 'Clock'; }
   function ok() { return 'OK' + (who.me ? ', ' + who.me : '') + '. '; }
@@ -12,11 +14,20 @@ var Voice = (function () {
   function hearing(v) { busy = v; B.classList.toggle('hearing', v); $('nmic').className = v ? 'on' : ''; }
   function show(h, a) { B.classList.add('talk'); $('vn').textContent = who.name; $('vh').textContent = h; $('va').textContent = a; $('va').className = a.length > 90 ? 'long' : ''; }
   function close() { clearTimeout(gone); if (busy || B.classList.contains('talk')) PAD.send({ act: 'hush' }); hearing(false); pending = null; B.classList.remove('talk'); }
-  function listen() { clearTimeout(gone); if (!pending) first = true; Watch.up(); hearing(true); show('', pending ? pending.ask : name() + ' is listening…'); PAD.send({ act: 'listen', hints: hints() }); clearTimeout(gone); gone = setTimeout(close, 25000); }
+  function listen() { clearTimeout(gone); if (!pending) first = true; Watch.up(); hearing(true); show('', pending ? pending.ask : name() + ' is listening…'); PAD.send({ act: 'listen', hints: hints() }); clearTimeout(gone); gone = setTimeout(close, who.on ? 8000 : 25000); }
+  /* it did what was asked: say a short OK at once, and show the rest */
+  function did(h, a, more) { first = false; hearing(false); pending = null; show(h, a); clearTimeout(gone); speak(ok().trim() + (more ? ' ' + more : '')); gone = setTimeout(close, 9000); return true; }
+  function speak(a) { PAD.send({ act: 'speak', text: human(a) }); }
+  /* how a person would say it */
+  function human(a) {
+    return a.replace(/°/g, ' degrees').replace(/ · /g, ', ').replace(/:00 (AM|PM)/g, ' $1').replace(/\b(Maghrib|Fajr|Asr|Isha|Dhuhr|Sunrise|Iqamah|It|Which one|Jumu'ah) is\b/g, "$1's").replace(/\bI am\b/g, "I'm").replace(/\b([Dd])id not\b/g, "$1idn't").replace(/\bcannot\b/g, "can't").replace(/\bcould not\b/g, "couldn't").replace(/\bdo not\b/g, "don't").replace(/Dhuhr/g, 'Zuhr').replace(/Jumu'ah/g, 'Jummah').replace(/[“”]/g, '');
+  }
+  function sayings() { PAD.send({ act: 'sayings', list: [yes_(), ok().trim(), 'Sorry, I didn\'t get that.'].map(human) }); }
+  function yes_() { return 'Yes' + (who.me ? ', ' + who.me : '') + '?'; }
   function answer(h, a, ask, plain) {
-    if (!plain && first) { first = false; a = ok() + a; }
+    first = false;
     hearing(false); pending = ask || null; if (ask) ask.ask = a; show(h, a); clearTimeout(gone);
-    PAD.send({ act: 'speak', text: a.replace(/°/g, ' degrees').replace(/ · /g, ', ') }); gone = setTimeout(close, 15000);
+    speak(plain || a); gone = setTimeout(close, 15000);
   }
   function hints() { return env.tiles().map(function (d) { return d.name; }).concat(P.map(function (p) { return p[0]; }), ['Iqamah', 'Adhan']); }
 
@@ -55,9 +66,9 @@ var Voice = (function () {
     var C = L.filter(function (d) { return d.off; }), G = L.filter(function (d) { return !d.off && !(d.on === on); }), bad = [], n = G.length;
     if (!L.length) return answer(h, 'I could not find that one.');
     if (!n) return answer(h, C.length === L.length ? list(C.map(function (d) { return d.name; })) + (C.length > 1 ? ' are offline.' : ' is offline.') : (say || list(L.map(function (d) { return d.name; }))) + (L.length > 1 || say ? ' are' : ' is') + ' already ' + (on ? 'on.' : 'off.'));
-    hearing(false); show(h, 'One moment…');
+    did(h, 'One moment…');
     G.forEach(function (d) { env.set(d, on, function (e) { if (e) bad.push(d.name); if (--n) return; var ok = G.length - bad.length;
-      answer(h, bad.length ? list(bad) + ' did not answer.' + (ok ? ' The rest ' + (ok > 1 ? 'are ' : 'is ') + (on ? 'on.' : 'off.') : '') : (say || list(G.map(function (d) { return d.name; }))) + (G.length > 1 || say ? ' are ' : ' is ') + (on ? 'on.' : 'off.') + (C.length ? ' ' + list(C.map(function (d) { return d.name; })) + (C.length > 1 ? ' are offline.' : ' is offline.') : '')); }); });
+      var done = bad.length ? list(bad) + ' did not answer.' + (ok ? ' The rest ' + (ok > 1 ? 'are ' : 'is ') + (on ? 'on.' : 'off.') : '') : (say || list(G.map(function (d) { return d.name; }))) + (G.length > 1 || say ? ' are ' : ' is ') + (on ? 'on.' : 'off.') + (C.length ? ' ' + list(C.map(function (d) { return d.name; })) + (C.length > 1 ? ' are offline.' : ' is offline.') : ''); if (!B.classList.contains('talk')) { if (bad.length) env.say(done); return; } if (bad.length) answer(h, done); else show(h, done); }); });
   }
   function change(h, t, on) {
     var f = find(t); if (f.ask) { var A = f.ask; return answer(h, 'Which one: ' + list(A.map(function (d) { return d.name; }), true) + '?', { go: function (h2, t2) { if (/\b(all|both)\b/.test(t2)) return flip(h, A, on); var g = find(t2); return g.L && g.L.length ? sure(h2, g.L, on) : false; } }); }
@@ -90,13 +101,13 @@ var Voice = (function () {
   var DAYS = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
   function days(t) { if (/\b(every ?day|daily|each day)\b/.test(t)) return [0, 1, 2, 3, 4, 5, 6]; if (/\bweekdays?\b/.test(t)) return [1, 2, 3, 4, 5]; if (/\bweekends?\b/.test(t)) return [0, 6]; var L = []; DAYS.forEach(function (d, i) { if (new RegExp('\\b' + d + 's?\\b').test(t)) L.push(i); }); return L; }
   function alarm(h, t) {
-    if (/\b(stop|cancel|delete|remove|turn off|clear)\b/.test(t)) { var n = Alarms.on().length; if (!n) return answer(h, 'No alarms are on.'); Alarms.off(); return answer(h, n > 1 ? 'All ' + n + ' alarms are off.' : 'Your alarm is off.'); }
+    if (/\b(stop|cancel|delete|remove|turn off|clear)\b/.test(t)) { var n = Alarms.on().length; if (!n) return answer(h, 'No alarms are on.'); Alarms.off(); return did(h, n > 1 ? 'All ' + n + ' alarms are off.' : 'Your alarm is off.'); }
     if (/\b(what|when|do i have|any|which|is there)\b/.test(t)) { var x = Alarms.next(); return answer(h, x ? 'Your next alarm is at ' + Alarms.text({ h: new Date(x.at).getHours(), m: new Date(x.at).getMinutes() }) + ', in ' + Alarms.far(x.a) + '.' : 'You have no alarms on.'); }
     var p = prayerIn(t, true), a = hour(t), m = long(t);
     if (p >= 0 && Faces.told) { var d = Faces.told.day.a[p]; a = { h: d.getHours(), m: d.getMinutes() }; if (m) { d = new Date(+d + (/\bafter\b/.test(t) ? 1 : -1) * m * 60000); a = { h: d.getHours(), m: d.getMinutes() }; } }
     else if (m && /\b(in|from now)\b/.test(t)) { d = new Date(Date.now() + Math.max(1, m) * 60000); a = { h: d.getHours(), m: d.getMinutes() }; }
     if (!a) { if (/\b(set|add|make|wake|new)\b/.test(t)) return answer(h, 'For what time?', { go: function (h2, t2) { if (!hour(t2) && prayerIn(t2, true) < 0 && !long(t2)) return false; alarm(h2, ' set alarm ' + t2); return true; } }); Alarms.open(true); return answer(h, 'Here are your alarms.'); }
-    var L = days(t), s = Alarms.add(a.h, a.m, L); return answer(h, 'Alarm set for ' + Alarms.text(s) + (L.length ? ', ' + Alarms.days(s).toLowerCase().replace(/\b(sun|mon|tue|wed|thu|fri|sat)\b/g, function (w) { return DAYS.filter(function (d) { return d.indexOf(w) === 0; })[0].replace(/^./, function (c) { return c.toUpperCase(); }); }) : '') + '. It rings in ' + Alarms.far(s) + '.');
+    var L = days(t), s = Alarms.add(a.h, a.m, L); return did(h, 'Alarm set for ' + Alarms.text(s) + (L.length ? ', ' + Alarms.days(s).toLowerCase().replace(/\b(sun|mon|tue|wed|thu|fri|sat)\b/g, function (w) { return DAYS.filter(function (d) { return d.indexOf(w) === 0; })[0].replace(/^./, function (c) { return c.toUpperCase(); }); }) : '') + '. It rings in ' + Alarms.far(s) + '.', Alarms.text(s) + '.');
   }
   /* --- prayer times --- */
   function prayerIn(t, loose) { for (var i = 0; i < 6; i++) { var r = P[i][1].exec(t); if (r && (loose || !/^(door|answer|other|doer|major|badger|usher)$/.test(r[1]) || /\b(prayer|pray|time|when|iqama|adhan|azan|athan)\b/.test(t))) return i; } return -1; }
@@ -124,23 +135,23 @@ var Voice = (function () {
     if (/^ (stop|cancel|never ?mind|nothing|close|thats all|thank you|thanks|shut up|be quiet) $/.test(t)) { if (/thank/.test(t)) return answer(h, 'You are welcome.'); close(); return true; }
     if (/\b(unpin|pin the (clock|app)|settings?)\b/.test(t)) { close(); Faces.settings(); return true; }
     /* video */
-    if (r = /^ (?:please |can you )*(?:play|watch|put on|search(?: youtube)?(?: for)?|find|look up)\b(.*)$/.exec(t)) { var q = r[1].replace(/\b(on|in|from) (you ?tube)\b/g, ' ').replace(/\byou ?tube\b/, ' ').replace(/^ *(for|me|some|a video of|videos? (of|about)) /, ' ').trim(); if (q) { answer(h, 'Here is ' + q + ' on YouTube.'); setTimeout(function () { PAD.send({ act: 'youtube', q: q }); }, 1600); return true; } }
-    if (/\byou ?tube\b/.test(t)) { answer(h, 'Opening YouTube.'); setTimeout(function () { PAD.send({ act: 'youtube' }); }, 900); return true; }
+    if (r = /^ (?:please |can you )*(?:play|watch|put on|search(?: youtube)?(?: for)?|find|look up)\b(.*)$/.exec(t)) { var q = r[1].replace(/\b(on|in|from) (you ?tube)\b/g, ' ').replace(/\byou ?tube\b/, ' ').replace(/^ *(for|me|some|a video of|videos? (of|about)) /, ' ').trim(); if (q) { did(h, 'Here is ' + q + ' on YouTube.'); setTimeout(function () { PAD.send({ act: 'youtube', q: q }); }, 1600); return true; } }
+    if (/\byou ?tube\b/.test(t)) { did(h, 'Opening YouTube.'); setTimeout(function () { PAD.send({ act: 'youtube' }); }, 900); return true; }
     if (/\b(alarms?|wake me)\b/.test(t)) return alarm(h, t);
     if (/\btimer|countdown\b/.test(t) || /^ (set|start) .*(minutes?|hours?|seconds?) $/.test(t) || Watch.left() > 0 && /\b(time|much|long)\b.*\bleft\b/.test(t)) {
-      if (/\b(stop|cancel|end|clear|turn off|delete)\b/.test(t)) { Watch.stop(); return answer(h, 'Timer stopped.'); }
+      if (/\b(stop|cancel|end|clear|turn off|delete)\b/.test(t)) { Watch.stop(); return did(h, 'Timer stopped.'); }
       if (/\b(how|left|much|whats)\b/.test(t)) { d = Watch.left(); return answer(h, d > 0 ? span(d / 60000) + ' left.' : 'No timer is running.'); }
-      d = long(t); if (!d) return answer(h, 'For how long?', { go: function (h2, t2) { var m = long(t2) || +(/\d+/.exec(t2) || [0])[0]; if (!m) return false; Watch.begin(m); answer(h2, 'Timer set for ' + (m < 1 ? Math.round(m * 60) + ' seconds.' : span(m) + '.')); return true; } });
-      if (d > 1440) return answer(h, 'A timer can be up to 24 hours.'); Watch.begin(d); return answer(h, 'Timer set for ' + (d < 1 ? Math.round(d * 60) + ' seconds.' : span(d) + '.'));
+      d = long(t); if (!d) return answer(h, 'For how long?', { go: function (h2, t2) { var m = long(t2) || +(/\d+/.exec(t2) || [0])[0]; if (!m) return false; Watch.begin(m); did(h2, 'Timer set for ' + (m < 1 ? Math.round(m * 60) + ' seconds.' : span(m) + '.')); return true; } });
+      if (d > 1440) return answer(h, 'A timer can be up to 24 hours.'); Watch.begin(d); return did(h, 'Timer set for ' + (d < 1 ? Math.round(d * 60) + ' seconds.' : span(d) + '.'));
     }
     /* cameras and doors */
     d = env.tiles().filter(function (x) { return x.kind === 'cam'; }); var cam = d.filter(function (x) { return parts(x.name).every(function (w) { return t.split(' ').map(part).indexOf(w) >= 0; }); })[0];
-    if (d.length && (/\bcameras?\b/.test(t) || cam && /\b(show|see|look|check|open|whos|view)\b/.test(t))) { if (cam || d.length === 1) { cam = cam || d[0]; answer(h, cam.name + '.'); setTimeout(function () { Cams.tap(cam); }, 700); return true; } return answer(h, 'Which one: ' + list(d.map(function (x) { return x.name; }), true) + '?', { go: function (h2, t2) { return act(h2, ' show' + t2 + 'camera ', t2); } }); }
+    if (d.length && (/\bcameras?\b/.test(t) || cam && /\b(show|see|look|check|open|whos|view)\b/.test(t))) { if (cam || d.length === 1) { cam = cam || d[0]; did(h, cam.name + '.'); setTimeout(function () { Cams.tap(cam); }, 700); return true; } return answer(h, 'Which one: ' + list(d.map(function (x) { return x.name; }), true) + '?', { go: function (h2, t2) { return act(h2, ' show' + t2 + 'camera ', t2); } }); }
     if (/\b(un)?lock\b|\b(open|close) (the )?(front |back )?(door|garage)\b/.test(t) && !/\bclock\b/.test(t)) return answer(h, 'I cannot open or lock doors. Use the eufy or myQ app for that.');
     /* screen and sound */
-    if (/\b(bright|brighter|brightness|dim|dimmer|darker)\b/.test(t) && !switches().some(function (x) { return /dimmer/i.test(x.name) && find(t).L && find(t).L.indexOf(x) >= 0; })) { r = /(\d+)/.exec(t); d = r ? r[1] / 100 : /\b(full|max|maximum|all the way)\b/.test(t) ? 1 : Watch.lightNow() + (/\b(dim|dimmer|darker|down|lower|less)\b/.test(t) ? -.25 : .25); Watch.light(d); return answer(h, 'Brightness is ' + Math.round(Math.max(.02, Math.min(1, d)) * 100) + ' percent.'); }
-    if (/\b(volume|louder|quieter|mute)\b/.test(t)) { r = /(\d+)/.exec(t); PAD.send(r ? { act: 'volume', v: Math.min(1, r[1] / 100) } : /\bmute\b/.test(t) ? { act: 'volume', v: 0 } : { act: 'volume', by: /\b(down|lower|quieter)\b/.test(t) ? -.15 : .15 }); return answer(h, 'Done.'); }
-    if (/\bnight mode\b|^ good ?night $/.test(t)) { if (/\boff\b/.test(t)) { Watch.sleep(false); return answer(h, 'Night mode is off.'); } answer(h, 'Good night.'); setTimeout(function () { close(); Watch.sleep(true); }, 1800); return true; }
+    if (/\b(bright|brighter|brightness|dim|dimmer|darker)\b/.test(t) && !switches().some(function (x) { return /dimmer/i.test(x.name) && find(t).L && find(t).L.indexOf(x) >= 0; })) { r = /(\d+)/.exec(t); d = r ? r[1] / 100 : /\b(full|max|maximum|all the way)\b/.test(t) ? 1 : Watch.lightNow() + (/\b(dim|dimmer|darker|down|lower|less)\b/.test(t) ? -.25 : .25); Watch.light(d); return did(h, 'Brightness is ' + Math.round(Math.max(.02, Math.min(1, d)) * 100) + ' percent.'); }
+    if (/\b(volume|louder|quieter|mute)\b/.test(t)) { r = /(\d+)/.exec(t); PAD.send(r ? { act: 'volume', v: Math.min(1, r[1] / 100) } : /\bmute\b/.test(t) ? { act: 'volume', v: 0 } : { act: 'volume', by: /\b(down|lower|quieter)\b/.test(t) ? -.15 : .15 }); return did(h, 'Done.'); }
+    if (/\bnight mode\b|^ good ?night $/.test(t)) { if (/\boff\b/.test(t)) { Watch.sleep(false); return did(h, 'Night mode is off.'); } answer(h, 'Good night.'); setTimeout(function () { close(); Watch.sleep(true); }, 1800); return true; }
     /* switches */
     if (/\b(whats|what is|what are|which|anything|are any|what)\b.*\bon\b/.test(t) && !/\bcalendar|schedule\b/.test(t)) { d = switches().filter(function (x) { return x.on && !x.off && (!/\blights?\b/.test(t) || light(x)); }); return answer(h, d.length ? list(d.map(function (x) { return x.name; })) + (d.length > 1 ? ' are on.' : ' is on.') : 'Nothing is on.'); }
     if (/^ (is|are) /.test(t) && /\b(on|off)\b/.test(t)) { d = find(t); if (d.L && d.L.length) return answer(h, d.L.map(function (x) { return x.name + ' is ' + (x.off ? 'offline' : x.on ? 'on' : 'off'); }).join(', ') + '.'); }
@@ -171,13 +182,13 @@ var Voice = (function () {
     if (!B.classList.contains('talk')) return; L = (L || []).filter(Boolean); hearing(false); var p = pending; pending = null; miss = ''; if (!L.length) return trouble('quiet');
     /* the tablet gives a few guesses at what was said; use the first one that makes sense */
     for (var i = 0; i < L.length; i++) { var t = clean(L[i]), h = '“' + L[i] + '”'; if (p && p.go(h, t) !== false) return; if (act(h, t, L[i]) !== false) return; }
-    answer('“' + L[0] + '”', miss || 'Sorry' + (who.me ? ', ' + who.me : '') + '. I did not get that. I can run your switches, cameras, alarms, timers and YouTube, and tell you prayer times and the weather.', null, true);
+    answer('“' + L[0] + '”', miss || 'Sorry' + (who.me ? ', ' + who.me : '') + '. I did not get that. Try: turn off the lights, when is Maghrib, set an alarm, or play something on YouTube.', null, miss || 'Sorry, I didn\'t get that.');
   }
   function trouble(k) {
     if (k === 'name') { who.on = false; keep(); teach = null; if (!$('agent').hidden) shut(); return env.say('This tablet cannot wait for a name by itself yet. Update "Speech Recognition and Synthesis" in the Play Store, then turn it on again. The microphone button still works.'); }
     if (k === 'words') return env.say('The tablet is getting its English words, to hear ' + name() + '. Give it a few minutes on Wi-Fi.');
     if (k === 'may' && !B.classList.contains('talk')) { who.on = false; keep(); teach = null; if (!$('agent').hidden) shut(); return env.say('The microphone is not allowed yet, so it cannot hear its name. Turn it on again and choose While using the app.'); }
-    if (!B.classList.contains('talk')) return; hearing(false); pending = null; clearTimeout(gone); gone = setTimeout(close, 7000);
+    if (!B.classList.contains('talk')) return; if (k === 'quiet' && who.on) return close(); hearing(false); pending = null; clearTimeout(gone); gone = setTimeout(close, 7000);
     show('', k === 'quiet' ? 'I did not hear anything. Tap the microphone to try again.' : k === 'net' ? 'I need the internet to understand speech.' : k === 'may' ? 'The microphone is not allowed yet. Tap it again and choose While using the app.' : k === 'none' ? 'This tablet has no speech service. Install or update the Google app, then try again.' : 'Listening stopped (' + k + '). Tap the microphone to try again.');
   }
   /* --- "Hey" and its name --- */
@@ -189,22 +200,24 @@ var Voice = (function () {
   function called(text) {
     var t = clean(text), i, W = t.trim().split(' ');
     for (i = 0; i < who.as.length; i++) { var at = t.indexOf(' ' + who.as[i] + ' '); if (at >= 0) return t.slice(at + who.as[i].length + 1); }
-    for (i = 0; i < W.length - 1; i++) if (/^(hey|hay|hei|heya|hi|ay|eh)$/.test(W[i])) for (var n = 3; n; n--) if (i + n < W.length && same(W.slice(i + 1, i + 1 + n).join(''), name())) return ' ' + W.slice(i + 1 + n).join(' ') + ' ';
+    for (i = 0; i < W.length - 1; i++) if (/^(hey|hay|hei|heya)$/.test(W[i])) for (var n = 3; n; n--) if (i + n < W.length && same(W.slice(i + 1, i + 1 + n).join(''), name())) return ' ' + W.slice(i + 1 + n).join(' ') + ' ';
     return null;
   }
-  function commit() {
-    clearTimeout(still); var t = (tail || '').trim(); tail = null; first = true; PAD.send({ act: 'hush' });
-    if (t) return hear([t]);
+  function near(w) { var x = String(w).split(' '); return /^(hey|hay|hei|heya|a|hi|he|hate|k)$/.test(x[0]) && x.length > 1 && x.length < 5 && (function (r, n) { var a = bones(r), b = bones(n); return r.length > 2 && r[0] === n[0] && (apart(r, n) <= Math.max(1, Math.floor(n.length / 2) - 1) || a.length >= b.length && apart(a, b) <= 1); })(x.slice(1).join(''), who.name.toLowerCase().replace(/[^a-z]/g, '')); }
+  function commit(early) {
+    clearTimeout(still); var t = (tail || '').trim(); tail = null; calledAt = early === true ? 0 : Date.now(); if (t) return hear([t]);
     /* only its name: answer, then listen */
-    hearing(false); var a = 'OK' + (who.me ? ', ' + who.me : '') + '.'; show('', a); first = false; pending = { ask: a, go: function () { return false; } }; clearTimeout(gone); gone = setTimeout(close, 9000); PAD.send({ act: 'speak', text: a });
+    hearing(false); var a = yes_(); show('', a); first = false; pending = { ask: a, go: function () { return false; } }; clearTimeout(gone); gone = setTimeout(close, 9000); speak(a);
   }
   function heard(L, end) {
-    if (teach) return learn(L, end); if (!$('agent').hidden || busy && tail === null) return;
+    if (teach) return learn(L, end); if (!$('agent').hidden || busy && tail === null ) return;
+    /* already acted on this sentence before it was finished */
+    if (calledAt && Date.now() - calledAt < 3000) { if (end) calledAt = 0; return; }
     var t = null; for (var i = 0; i < (L || []).length && t === null; i++) t = called(L[i]);
-    if (t === null) { if (tail !== null && end) commit(); return; } /* not its name: forgotten at once */
+    if (t === null) { if (tail !== null && end) commit(true); return; } /* not its name: forgotten at once */
     if (tail === null) { clearTimeout(gone); Watch.up(); hearing(true); }
     var changed = tail === null || t !== tail; tail = t; show(t.trim() ? '“' + t.trim() + '”' : '', t.trim() ? '' : name() + ' is listening…');
-    if (end) return commit(); if (changed) { clearTimeout(still); still = setTimeout(commit, t.trim() ? 1300 : 1500); }
+    if (end) return commit(true); if (changed) { clearTimeout(still); still = setTimeout(commit, t.trim() ? 1800 : 1500); }
   }
   /* --- choosing the names, and saying "Hey ..." three times so it knows how the tablet hears it --- */
   function open() { teach = null; $('agent').hidden = false; $('agform').hidden = false; $('teach').hidden = true; $('aname').value = who.name; $('ame').value = who.me; $('awhy').textContent = ''; }
@@ -212,25 +225,26 @@ var Voice = (function () {
   function ask3() { $('tt').textContent = 'Say “Hey ' + name() + '”' + (teach.n ? ' again' : ''); $('th').textContent = teach.n + ' of 3'; }
   function learn(L, end) {
     if (!end || Date.now() < teach.after) return; var w = clean(L[0] || '').trim(); if (!w || w.split(' ').length > 5) return;
-    if (called(w) === null && w.replace(/ /g, '').length > 4 && w.indexOf(' ') > 0 && who.as.indexOf(w) < 0) who.as.push(w);
-    teach.after = Date.now() + 900; if (++teach.n < 3) return ask3(); keep(); shut(); first = true; B.classList.add('talk'); answer('', 'Say “Hey ' + name() + '” any time.');
+    if (called(w) === null) { if (!near(w)) { if (++teach.miss > 5) { $('th').textContent = 'The tablet hears “' + w + '”. If this keeps happening, tap Cancel and pick another name.'; } return; } who.as.push(w); }
+    teach.after = Date.now() + 900; if (++teach.n < 3) return ask3(); keep(); shut(); sayings(); B.classList.add('talk'); answer('', 'Say “Hey ' + name() + '” any time.', null, 'Got it' + (who.me ? ', ' + who.me : '') + '. Just say hey ' + name() + ' whenever you need me.');
   }
   $('agform').onsubmit = function (e) {
     e.preventDefault(); var n = $('aname').value.replace(/[^A-Za-z' -]/g, '').trim(), m = $('ame').value.replace(/[<>&"]/g, '').trim();
     if (n.replace(/[^A-Za-z]/g, '').length < 3) { $('awhy').textContent = 'Use a name with at least 3 English letters.'; return; }
     var other = n.toLowerCase() !== who.name.toLowerCase(); who.name = n; who.me = m; if (other) who.as = []; var was = who.on; who.on = other || was; keep();
-    if (!other) { shut(); if (was) waitName(false); return env.say('Saved.'); }
-    $('aname').blur(); $('ame').blur(); $('agform').hidden = true; $('teach').hidden = false; teach = { n: 0, after: 0 }; ask3(); waitName(true);
+    if (!other) { shut(); if (was) waitName(false); sayings(); return env.say('Saved.'); }
+    $('aname').blur(); $('ame').blur(); $('agform').hidden = true; $('teach').hidden = false; teach = { n: 0, after: 0, miss: 0 }; ask3(); waitName(true);
   };
   $('apick').onclick = function () { $('aname').blur(); $('ame').blur(); PAD.send({ act: 'face' }); }; $('aoff').onclick = function () { face(''); }; face();
   $('tskip').onclick = function () { shut(); env.say('Say “Hey ' + name() + '” any time.'); };
   $('agent').querySelector('.done').onclick = shut;
   function rows(esc) {
-    return [['Assistant’s name', esc(name()), open], ['What it calls you', esc(who.me || 'Not set'), open], ['Wait for “Hey ' + esc(name()) + '”', who.on ? 'On' : 'Off', function () { who.on = !who.on; keep(); waitName(true); }]];
+    var at = voices.indexOf(using);
+    return [['Assistant’s name', esc(name()), open], ['What it calls you', esc(who.me || 'Not set'), open], ['Its voice', at < 0 ? 'Tap to hear it' : 'Voice ' + (at + 1) + ' of ' + voices.length + (/network/.test(using) ? '' : ' <small>works offline</small>'), function (d) { if (voices.length) { who.voice = voices[(at + d + voices.length) % voices.length]; keep(); PAD.send({ act: 'voice', name: who.voice }); sayings(); } PAD.send({ act: 'speak', text: 'Hi' + (who.me ? ' ' + who.me : '') + '. How do I sound?' }); }], ['Wait for “Hey ' + esc(name()) + '”', who.on ? 'On' : 'Off', function () { who.on = !who.on; keep(); waitName(true); }]];
   }
   $('nmic').onclick = function () { if (busy) return close(); pending = null; if (!PAD.mic) return PAD.send({ act: 'listen', hints: [] }); /* the tablet asks first */ listen(); };
   $('voice').onclick = close;
-  return { start: function (e) { env = e; if (who.on) waitName(false); }, hear: hear, heard: heard, trouble: trouble, rows: rows, open: open, called: called, face: face, allowed: function () { PAD.mic = true; setTimeout(listen, 400); }, close: close, clean: clean,
-    ready: function () { if (busy && !pending) show('', name() + ' is listening…'); }, part: function (L) { if (busy && L[0]) show('“' + L[0] + '”', ''); },
-    spoken: function () { if (!B.classList.contains('talk') || busy) return; if (pending) { listen(); return; } clearTimeout(gone); gone = setTimeout(close, 3500); } };
+  return { start: function (e) { env = e; PAD.send({ act: 'voice', name: who.voice }); sayings(); if (who.on) waitName(false); }, voices: function (L, u) { voices = L; using = u; if (!$('settings').hidden) env.closed(); }, hear: hear, heard: heard, trouble: trouble, rows: rows, open: open, called: called, face: face, allowed: function () { PAD.mic = true; setTimeout(listen, 400); }, close: close, clean: clean,
+    ready: function () { if (busy && !pending) show('', name() + ' is listening…'); }, part: function (L) { clearTimeout(gone); gone = setTimeout(close, 9000); if (busy && L[0]) show('“' + L[0] + '”', ''); },
+    spoken: function () { if (!B.classList.contains('talk') || busy) return; if (pending) { listen(); return; } clearTimeout(gone); gone = setTimeout(close, 2600); } };
 })();
