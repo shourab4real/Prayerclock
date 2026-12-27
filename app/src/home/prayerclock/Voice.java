@@ -204,16 +204,16 @@ final class Voice implements RecognitionListener {
     if (step.equals("name")) { names5.clear(); talk3.clear(); }
     boolean on = step.equals("name") || step.equals("talk");
     talkNow = step.equals("talk");
+    if (step.equals("learn")) loading = true;
     if (on != teaching) { teaching = on; stopMic(); }
     tend();
     if (!step.equals("learn")) return;
     List<short[]> n = new ArrayList<>(names5), t = new ArrayList<>(talk3);
     names5.clear();
     talk3.clear();
-    loading = true;
     new Thread(() -> {
       Called c = null;
-      try { c = Called.learn(numbers(), n, t); if (c != null) c.keep(mine()); } catch (Exception e) { c = null; android.util.Log.w("PrayerClock", "learn", e); }
+      try { c = Called.learn(numbers(), n, t); if (c != null) c.keep(mine()); android.util.Log.i("PrayerClock", "learned in " + Called.took); } catch (Exception e) { c = null; android.util.Log.w("PrayerClock", "learn", e); }
       Called d = c;
       ui.post(() -> { loading = false; if (d != null) called = d; stopMic(); tend(); page.run("Voice.learned(" + (d != null) + ")"); });
     }, "learn").start();
@@ -270,7 +270,7 @@ final class Voice implements RecognitionListener {
     ui.removeCallbacks(again);
     long now = System.currentTimeMillis();
     load();
-    boolean go = !mute && (teaching || want && !loading || asking && !plain) && may && !talking && !(asking && plain) && a.checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED;
+    boolean go = !mute && (teaching || !loading && (want || asking && !plain)) && may && !talking && !(asking && plain) && a.checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED;
     if (go && now < hold) { ui.postDelayed(again, hold - now + 50); go = false; }
     if (!go) { stopMic(); return; }
     int job = teaching ? Ear.TEACH : asking ? Ear.ASK : Ear.NAME;

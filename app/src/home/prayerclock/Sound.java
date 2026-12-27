@@ -28,12 +28,14 @@ final class Sound {
           l.conv = d.readInt() == 1;
           int p = d.readInt(), q = d.readInt(), r = d.readInt(), t = d.readInt();
           l.pad = d.readInt();
-          if (l.conv) { l.out = p; l.in = q; l.kh = r; l.kw = t; l.w = floats(d, p * q * r * t); l.b = floats(d, p); } else { l.kh = p; l.kw = q; }
+          if (l.conv) { l.out = p; l.in = q; l.kh = r; l.kw = t; l.w = turned(floats(d, p * q * r * t), p, q, r * t); l.b = floats(d, p); } else { l.kh = p; l.kw = q; }
         }
         talk = new byte[d.readInt()][];
         for (int i = 0; i < talk.length; i++) { talk[i] = new byte[d.readInt() * OUT]; d.readFully(talk[i]); }
       }
     }
+    /** Laid out so that all results of one input lie side by side, which the processor can do several at a time. */
+    private static float[] turned(float[] w, int out, int in, int places) { float[] o = new float[w.length]; for (int c = 0; c < out; c++) for (int d = 0; d < in; d++) for (int k = 0; k < places; k++) o[(k * in + d) * out + c] = w[(c * in + d) * places + k]; return o; }
     private static float[] floats(DataInputStream d, int n) throws java.io.IOException { byte[] b = new byte[n * 4]; d.readFully(b); float[] f = new float[n]; java.nio.ByteBuffer.wrap(b).asFloatBuffer().get(f); return f; }
   }
 
@@ -99,21 +101,24 @@ final class Sound {
     int wide = x[0].length / l.in, w = wide + 2 * l.pad - l.kw + 1;
     float[] o = new float[w * l.out];
     boolean last = l.b[0] == 0 && l.b[1] == 0;
-    for (int f = 0; f < w; f++) for (int c = 0; c < l.out; c++) {
-      float s = l.b[c];
+    int out = l.out;
+    float[] sum = new float[out], w8 = l.w;
+    for (int f = 0; f < w; f++) {
+      System.arraycopy(l.b, 0, sum, 0, out);
       for (int i = 0; i < l.kh; i++) {
         float[] r = x[i];
         for (int j = 0; j < l.kw; j++) {
           int q = f + j - l.pad;
           if (q < 0 || q >= wide) continue;
-          int u = q * l.in, v = (c * l.in) * l.kh * l.kw + i * l.kw + j, step = l.kh * l.kw;
-          for (int d = 0; d < l.in; d++, v += step) s += r[u + d] * l.w[v];
+          int u = q * l.in, v = (i * l.kw + j) * l.in * out;
+          for (int d = 0; d < l.in; d++, v += out) add(sum, w8, v, r[u + d], out);
         }
       }
-      o[f * l.out + c] = last ? s : Math.max(s < 0 ? s * .2f : s, -.4f);
+      for (int c = 0; c < out; c++) { float s = sum[c]; o[f * out + c] = last ? s : Math.max(s < 0 ? s * .2f : s, -.4f); }
     }
     return o;
   }
+  private static void add(float[] to, float[] w, int at, float by, int n) { for (int c = 0; c < n; c++) to[c] += w[at + c] * by; }
   private static float[] pool(Numbers.Layer l, float[][] x, int ch) {
     int w = x[0].length / ch / l.kw;
     float[] o = new float[w * ch];

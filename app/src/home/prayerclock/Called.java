@@ -42,6 +42,7 @@ final class Called {
   private static float[] row(At a) { float[] f = new float[N]; for (int k = 0; k < BACK.length; k++) System.arraycopy(a.get(BACK[k]), 0, f, k * Sound.OUT, Sound.OUT); return f; }
   private static float[] unit(float[] e) { double s = 0; for (float v : e) s += v * v; float z = (float) (10 / Math.sqrt(s + 1e-9)); float[] o = new float[e.length]; for (int i = 0; i < o.length; i++) o[i] = e[i] * z; return o; }
 
+  static String took = "";
   // --- learning ---
 
   /** Where the words are in a recording, in samples: {from, to}; null when nothing clear was said. */
@@ -92,25 +93,34 @@ final class Called {
   private static float[] row(List<float[]> l, int i) { return row(k -> l.get(Math.max(0, i - k))); }
 
   static Called learn(Sound.Numbers n, List<short[]> names, List<short[]> talk) {
-    Random r = new Random(7);
+    long t0 = System.nanoTime();
     List<float[]> yes = new ArrayList<>(), own = new ArrayList<>(), no = new ArrayList<>();
-    for (short[] x : names) {
+    /* the tablet has several processors: every recording in every place is worked out side by side */
+    List<short[]> said = new ArrayList<>(names);
+    said.addAll(talk);
+    List<List<float[]>> rows = java.util.stream.IntStream.range(0, said.size() * PLACES.length).parallel().mapToObj(q -> {
+      short[] x = said.get(q / PLACES.length);
+      boolean name = q / PLACES.length < names.size();
+      List<float[]> o = new ArrayList<>();
       int[] w = words(x);
-      if (w == null) continue;
-      int from = Math.max(0, w[0] - 640), to = Math.min(x.length, w[1] + 320);
-      for (double[] how : PLACES) {
-        List<float[]> l = all(n, place(x, from, to, how, r));
+      if (w == null) return o;
+      int from = name ? Math.max(0, w[0] - 640) : w[0], to = name ? Math.min(x.length, w[1] + 320) : w[1];
+      List<float[]> l = all(n, place(x, from, to, PLACES[q % PLACES.length], new Random(q + 7)));
+      for (int i = 0; i < l.size(); i++) {
         /* its first number is ready when 76 steps have gone in, and then one every 1280 */
-        for (int i = 0; i < l.size(); i++) { double late = (i * Sound.STEP + 76 * 160 + 400 - 14400 - (w[1] - from)) / 16000.0; if (late >= 0 && late <= .26) yes.add(row(l, i)); }
+        double late = (i * Sound.STEP + 76 * 160 + 400 - 14400 - (w[1] - from)) / 16000.0;
+        if (!name || late >= 0 && late <= .26) o.add(row(l, i));
       }
-    }
-    for (short[] x : talk) { int[] w = words(x); if (w != null) for (double[] how : PLACES) { List<float[]> l = all(n, place(x, w[0], w[1], how, r)); for (int i = 0; i < l.size(); i++) own.add(row(l, i)); } }
+      return o;
+    }).collect(java.util.stream.Collectors.toList());
+    for (int q = 0; q < rows.size(); q++) (q / PLACES.length < names.size() ? yes : own).addAll(rows.get(q));
     for (int c = 0; c < n.talk.length; c++) {
       byte[] t = n.talk[c];
       List<float[]> l = new ArrayList<>();
       for (int i = 0; i < t.length; i += Sound.OUT) { float[] e = new float[Sound.OUT]; for (int k = 0; k < e.length; k++) e[k] = t[i + k]; l.add(unit(e)); }
       for (int i = c % 2; i < l.size(); i += 2) no.add(row(l, i));
     }
+    long t1 = System.nanoTime();
     if (yes.size() < 20) return null;
     double[] mid = new double[N], wide = new double[N];
     for (float[] f : no) for (int i = 0; i < N; i++) mid[i] += f[i] / no.size();
@@ -126,7 +136,9 @@ final class Called {
       for (int k = 0; k < N; k++) f[i][k] = (float) ((x.get(i)[k] - mid[k]) / wide[k]);
       g[i] = .1 * 2000 * (i < yes.size() ? .5 / yes.size() : i < yes.size() + no.size() ? .5 * (1 - part) / no.size() : .5 * part / own.size());
     }
-    return new Called(n, solve(f, g, yes.size()), mid, wide);
+    double[] w = solve(f, g, yes.size());
+    took = (t1 - t0) / 1_000_000 + " + " + (System.nanoTime() - t1) / 1_000_000 + " ms";
+    return new Called(n, w, mid, wide);
   }
 
   /** The line that best divides the first "yes" rows from the rest (logistic regression, by Newton's method). */
