@@ -325,6 +325,7 @@ public class MainActivity extends Activity {
 
   private void tube(boolean on) {
     if (on == (tube != null)) return;
+    center.close(); // a camera opened by hand does not stay behind it
     if (!on) {
       tubeWeb.loadUrl("about:blank"); // stops the sound
       root.removeView(tube);

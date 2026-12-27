@@ -53,9 +53,9 @@ tube 'location.href="/watch?v=aqz-KE-bpKQ"' 25; tube "$V"; shot 13-youtube
 tube 'var v=document.querySelector("video");v&&(v.muted=true,v.play());1' 10; tube "$V"
 clip 0 9 libx264 & sleep 6; shot 14-camera-over-youtube; tube "$V"; sleep 9; tube "$V"; shot 15-youtube-again
 js 'PAD.send({act:"pin"})' 4; shot 16-pin; adb shell uiautomator dump /sdcard/u.xml > /dev/null; adb exec-out cat /sdcard/u.xml | tr '>' '\n' | grep -oE 'text="[^"]+"|bounds="[^"]+"' | tail -12
-P=$(adb exec-out cat /sdcard/u.xml | tr '>' '\n' | grep -iE 'text="(got it|ok|pin|start)"' | grep -oE '\[[0-9]+,[0-9]+\]' | head -2 | tr -d '[]' | tr '\n' ',' ); [ -n "$P" ] && adb shell input tap $(echo $P | awk -F, '{print int(($1+$3)/2), int(($2+$4)/2)}'); sleep 3
+adb shell input tap 1133 1145; sleep 3
 note "pinned: $(adb shell dumpsys activity activities | grep -m1 mLockTaskModeState)"
-adb shell input keyevent 3; sleep 3; note "after pressing Home: $(adb shell dumpsys activity activities | grep -m1 -i ResumedActivity)"; shot 17-pinned
+adb shell input keyevent 3; adb shell input keyevent 187; sleep 3; note "after pressing Home: $(adb shell dumpsys activity activities | grep -m1 -i ResumedActivity)"; shot 17-pinned
 [ -f tools/quick ] && exit 0
 js 'PAD.send({act:"pin"})' 3; adb shell input keyevent 4; sleep 2; adb shell input keyevent 4; sleep 2
 clip 0 9 libx264 & sleep 6; shot 5-camera; sleep 9; shot 6-after
