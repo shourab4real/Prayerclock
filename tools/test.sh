@@ -43,6 +43,7 @@ js() { adb shell "am start -n home.prayerclock/.MainActivity --es js '$1'" > /de
 F='document.body.dataset.face+" "+faces.scrollLeft+" "+innerWidth+"x"+innerHeight+" "+(window.log||"")'
 js 'window.log="";faces.addEventListener("scroll",function(){log+=Math.round(faces.scrollLeft)+" "});["touchstart","touchend","touchcancel"].forEach(function(t){document.addEventListener(t,function(e){log+=t.slice(5)+Math.round(performance.now()%1e5)+" "},{capture:true,passive:true})});var o=faces.scrollTo.bind(faces);faces.scrollTo=function(x){log+="TO"+x.left+x.behavior+" ";o(x)};1'
 sw 80 10 20 10 1500; js "$F"; sw 80 85 20 85 400; js "$F"; js 'fire.pause();document.body.classList.add("plain");1'; sw 80 10 20 10 1500; js "$F"; sw 80 85 20 85 300; js "$F"; js 'JSON.stringify([getComputedStyle(faces).scrollSnapType,faces.scrollWidth,faces.clientWidth,navigator.userAgent])'
+if [ ! -f tools/onlyupdate ]; then
 js 'Faces.to("mod")' 4; shot 2-modular; js 'Faces.to("switch")' 4; shot 3-switches
 adb shell input tap $((W/2)) $((H/2)); sleep 3; shot 4-tapped; js "$F"
 js 'var t=[],n=0,q=performance.now();requestAnimationFrame(function f(x){t.push(x-q);q=x;if(++n<120)requestAnimationFrame(f);else window.fps=t.slice(5).reduce(function(a,b){return a+b})/115});1' 12; js 'window.fps'
@@ -73,6 +74,7 @@ note "screens at first: $(running)"
 cp /tmp/up2/* /tmp/up/; sleep 50; note "after an update: $(running)"; shot 8-updated
 cp /tmp/up3/* /tmp/up/; sleep 60; note "after a broken update: $(running) $(adb exec-out run-as home.prayerclock cat shared_prefs/updates.xml | tr -d '\n ')"; shot 9-after-broken
 cp /tmp/up4/* /tmp/up/; sleep 45; note "after an update signed by someone else: $(running)"
+fi
 adb shell appops set home.prayerclock SYSTEM_ALERT_WINDOW allow
 cp /tmp/up5/* /tmp/up/; note "may install: $(adb shell appops get home.prayerclock REQUEST_INSTALL_PACKAGES | tr -d '\r\n')"; sleep 3
 js 'PAD.send({act:"update"})' 12; shot 25-allow; note "asking: $(adb shell dumpsys activity activities | grep -m1 -i ResumedActivity)"
