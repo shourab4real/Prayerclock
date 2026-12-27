@@ -62,7 +62,7 @@
   /* one drawing size, scaled to any tablet and either way up */
   function size() {
     var w = window.innerWidth, h = window.innerHeight, tall = h > w;
-    if (/^(mail|pass|c[nl]\d|cuser|cpass|aname|ame)$/.test((document.activeElement || {}).id) && Math.abs(w - size.w) < 2) return; /* the keyboard is up */
+    if (/^(mail|pass|c[nluw]\d|aname|ame)$/.test((document.activeElement || {}).id) && Math.abs(w - size.w) < 2) return; /* the keyboard is up */
     size.w = w; W = tall ? 1240 : 1920; var z = w / W; H = Math.round(h / z);
     document.body.classList.toggle('tall', tall);
     [].forEach.call(document.querySelectorAll('#stage,.sheet,#ask,#grid,.pane,#night,#lock,#voice'), function (n) { n.style.width = W + 'px'; n.style.height = H + 'px'; n.style.transform = 'scale(' + z + ')'; }); $('nav').style.transform = 'scale(' + z + ')'; $('nav').style.minWidth = W + 'px';

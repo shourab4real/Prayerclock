@@ -469,7 +469,7 @@ public class MainActivity extends Activity {
     };
     for (int i = 0; i < l.length(); i++) {
       String u = l.getJSONObject(i).getString("url");
-      if (Center.home(u)) list.add(new Feed(i, l.getJSONObject(i).optString("name", "Camera"), u, m.optString("user"), m.optString("pass"), getSharedPreferences("cameras", 0).getBoolean(u, false), w));
+      if (Center.home(u)) list.add(new Feed(i, l.getJSONObject(i).optString("name", "Camera"), u, l.getJSONObject(i).optString("user", m.optString("user")), l.getJSONObject(i).optString("pass", m.optString("pass")), getSharedPreferences("cameras", 0).getBoolean(u, false), w));
     }
     center.set(list, pop);
     if (front) center.run(true);
@@ -477,21 +477,34 @@ public class MainActivity extends Activity {
     pushCameras();
   }
 
-  private Hunt hunt;
+  private final Map<String, Hunt> hunts = new HashMap<>(); // one for each base station
   private SharedPreferences cams() { return getSharedPreferences("cameras", 0); }
+  private static String host(String url) { return String.valueOf(Uri.parse(url).getHost()); }
   /** While a camera has never sent a picture, look for the name its base station gives it. */
   private void hunt(boolean on) {
-    if (hunt != null) { hunt.end(); hunt = null; }
-    Feed f = on ? strange() : null;
-    if (f == null) return;
-    Hunt[] me = {null};
-    me[0] = hunt = new Hunt(f.url, f.user, f.pass, new Hunt.Found() {
-      public void path(String url) { ui.post(() -> { if (hunt != me[0]) return; for (Feed x : center.feeds) if (x.url.equals(url)) return; Feed x = strange(); if (x == null) { hunt(false); return; } android.util.Log.i("PrayerClock", "camera " + x.id + " is at " + url.replaceFirst(".*/", "")); run("window.Cams&&Cams.moved&&Cams.moved(" + x.id + "," + q(url) + ")"); }); }
-      public void nothing(int n) { ui.post(() -> { if (hunt != me[0]) return; if (strange() == null) { hunt(false); return; } for (Feed x : center.feeds) x.more = "Also looked " + n + (n == 1 ? " time" : " times") + " for live0 to live" + (Hunt.NAMES - 1) + "."; }); }
-    });
-    hunt.start();
+    for (Hunt h : hunts.values()) h.end();
+    hunts.clear();
+    if (on) for (Feed f : center.feeds) if (strange(f) && !hunts.containsKey(host(f.url))) hunt(f, host(f.url));
   }
-  private Feed strange() { for (Feed f : center.feeds) { if (f.seen > 0) cams().edit().putBoolean("seen " + f.url, true).apply(); else if (!cams().getBoolean("seen " + f.url, false)) return f; } return null; }
+  private void hunt(Feed f, String box) {
+    Hunt[] me = {null};
+    me[0] = new Hunt(f.url, f.user, f.pass, new Hunt.Found() {
+      public void path(String url) { ui.post(() -> {
+        if (hunts.get(box) != me[0]) return;
+        for (Feed x : center.feeds) if (x.url.equals(url)) return;
+        for (Feed x : center.feeds) if (host(x.url).equals(box) && strange(x)) { android.util.Log.i("PrayerClock", "camera " + x.id + " is at " + url.replaceFirst(".*/", "")); run("window.Cams&&Cams.moved&&Cams.moved(" + x.id + "," + q(url) + ")"); return; }
+      }); }
+      public void nothing(int n) { ui.post(() -> {
+        if (hunts.get(box) != me[0]) return;
+        boolean any = false;
+        for (Feed x : center.feeds) if (host(x.url).equals(box) && strange(x)) { any = true; x.more = "Also looked " + n + (n == 1 ? " time" : " times") + " for live0 to live" + (Hunt.NAMES - 1) + "."; }
+        if (!any) { me[0].end(); hunts.remove(box); }
+      }); }
+    });
+    hunts.put(box, me[0]);
+    me[0].start();
+  }
+  private boolean strange(Feed f) { if (f.seen > 0) cams().edit().putBoolean("seen " + f.url, true).apply(); return !cams().getBoolean("seen " + f.url, false); }
 
   private void pushCameras() {
     try {

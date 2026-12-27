@@ -19,7 +19,8 @@ webrtc: no
 srt: no
 authInternalUsers:
 - {user: any, permissions: [{action: publish}]}
-- {user: cam, pass: pw12345, permissions: [{action: read}]}
+- {user: cam, pass: pw12345, permissions: [{action: read, path: live0}, {action: read, path: live2}, {action: read, path: live5}]}
+- {user: cam2, pass: pw67890, permissions: [{action: read, path: live1}]}
 paths: {all_others: {}}
 Y
 /tmp/mediamtx /tmp/m.yml > "$O/mtx.txt" 2>&1 &
@@ -28,7 +29,7 @@ mkdir -p /tmp/up; (cd /tmp/up && python3 -m http.server 8000 > "$O/http.txt" 2>&
 SET=$(python3 - <<'P'
 import json,base64
 k=[{'key':n,'dev':n,'name':n,'on':i%4==0,'off':False,'url':'https://use1-wap.tplinkcloud.com/'} for i,n in enumerate(['Room light','LED','Ceiling Fan','Shelf light','Closet light','Bathroom Light','Sound system','Shower light','Bathroom Fan'])]
-c={'list':[{'name':n,'url':'rtsp://10.0.2.2:8654/live%d'%i} for i,n in enumerate(['Driveway','Backyard','Side'])],'user':'cam','pass':'pw12345','pop':'always','hide':{},'seen':{}}
+cs=[{'name':n,'url':'rtsp://10.0.2.2:8654/live%d'%i} for i,n in enumerate(['Driveway','Backyard','Side'])];cs[1].update(user='cam2',**{'pass':'pw67890'});c={'list':cs,'user':'cam','pass':'pw12345','pop':'always','hide':{},'seen':{}}
 print(base64.b64encode(json.dumps({'cams':json.dumps(c),'watch':json.dumps({'night':'off'}),'kasa':json.dumps({'id':'i','token':'T','list':k})}).encode()).decode())
 P
 )
@@ -42,6 +43,7 @@ sw() { adb shell input swipe $((W*$1/100)) $((H*$2/100)) $((W*$3/100)) $((H*$4/1
 js() { adb shell "am start -n home.prayerclock/.MainActivity --es js '$1'" > /dev/null; sleep ${2:-2}; }
 F='document.body.dataset.face+" "+faces.style.transform+" "+innerWidth+"x"+innerHeight'
 sw 80 10 20 10 1500; js "$F"; sw 80 85 20 85 400; js "$F"; js 'fire.pause();document.body.classList.add("plain");1'; sw 80 10 20 10 1500; js "$F"; sw 80 85 20 85 300; js "$F"; js 'fire.play();document.body.classList.remove("plain");var t=[],q=performance.now();window.gaps=t;requestAnimationFrame(function f(x){t.push(Math.round(x-q));q=x;if(t.length<400)requestAnimationFrame(f)});1' 1; for i in 1 2 3; do adb shell input swipe $((W*80/100)) $((H/10)) $((W*20/100)) $((H/10)) 200; adb shell input swipe $((W*20/100)) $((H/10)) $((W*80/100)) $((H/10)) 200; done; js 'gaps.join(" ")'
+if [ -f tools/onlycams ]; then js 'localStorage.cams'; for n in 0 1 5; do clip $n 16 libx264 & sleep 11; shot 7$n-clip; js 'Cams.list().map(function(d){return d.name+":"+d.word}).join(", ")'; sleep 9; done; js 'JSON.parse(localStorage.cams).list.map(function(c){return c.url.split("/").pop()}).join(" ")+" | "+msg.textContent'; clip 5 16 libx264 & sleep 9; shot 76-side; sleep 10; js 'Cams.open();1' 2; shot 77-form; js 'camset.querySelector(".done").click();PAD.send({act:"camOpen",i:1})' 9; shot 78-says; note "crashes: $(grep -c 'FATAL EXCEPTION' "$L")"; exit 0; fi
 if [ -f tools/onlyvoice ]; then js 'batt.textContent+" "+batt.className'; js 'Faces.to("dial")' 3; shot 60-battery; clip 0 14 libx264 & sleep 9; shot 61-camera-pops; sleep 14; js 'PAD.send({act:"camOpen",i:1})' 9; shot 62-camera-says; adb shell input keyevent 4; sleep 2; . tools/voice.sh; exit 0; fi
 if [ -f tools/onlyathan ]; then . tools/new.sh; touch tools/onlyupdate; fi
 if [ -f tools/onlynew ]; then . tools/new.sh; clip 0 12 libx264 & sleep 7; shot 48-camera; sleep 9; touch tools/onlyupdate; fi
