@@ -62,7 +62,7 @@
   /* one drawing size, scaled to any tablet and either way up */
   function size() {
     var w = window.innerWidth, h = window.innerHeight, tall = h > w;
-    if (/^(mail|pass|c[nl]\d|cuser|cpass)$/.test((document.activeElement || {}).id) && Math.abs(w - size.w) < 2) return; /* the keyboard is up */
+    if (/^(mail|pass|c[nl]\d|cuser|cpass|aname|ame)$/.test((document.activeElement || {}).id) && Math.abs(w - size.w) < 2) return; /* the keyboard is up */
     size.w = w; W = tall ? 1240 : 1920; var z = w / W; H = Math.round(h / z);
     document.body.classList.toggle('tall', tall);
     [].forEach.call(document.querySelectorAll('#stage,.sheet,#ask,#grid,.pane,#night,#lock,#voice'), function (n) { n.style.width = W + 'px'; n.style.height = H + 'px'; n.style.transform = 'scale(' + z + ')'; }); $('nav').style.transform = 'scale(' + z + ')'; $('nav').style.minWidth = W + 'px';
@@ -226,6 +226,7 @@
     else if (no.cams) R.push(['Eufy cameras button', 'Show it again', function () { setNo('cams', false); drawSwitches(); }]);
     if (Home.state()) R.push(['Apple Home', Home.state() === 'ok' ? Home.all().length + ' switches' : Home.state(), function () { if (Home.state() !== 'ok') PAD.send({ act: 'settings' }); else Home.refresh(); }]);
     Home.all().forEach(shows);
+    Voice.rows(esc).forEach(function (r) { R.push(r); });
     Watch.rows().forEach(function (r) { R.push(r); });
     R.push(['Pin the clock, so nothing else opens', PAD.pinned ? 'On. Tap to unpin' : 'Off. Tap to pin', function () { PAD.send({ act: 'pin' }); }], ['PIN for Settings and unpinning', PAD.code ? 'Change' : 'Choose one', function () { Lock.make(false); }], ['Open the clock by itself', 'Set up', function () { PAD.send({ act: 'home' }); }], ['Version ' + (PAD.version || ''), 'Check for update', function () { say('Looking for an update…'); PAD.send({ act: 'update' }); }]);
     Faces.rows().forEach(function (r) { R.push(r); });
@@ -254,7 +255,7 @@
   PAD.pin = function (on, code) { if (PAD.pinned === on && PAD.code === code) return; PAD.pinned = on; PAD.code = code; document.body.classList.toggle('pinned', on); if (on && open && !Lock.fresh()) $('settings').querySelector('.done').click(); if (open) rows(); Faces.redo(); drawSwitches(); PAD.send({ act: 'cal' }); };
   document.body.classList.toggle('pinned', !!PAD.pinned);
   Alarms.start({ say: say, draw: drawSwitches });
-  Voice.start({ tiles: mine, place: function () { return (CITIES[cfg.city] || CITIES[0])[0]; }, set: function (d, on, done) { d.busy = true; drawSwitches(); svc(d).set(d, on, function (e) { d.busy = false; drawSwitches(); done(e); }, true); } });
+  Voice.start({ tiles: mine, say: say, closed: function () { size(); if (open) rows(); }, place: function () { return (CITIES[cfg.city] || CITIES[0])[0]; }, set: function (d, on, done) { d.busy = true; drawSwitches(); svc(d).set(d, on, function (e) { d.busy = false; drawSwitches(); done(e); }, true); } });
   var tick = 0;
   setInterval(function () { if (++tick % 3) refresh(); else keepUp(); }, 100000);
   keepUp(); setInterval(draw, 1000);

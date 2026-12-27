@@ -166,6 +166,13 @@ public class MainActivity extends Activity {
         hints = m.optJSONArray("hints");
         if (checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) == android.content.pm.PackageManager.PERMISSION_GRANTED) voice.listen(hints); else ask(android.Manifest.permission.RECORD_AUDIO, 3);
         break;
+      case "waitName":
+        waits = m.optBoolean("on");
+        names = m.optJSONArray("names");
+        if (waits && m.optBoolean("ask") && checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) != android.content.pm.PackageManager.PERMISSION_GRANTED) { ask(android.Manifest.permission.RECORD_AUDIO, 4); break; }
+        voice.wait_(waits, names);
+        mayHear();
+        break;
       case "speak": voice.say(m.getString("text")); break;
       case "hush": voice.hush(); break;
       case "volume": {
@@ -242,6 +249,7 @@ public class MainActivity extends Activity {
     ringing.addView(l, full());
     root.addView(ringing, full());
     ringing.setElevation(dp(20));
+    mayHear();
     if (tubeWeb != null) tubeWeb.evaluateJavascript("(function(){var v=document.querySelector('video');if(v)v.pause()})()", null);
     dim();
     try {
@@ -271,11 +279,15 @@ public class MainActivity extends Activity {
     root.removeView(ringing);
     ringing = null;
     if (bell != null) { bell.release(); bell = null; }
+    mayHear();
     dim();
     run("Alarms.stopped(" + snooze + ")");
   }
 
-  private JSONArray hints;
+  private JSONArray hints, names;
+  private boolean waits;
+  /** It waits for its name only while the clock is showing: not behind YouTube, whose sound it would hear, and not during an alarm. */
+  private void mayHear() { voice.may(front && tube == null && ringing == null); }
   private boolean owner() { return System.currentTimeMillis() < owner; }
   private void pin(boolean on) {
     getSharedPreferences("clock-pin", 0).edit().putBoolean("on", on).commit();
@@ -331,7 +343,8 @@ public class MainActivity extends Activity {
     requestPermissions(new String[] {permission}, code);
   }
   @Override public void onRequestPermissionsResult(int code, String[] p, int[] r) {
-    if (code == 3) { if (r.length > 0 && r[0] == android.content.pm.PackageManager.PERMISSION_GRANTED) voice.listen(hints); else run("Voice.trouble('may')"); }
+    if (code == 4) { if (r.length > 0 && r[0] == android.content.pm.PackageManager.PERMISSION_GRANTED) { voice.wait_(waits, names); mayHear(); } else run("Voice.trouble('may')"); }
+    else if (code == 3) { if (r.length > 0 && r[0] == android.content.pm.PackageManager.PERMISSION_GRANTED) voice.listen(hints); else run("Voice.trouble('may')"); }
     else if (code == 1) calendar(); else photo(getResources().getDisplayMetrics().widthPixels); }
 
   private void calendar() {
@@ -466,7 +479,7 @@ public class MainActivity extends Activity {
     return t;
   }
 
-  private void covered() { run("window.Watch&&Watch.away(" + (tube != null || !onStage.isEmpty()) + ")"); }
+  private void covered() { mayHear(); run("window.Watch&&Watch.away(" + (tube != null || !onStage.isEmpty()) + ")"); }
 
   // --- YouTube's own website, inside the clock ---
 
@@ -589,8 +602,8 @@ public class MainActivity extends Activity {
     WindowInsetsController c = getWindow().getInsetsController();
     if (c != null) { c.setSystemBarsBehavior(pinned() ? WindowInsetsController.BEHAVIOR_SHOW_BARS_BY_SWIPE : WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE); c.hide(WindowInsets.Type.systemBars()); }
   }
-  @Override protected void onStart() { super.onStart(); front = true; center.run(true); run("window.PAD&&(PAD.ip=" + q(Net.address()) + ",PAD.awake&&PAD.awake())"); if (web != null) web.onResume(); ui.removeCallbacks(every); ui.postDelayed(every, 5000); ui.removeCallbacks(watchPin); ui.postDelayed(watchPin, 800); }
-  @Override protected void onStop() { super.onStop(); front = false; owner = 0; voice.hush(); run("window.Voice&&Voice.close()"); center.run(false); store.flush(); if (web != null) web.onPause(); if (tubeWeb != null) tubeWeb.onPause(); }
+  @Override protected void onStart() { super.onStart(); front = true; mayHear(); center.run(true); run("window.PAD&&(PAD.ip=" + q(Net.address()) + ",PAD.awake&&PAD.awake())"); if (web != null) web.onResume(); ui.removeCallbacks(every); ui.postDelayed(every, 5000); ui.removeCallbacks(watchPin); ui.postDelayed(watchPin, 800); }
+  @Override protected void onStop() { super.onStop(); front = false; owner = 0; voice.hush(); mayHear(); run("window.Voice&&Voice.close()"); center.run(false); store.flush(); if (web != null) web.onPause(); if (tubeWeb != null) tubeWeb.onPause(); }
   @Override protected void onResume() { super.onResume(); allowed(); if (tubeWeb != null) tubeWeb.onResume(); }
   @Override protected void onDestroy() { super.onDestroy(); voice.end(); if (bell != null) bell.release(); center.clear(); if (web != null) { web.destroy(); web = null; } if (tubeWeb != null) tubeWeb.destroy(); }
   @Override public void onConfigurationChanged(Configuration c) { super.onConfigurationChanged(c); }

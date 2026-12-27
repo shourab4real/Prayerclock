@@ -1,11 +1,18 @@
 /* Ask the clock. The tablet turns speech into words; this works out what was meant, does it, and answers. */
 var Voice = (function () {
-  var $ = function (i) { return document.getElementById(i); }, B = document.body, env = null, pending = null, gone, miss = '', busy = false;
+  var $ = function (i) { return document.getElementById(i); }, B = document.body, env = null, pending = null, gone, miss = '', first = false, tail = null, still, teach = null, busy = false;
+  /* its name, what it calls the owner, whether it waits for its name, and how the tablet hears that name */
+  var who = { name: '', me: '', on: false, as: [] }; try { var o = JSON.parse(localStorage.getItem('agent')); if (o) for (var k in o) who[k] = o[k]; } catch (e) {}
+  function keep() { try { localStorage.setItem('agent', JSON.stringify(who)); } catch (e) {} }
+  function name() { return who.name || 'Clock'; }
+  function ok() { return 'OK' + (who.me ? ', ' + who.me : '') + '. '; }
+  function waitName(ask) { PAD.send({ act: 'waitName', on: !!who.on, ask: !!ask, names: ['Hey ' + name(), name()].concat(hints()) }); }
   function hearing(v) { busy = v; B.classList.toggle('hearing', v); $('nmic').className = v ? 'on' : ''; }
   function show(h, a) { B.classList.add('talk'); $('vh').textContent = h; $('va').textContent = a; }
   function close() { clearTimeout(gone); if (busy || B.classList.contains('talk')) PAD.send({ act: 'hush' }); hearing(false); pending = null; B.classList.remove('talk'); }
-  function listen() { clearTimeout(gone); Watch.up(); hearing(true); show('', pending ? pending.ask : 'Listening…'); PAD.send({ act: 'listen', hints: hints() }); clearTimeout(gone); gone = setTimeout(close, 25000); }
-  function answer(h, a, ask) {
+  function listen() { clearTimeout(gone); if (!pending) first = true; Watch.up(); hearing(true); show('', pending ? pending.ask : name() + ' is listening…'); PAD.send({ act: 'listen', hints: hints() }); clearTimeout(gone); gone = setTimeout(close, 25000); }
+  function answer(h, a, ask, plain) {
+    if (!plain && first) { first = false; a = ok() + a; }
     hearing(false); pending = ask || null; if (ask) ask.ask = a; show(h, a); clearTimeout(gone);
     PAD.send({ act: 'speak', text: a.replace(/°/g, ' degrees').replace(/ · /g, ', ') }); gone = setTimeout(close, 15000);
   }
@@ -151,6 +158,9 @@ var Voice = (function () {
     if (/\bphotos?|pictures?\b/.test(t)) { close(); Faces.to('photo'); return true; }
     if (/\b(switches|devices|controls)\b/.test(t)) { close(); Faces.to('switch'); return true; }
     if (/\b(watch|dial)\b/.test(t)) { close(); Faces.to('dial'); return true; }
+    if (/\b(whats|what is) your name\b|\bwho are you\b/.test(t)) return answer(h, 'I am ' + name() + '.');
+    if (/\b(whats|what is) my name\b|\bwho am i\b/.test(t)) return answer(h, who.me ? 'You are ' + who.me + '.' : 'You have not told me. Add it in Settings.');
+    if (/\bcall me\b|\bchange your name\b/.test(t)) return answer(h, 'You can change the names in Settings.');
     if (/\b(help|what can you do|what can i (say|ask))\b/.test(t)) return answer(h, 'Try: turn off all the lights. When is Maghrib? Set an alarm for 6 AM. Or, show the driveway.');
     if (/^ (hi|hello|hey|salam|assalamu? ?alaikum|as salam.*|salaam.*)\b/.test(t)) return answer(h, /sala+m/.test(t) ? 'Wa alaikum assalam.' : 'Hello. What can I do?');
     return false;
@@ -159,15 +169,65 @@ var Voice = (function () {
     if (!B.classList.contains('talk')) return; L = (L || []).filter(Boolean); hearing(false); var p = pending; pending = null; miss = ''; if (!L.length) return trouble('quiet');
     /* the tablet gives a few guesses at what was said; use the first one that makes sense */
     for (var i = 0; i < L.length; i++) { var t = clean(L[i]), h = '“' + L[i] + '”'; if (p && p.go(h, t) !== false) return; if (act(h, t, L[i]) !== false) return; }
-    answer('“' + L[0] + '”', miss || 'I did not get that. I can run your switches, cameras, alarms, timers and YouTube, and tell you prayer times and the weather.');
+    answer('“' + L[0] + '”', miss || 'Sorry' + (who.me ? ', ' + who.me : '') + '. I did not get that. I can run your switches, cameras, alarms, timers and YouTube, and tell you prayer times and the weather.', null, true);
   }
   function trouble(k) {
+    if (k === 'name') { who.on = false; keep(); teach = null; if (!$('agent').hidden) shut(); return env.say('This tablet cannot wait for a name by itself yet. Update "Speech Recognition and Synthesis" in the Play Store, then turn it on again. The microphone button still works.'); }
+    if (k === 'words') return env.say('The tablet is getting its English words, to hear ' + name() + '. Give it a few minutes on Wi-Fi.');
+    if (k === 'may' && !B.classList.contains('talk')) { who.on = false; keep(); teach = null; if (!$('agent').hidden) shut(); return env.say('The microphone is not allowed yet, so it cannot hear its name. Turn it on again and choose While using the app.'); }
     if (!B.classList.contains('talk')) return; hearing(false); pending = null; clearTimeout(gone); gone = setTimeout(close, 7000);
     show('', k === 'quiet' ? 'I did not hear anything. Tap the microphone to try again.' : k === 'net' ? 'I need the internet to understand speech.' : k === 'may' ? 'The microphone is not allowed yet. Tap it again and choose While using the app.' : k === 'none' ? 'This tablet has no speech service. Install or update the Google app, then try again.' : 'Listening stopped (' + k + '). Tap the microphone to try again.');
   }
+  /* --- "Hey" and its name --- */
+  /* the bones of a word, so Noor, Nur and Nour are the same */
+  function bones(w) { return w.toLowerCase().replace(/[^a-z]/g, '').replace(/ph/g, 'f').replace(/ck|q/g, 'k').replace(/c(?=[eiy])/g, 's').replace(/c/g, 'k').replace(/z/g, 's').replace(/x/g, 'ks').replace(/wh/g, 'w').replace(/kn/g, 'n').replace(/th/g, 't').replace(/v/g, 'f').replace(/(.)\1+/g, '$1').replace(/^[aeiouhy]+/, 'a').replace(/(?!^)[aeiouhyw]/g, ''); }
+  function apart(a, b) { var p = [], i, j; for (j = 0; j <= b.length; j++) p[j] = j; for (i = 1; i <= a.length; i++) { var d = p[0]; p[0] = i; for (j = 1; j <= b.length; j++) { var t = p[j]; p[j] = Math.min(p[j] + 1, p[j - 1] + 1, d + (a[i - 1] === b[j - 1] ? 0 : 1)); d = t; } } return p[b.length]; }
+  function same(w, n) { w = w.toLowerCase(); n = n.toLowerCase().replace(/[^a-z]/g, ''); if (w === n) return true; var a = bones(w), b = bones(n); return a === b && apart(w, n) <= Math.max(1, Math.floor(n.length / 2)) || n.length > 4 && apart(w, n) <= Math.floor(n.length / 4); }
+  /* what was said after its name, or null when it was not called */
+  function called(text) {
+    var t = clean(text), i, W = t.trim().split(' ');
+    for (i = 0; i < who.as.length; i++) { var at = t.indexOf(' ' + who.as[i] + ' '); if (at >= 0) return t.slice(at + who.as[i].length + 1); }
+    for (i = 0; i < W.length - 1; i++) if (/^(hey|hay|hei|heya|hi|ay|eh)$/.test(W[i])) for (var n = 3; n; n--) if (i + n < W.length && same(W.slice(i + 1, i + 1 + n).join(''), name())) return ' ' + W.slice(i + 1 + n).join(' ') + ' ';
+    return null;
+  }
+  function commit() {
+    clearTimeout(still); var t = (tail || '').trim(); tail = null; first = true; PAD.send({ act: 'hush' });
+    if (t) return hear([t]);
+    /* only its name: answer, then listen */
+    hearing(false); var a = 'OK' + (who.me ? ', ' + who.me : '') + '.'; show('', a); first = false; pending = { ask: a, go: function () { return false; } }; clearTimeout(gone); gone = setTimeout(close, 9000); PAD.send({ act: 'speak', text: a });
+  }
+  function heard(L, end) {
+    if (teach) return learn(L, end); if (!$('agent').hidden || busy && tail === null) return;
+    var t = null; for (var i = 0; i < (L || []).length && t === null; i++) t = called(L[i]);
+    if (t === null) { if (tail !== null && end) commit(); return; } /* not its name: forgotten at once */
+    if (tail === null) { clearTimeout(gone); Watch.up(); hearing(true); }
+    var changed = tail === null || t !== tail; tail = t; show(t.trim() ? '“' + t.trim() + '”' : '', t.trim() ? '' : name() + ' is listening…');
+    if (end) return commit(); if (changed) { clearTimeout(still); still = setTimeout(commit, t.trim() ? 1300 : 1500); }
+  }
+  /* --- choosing the names, and saying "Hey ..." three times so it knows how the tablet hears it --- */
+  function open() { teach = null; $('agent').hidden = false; $('agform').hidden = false; $('teach').hidden = true; $('aname').value = who.name; $('ame').value = who.me; $('awhy').textContent = ''; }
+  function shut() { teach = null; $('aname').blur(); $('ame').blur(); $('agent').hidden = true; env.closed(); }
+  function ask3() { $('tt').textContent = 'Say “Hey ' + name() + '”' + (teach.n ? ' again' : ''); $('th').textContent = teach.n + ' of 3'; }
+  function learn(L, end) {
+    if (!end || Date.now() < teach.after) return; var w = clean(L[0] || '').trim(); if (!w || w.split(' ').length > 5) return;
+    if (called(w) === null && w.replace(/ /g, '').length > 4 && w.indexOf(' ') > 0 && who.as.indexOf(w) < 0) who.as.push(w);
+    teach.after = Date.now() + 900; if (++teach.n < 3) return ask3(); keep(); shut(); first = true; B.classList.add('talk'); answer('', 'Say “Hey ' + name() + '” any time.');
+  }
+  $('agform').onsubmit = function (e) {
+    e.preventDefault(); var n = $('aname').value.replace(/[^A-Za-z' -]/g, '').trim(), m = $('ame').value.replace(/[<>&"]/g, '').trim();
+    if (n.replace(/[^A-Za-z]/g, '').length < 3) { $('awhy').textContent = 'Use a name with at least 3 English letters.'; return; }
+    var other = n.toLowerCase() !== who.name.toLowerCase(); who.name = n; who.me = m; if (other) who.as = []; var was = who.on; who.on = other || was; keep();
+    if (!other) { shut(); if (was) waitName(false); return env.say('Saved.'); }
+    $('aname').blur(); $('ame').blur(); $('agform').hidden = true; $('teach').hidden = false; teach = { n: 0, after: 0 }; ask3(); waitName(true);
+  };
+  $('tskip').onclick = function () { shut(); env.say('Say “Hey ' + name() + '” any time.'); };
+  $('agent').querySelector('.done').onclick = shut;
+  function rows(esc) {
+    return [['Assistant’s name', esc(name()), open], ['What it calls you', esc(who.me || 'Not set'), open], ['Wait for “Hey ' + esc(name()) + '”', who.on ? 'On' : 'Off', function () { who.on = !who.on; keep(); waitName(true); }]];
+  }
   $('nmic').onclick = function () { if (busy) return close(); pending = null; listen(); };
   $('voice').onclick = close;
-  return { start: function (e) { env = e; }, hear: hear, trouble: trouble, close: close, clean: clean,
-    ready: function () { if (busy && !pending) show('', 'Listening…'); }, part: function (L) { if (busy && L[0]) show('“' + L[0] + '”', ''); },
-    spoken: function () { if (!B.classList.contains('talk') || busy) return; if (pending) return listen(); clearTimeout(gone); gone = setTimeout(close, 3500); } };
+  return { start: function (e) { env = e; if (who.on) waitName(false); }, hear: hear, heard: heard, trouble: trouble, rows: rows, open: open, called: called, close: close, clean: clean,
+    ready: function () { if (busy && !pending) show('', name() + ' is listening…'); }, part: function (L) { if (busy && L[0]) show('“' + L[0] + '”', ''); },
+    spoken: function () { if (!B.classList.contains('talk') || busy) return; if (pending) { listen(); return; } clearTimeout(gone); gone = setTimeout(close, 3500); } };
 })();

@@ -7,6 +7,7 @@ var Nav = (function () {
     if (has('talk')) Voice.close();
     else if (!$('lock').hidden) $('kc').click();
     else if (!$('ask').hidden) $('keep').click();
+    else if (!$('agent').hidden) $('agent').querySelector('.done').click();
     else if (!$('camset').hidden) $('camset').querySelector('.done').click();
     else if (!$('login').hidden) $('login').querySelector('.done').click();
     else if (!$('settings').hidden) $('settings').querySelector('.done').click();

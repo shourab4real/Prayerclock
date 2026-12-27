@@ -142,6 +142,7 @@ html,body{color:#ffc266}
 #nav.bar{pointer-events:auto;background:#210f08;border-top:2px solid #4a2411;padding-top:14px}
 
 /* asking the clock */
+#agent{background:#221008;color:#ffc266;width:auto;height:auto;left:0;top:0;padding:50px 80px}#agent p{font-size:34px;line-height:46px;color:#e0944a;margin:26px 0}#agent #awhy{color:#ffb347}.agf{display:flex;gap:40px;max-width:1500px}.agf label{flex:1;font-size:36px}#agent input{display:block;width:100%;box-sizing:border-box;height:104px;margin-top:10px;padding:0 28px;font:700 46px Mulish,sans-serif;color:#ffd67f;background:#150904;border:4px solid #8f4d1d;border-radius:16px;outline:0;-webkit-user-select:text;user-select:text}#agent input:focus{border-color:#ffb347}#agent #asave{color:#ffe39a;background:#6a2f0c;border-color:#ffb347}#teach{text-align:center;padding-top:60px}#agent #tskip{margin:30px auto 0}#agent #tt{font-size:64px;line-height:80px;font-weight:700;color:#ffd67f}
 #nmic.on{background:#ff8a26;border-color:#ffe39a}#nmic.on svg{stroke:#3a1204}
 #voice{position:absolute;left:0;top:0;transform-origin:0 0;z-index:6;pointer-events:none;display:flex;align-items:flex-end;justify-content:center;padding-bottom:120px;opacity:0;visibility:hidden;transition:opacity .18s,visibility .18s}.talk #voice{opacity:1;visibility:visible}
 #vbox{pointer-events:auto;min-width:760px;max-width:1240px;padding:34px 54px 38px;border-radius:48px;border:3px solid #c06a26;background:#221008;text-align:center}
