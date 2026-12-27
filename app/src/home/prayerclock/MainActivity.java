@@ -279,7 +279,7 @@ public class MainActivity extends Activity {
         column.addView(pane, column.getOrientation() == LinearLayout.HORIZONTAL ? new LinearLayout.LayoutParams(0, -1, 1) : new LinearLayout.LayoutParams(-1, 0, 1));
       }
       cameras.addView(column, full());
-      if (!want.isEmpty()) cameras.addView(buttons(center::close, () -> { center.close(); tube(false); run("window.Nav&&Nav.home()"); }), corner());
+      if (!want.isEmpty()) cameras.addView(buttons(center::close, () -> { center.close(); tube(false); run("window.Nav&&Nav.home()"); }), corner(14));
       if (open != null) {
         TextView e = text("Open eufy app", 18);
         e.setOnClickListener(v -> { try { open(new JSONObject("{\"name\":\"eufy\",\"apps\":[\"com.oceanwing.battery.cam\"]}")); } catch (Exception x) { /* not possible */ } });
@@ -314,9 +314,9 @@ public class MainActivity extends Activity {
     l.addView(h);
     return l;
   }
-  private FrameLayout.LayoutParams corner() {
+  private FrameLayout.LayoutParams corner(int up) {
     FrameLayout.LayoutParams p = new FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM | Gravity.START);
-    p.setMargins(dp(14), 0, 0, dp(14));
+    p.setMargins(dp(14), 0, 0, dp(up));
     return p;
   }
 
@@ -369,7 +369,7 @@ public class MainActivity extends Activity {
         @Override public void onHideCustomView() { if (tubeFull != null && tube != null) tube.removeView(tubeFull); tubeFull = null; if (back != null) back.onCustomViewHidden(); }
       });
       tube.addView(tubeWeb, full());
-      tube.addView(buttons(this::onBackPressed, () -> { tube(false); run("window.Nav&&Nav.home()"); }), corner());
+      tube.addView(buttons(this::onBackPressed, () -> { tube(false); run("window.Nav&&Nav.home()"); }), corner(62));
       root.addView(tube, full());
       tubeWeb.loadUrl("https://www.youtube.com");
     }
