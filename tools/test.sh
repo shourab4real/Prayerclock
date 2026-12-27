@@ -46,6 +46,10 @@ sw 80 10 20 10 1500; js "$F"; sw 80 85 20 85 400; js "$F"; js 'fire.pause();docu
 js 'Faces.to("mod")' 4; shot 2-modular; js 'Faces.to("switch")' 4; shot 3-switches
 adb shell input tap $((W/2)) $((H/2)); sleep 3; shot 4-tapped; js "$F"
 js 'var t=[],n=0,q=performance.now();requestAnimationFrame(function f(x){t.push(x-q);q=x;if(++n<120)requestAnimationFrame(f);else window.fps=t.slice(5).reduce(function(a,b){return a+b})/115});1' 12; js 'window.fps'
+js 'Nav.home();1' 3; adb shell input keyevent 4; sleep 1
+js 'Faces.to("weather")' 3; js 'Faces.to("switch")' 3; shot 19-nav; js 'nback.click();1' 3; js 'document.body.dataset.face'; js 'Faces.settings();1' 1; shot 20-nav-settings; js 'nback.click();1' 1; js 'settings.hidden+" "+document.body.dataset.face'; js 'nhome.click();1' 3; js 'document.body.dataset.face'
+js 'PAD.send({act:"youtube"})' 12; shot 21-nav-youtube; adb shell input tap $((W*13/100)) $((H*96/100)); sleep 3; shot 22-nav-home
+[ -f tools/quick ] && exit 0
 sudo iptables -t nat -A OUTPUT -p tcp -d 127.0.0.1 --dport 554 -j REDIRECT --to-ports 8654
 js 'Cams.open();cfind.click();1' 16; js 'cl0.value+" | "+cwhy.textContent'; shot 18-find; js 'camset.querySelector(".done").click();1'
 [ -f tools/quick ] && exit 0

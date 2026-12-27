@@ -65,7 +65,7 @@
     if (/^(mail|pass|c[nl]\d|cuser|cpass)$/.test((document.activeElement || {}).id) && Math.abs(w - size.w) < 2) return; /* the keyboard is up */
     size.w = w; W = tall ? 1240 : 1920; var z = w / W; H = Math.round(h / z);
     document.body.classList.toggle('tall', tall);
-    [].forEach.call(document.querySelectorAll('#stage,.sheet,#ask,#grid,.pane,#night'), function (n) { n.style.width = W + 'px'; n.style.height = H + 'px'; n.style.transform = 'scale(' + z + ')'; });
+    [].forEach.call(document.querySelectorAll('#stage,.sheet,#ask,#grid,.pane,#night'), function (n) { n.style.width = W + 'px'; n.style.height = H + 'px'; n.style.transform = 'scale(' + z + ')'; }); $('nav').style.transform = 'scale(' + z + ')'; $('nav').style.minWidth = W + 'px';
     sizeClock(); Faces.size(W, H); Bubbles.size(W, H - 40); drawSwitches();
   }
   window.addEventListener('resize', size);

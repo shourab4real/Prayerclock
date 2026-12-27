@@ -279,6 +279,7 @@ public class MainActivity extends Activity {
         column.addView(pane, column.getOrientation() == LinearLayout.HORIZONTAL ? new LinearLayout.LayoutParams(0, -1, 1) : new LinearLayout.LayoutParams(-1, 0, 1));
       }
       cameras.addView(column, full());
+      if (!want.isEmpty()) cameras.addView(buttons(center::close, () -> { center.close(); tube(false); run("window.Nav&&Nav.home()"); }), corner());
       if (open != null) {
         TextView e = text("Open eufy app", 18);
         e.setOnClickListener(v -> { try { open(new JSONObject("{\"name\":\"eufy\",\"apps\":[\"com.oceanwing.battery.cam\"]}")); } catch (Exception x) { /* not possible */ } });
@@ -299,6 +300,24 @@ public class MainActivity extends Activity {
           : f.look == Feed.Look.offline ? "The camera is not answering.\nCheck that this tablet is on the same Wi-Fi." : f.look == Feed.Look.connecting ? "Connecting…" : "Waiting for video.\nThis camera may only send it when it sees something move.");
     }
     if (was == want.isEmpty()) { dim(); covered(); }
+  }
+
+  /** Back and Home, in the same corner as on the clock's own pages. */
+  private View buttons(Runnable back, Runnable home) {
+    LinearLayout l = new LinearLayout(this);
+    TextView b = text("\u2039  Back", 18), h = text("Home", 18);
+    b.setOnClickListener(v -> back.run());
+    h.setOnClickListener(v -> home.run());
+    LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-2, -2);
+    p.setMarginEnd(dp(10));
+    l.addView(b, p);
+    l.addView(h);
+    return l;
+  }
+  private FrameLayout.LayoutParams corner() {
+    FrameLayout.LayoutParams p = new FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM | Gravity.START);
+    p.setMargins(dp(14), 0, 0, dp(14));
+    return p;
   }
 
   private TextView text(String s, int size) {
@@ -350,11 +369,7 @@ public class MainActivity extends Activity {
         @Override public void onHideCustomView() { if (tubeFull != null && tube != null) tube.removeView(tubeFull); tubeFull = null; if (back != null) back.onCustomViewHidden(); }
       });
       tube.addView(tubeWeb, full());
-      TextView c = text("Clock", 18);
-      c.setOnClickListener(v -> tube(false));
-      FrameLayout.LayoutParams p = new FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM | Gravity.START);
-      p.setMargins(dp(14), 0, 0, dp(14));
-      tube.addView(c, p);
+      tube.addView(buttons(this::onBackPressed, () -> { tube(false); run("window.Nav&&Nav.home()"); }), corner());
       root.addView(tube, full());
       tubeWeb.loadUrl("https://www.youtube.com");
     }
@@ -396,7 +411,7 @@ public class MainActivity extends Activity {
         Intent ask = i.getParcelableExtra(Intent.EXTRA_INTENT);
         if (ask != null) startActivity(ask);
       } else android.util.Log.w("PrayerClock", "install " + i.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE));
-    } else if (Intent.ACTION_MAIN.equals(i.getAction()) && i.hasCategory(Intent.CATEGORY_HOME)) { tube(false); center.close(); run("window.Faces&&Faces.close()"); }
+    } else if (Intent.ACTION_MAIN.equals(i.getAction()) && i.hasCategory(Intent.CATEGORY_HOME)) { tube(false); center.close(); run("window.Nav&&Nav.home()"); }
   }
 
   // --- the screen ---
@@ -421,6 +436,9 @@ public class MainActivity extends Activity {
   @Override protected void onDestroy() { super.onDestroy(); center.clear(); if (web != null) { web.destroy(); web = null; } if (tubeWeb != null) tubeWeb.destroy(); }
   @Override public void onConfigurationChanged(Configuration c) { super.onConfigurationChanged(c); }
   @Override @SuppressWarnings("deprecation") public void onBackPressed() {
-    if (tubeWeb != null) { if (tubeWeb.canGoBack()) tubeWeb.goBack(); else tube(false); } else if (!onStage.isEmpty()) center.close(); else run("window.Faces&&Faces.close()");
+    if (!onStage.isEmpty()) center.close();
+    else if (tubeFull != null) tubeFull.post(() -> { if (tubeWeb != null) tubeWeb.evaluateJavascript("document.exitFullscreen&&document.exitFullscreen()", null); });
+    else if (tubeWeb != null) { if (tubeWeb.canGoBack()) tubeWeb.goBack(); else tube(false); }
+    else run("window.Nav&&Nav.back()");
   }
 }

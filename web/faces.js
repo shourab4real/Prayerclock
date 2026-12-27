@@ -30,7 +30,7 @@ var Faces = (function () {
     if (i !== at) { at = i; show(); clearTimeout(settle); settle = setTimeout(entered, 250); }
   });
   function entered() {
-    off.last = here(); keep(); Watch.face(here());
+    off.last = here(); keep(); Watch.face(here()); Nav.seen(here());
     if (here() === 'switch' && env) env.look();
     if (here() === 'weather') weather();
     if (here() === 'cal') PAD.send({ act: 'cal' });
