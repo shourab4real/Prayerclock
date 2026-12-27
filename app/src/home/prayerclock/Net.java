@@ -78,6 +78,36 @@ final class Net {
     return o.toByteArray();
   }
 
+  /** Everything on the home Wi-Fi that answers like a camera system, such as a HomeBase with NAS (RTSP) turned on. */
+  static List<String> cameras() {
+    String me = address();
+    List<String> found = Collections.synchronizedList(new ArrayList<>());
+    if (me.isEmpty()) return found;
+    String front = me.substring(0, me.lastIndexOf('.') + 1);
+    ExecutorService many = Executors.newFixedThreadPool(48);
+    for (int i = 1; i < 255; i++) {
+      String host = front + i;
+      if (host.equals(me)) continue;
+      many.execute(() -> {
+        try (Socket s = new Socket()) {
+          s.connect(new InetSocketAddress(host, 554), 1200);
+          s.setSoTimeout(2500);
+          s.getOutputStream().write(("OPTIONS rtsp://" + host + "/live0 RTSP/1.0\r\nCSeq: 1\r\nUser-Agent: PrayerClock\r\n\r\n").getBytes("UTF-8"));
+          byte[] b = new byte[5];
+          int n = 0;
+          for (int k; n < 5 && (k = s.getInputStream().read(b, n, 5 - n)) > 0; ) n += k;
+          if (n == 5 && new String(b, "UTF-8").equals("RTSP/")) found.add(host);
+        } catch (Exception e) { /* nothing there */ }
+      });
+    }
+    many.shutdown();
+    try { many.awaitTermination(25, TimeUnit.SECONDS); } catch (InterruptedException e) { /* what was found so far */ }
+    many.shutdownNow();
+    List<String> out = new ArrayList<>(found);
+    out.sort(Comparator.comparingInt(h -> Integer.parseInt(h.substring(h.lastIndexOf('.') + 1))));
+    return out;
+  }
+
   /** This tablet's address on the Wi-Fi. */
   static String address() {
     String found = "";

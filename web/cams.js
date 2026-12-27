@@ -42,11 +42,19 @@ var Cams = (function () {
     return { user: user, pass: pass, list: out.map(function (u, i) { return { name: f.names[i].trim() || 'Camera ' + (i + 1), url: u }; }) };
   }
   function open() {
-    $('camset').hidden = false; $('cwhy').textContent = ''; $('cuser').value = s.user; $('cpass').value = s.pass; $('cpass').type = 'password'; $('cshow').textContent = 'Show password';
+    hosts = []; $('camset').hidden = false; $('cwhy').textContent = ''; $('cuser').value = s.user; $('cpass').value = s.pass; $('cpass').type = 'password'; $('cshow').textContent = 'Show password';
     for (var i = 0; i < N; i++) { var c = s.list[i]; $('cn' + i).value = c ? c.name : ''; $('cl' + i).value = c ? c.url : ''; }
   }
   function close() { [].forEach.call($('camset').querySelectorAll('input'), function (n) { n.blur(); }); $('cpass').value = ''; $('camset').hidden = true; if (env) env.closed(); }
   $('camset').querySelector('.done').onclick = close;
+  /* the app looks on the Wi-Fi for a HomeBase; another tap tries the next one if there are several */
+  var hosts = [], turn = 0, late;
+  function use() { $('cl0').value = 'rtsp://' + hosts[turn] + '/live0'; $('cl1').value = $('cl2').value = ''; $('cwhy').textContent = 'Found ' + hosts[turn] + (hosts.length > 1 ? ' (' + (turn + 1) + ' of ' + hosts.length + '; tap again for the next one)' : '') + '. Now type the user name and password from the NAS (RTSP) page, then tap Connect.'; }
+  $('cfind').onclick = function () {
+    if (hosts.length > 1) { turn = (turn + 1) % hosts.length; return use(); }
+    $('cwhy').textContent = 'Looking on your Wi-Fi. This takes about 10 seconds.'; clearTimeout(late); late = setTimeout(function () { found([]); }, 35000); PAD.send({ act: 'camFind' });
+  };
+  function found(L) { clearTimeout(late); hosts = L || []; turn = 0; if (hosts.length) use(); else $('cwhy').textContent = 'No cameras answered. In the eufy app, make sure NAS (RTSP) is turned on, and that this tablet is on the same Wi-Fi as the HomeBase. Then tap Find my cameras again.'; }
   $('cshow').onclick = function () { var on = $('cpass').type === 'password'; $('cpass').type = on ? 'text' : 'password'; $('cshow').textContent = on ? 'Hide password' : 'Show password'; };
   $('camform').onsubmit = function (e) {
     e.preventDefault(); var f = { links: [], names: [], user: $('cuser').value, pass: $('cpass').value };
@@ -55,7 +63,7 @@ var Cams = (function () {
     s.list = p.list; s.user = p.user; s.pass = p.pass; s.seen = {}; look = {}; save(); close(); env.draw(); env.say('Connecting to ' + s.list.length + ' cameras. Walk past one to test it.');
   };
   return {
-    start: function (e) { env = e; send(); }, ready: ready, all: all, list: function () { return all().filter(function (d) { return !hidden(d); }); }, hidden: hidden, tap: tap, open: open, plan: plan,
+    found: found, start: function (e) { env = e; send(); }, ready: ready, all: all, list: function () { return all().filter(function (d) { return !hidden(d); }); }, hidden: hidden, tap: tap, open: open, plan: plan,
     hide: function (d) { s.hide[d.key] = !hidden(d); save(); },
     push: function (L) { look = {}; (L || []).forEach(function (c) { look[c.id] = c.look; if (/^(live|moving)$/.test(c.look) && !s.seen[c.id]) { s.seen[c.id] = 1; keep(); } }); if (env) env.draw(); },
     out: function () { s = { list: [], user: '', pass: '', pop: s.pop, hide: {}, seen: {} }; look = {}; save(); },

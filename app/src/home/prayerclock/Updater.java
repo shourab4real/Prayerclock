@@ -91,12 +91,16 @@ final class Updater {
   // --- looking for something newer ---
 
   /** Returns "web" when new screens are ready, "app" when the app is being installed, "" when up to date, or a problem to show. */
-  synchronized String check() {
+  synchronized String check(boolean asked) {
     try {
       byte[] m = get("manifest.json", 100_000), sig = get("manifest.sig", 10_000);
       if (!signed(m, sig)) return "The update was not signed by you, so it was not used.";
       JSONObject j = new JSONObject(new String(m, StandardCharsets.UTF_8));
       if (j.getInt("app") > appVersion) {
+        /* if Android needs a tap for this one, do not ask for it again and again */
+        String tried = j.getInt("app") + " ";
+        if (!asked && prefs.getString("tried", "").equals(tried) && System.currentTimeMillis() - prefs.getLong("triedAt", 0) < 12 * 3600_000L) return "";
+        prefs.edit().putString("tried", tried).putLong("triedAt", System.currentTimeMillis()).commit();
         byte[] apk = get("PrayerClock.apk", 300_000_000);
         if (!sha(apk).equals(j.getString("apkSha"))) return "The update did not arrive whole. It will try again.";
         install(apk);
