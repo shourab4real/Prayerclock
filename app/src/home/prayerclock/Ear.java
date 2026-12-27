@@ -16,6 +16,7 @@ import java.util.concurrent.LinkedBlockingQueue;
 final class Ear extends Thread {
   interface Heard { void speech(ParcelFileDescriptor sound); }
   static final int RATE = 16000, STEP = 320; // 20 ms
+  private static InputStream playing;
   static File pretend; // only in the test build: sound to use instead of the microphone
   private static final byte[] END = new byte[0];
   private final Heard heard;
@@ -31,7 +32,7 @@ final class Ear extends Thread {
     InputStream file = null;
     LinkedBlockingQueue<byte[]> out = null;
     try {
-      if (pretend != null) file = new FileInputStream(pretend);
+      if (pretend != null) { if (playing == null) playing = new FileInputStream(pretend); file = playing; }
       else {
         mic = new AudioRecord(MediaRecorder.AudioSource.VOICE_RECOGNITION, RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT, Math.max(RATE, AudioRecord.getMinBufferSize(RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT) * 4));
         mic.startRecording();
@@ -76,7 +77,6 @@ final class Ear extends Thread {
     } catch (Exception e) { failed = true; android.util.Log.w("PrayerClock", "ear", e); } finally {
       if (out != null) out.add(END);
       if (mic != null) try { mic.release(); } catch (Exception e) { /* gone */ }
-      if (file != null) try { file.close(); } catch (Exception e) { /* gone */ }
     }
   }
 }

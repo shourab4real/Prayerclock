@@ -217,7 +217,7 @@ var Voice = (function () {
     if (t === null) { if (tail !== null && end) commit(true); return; } /* not its name: forgotten at once */
     if (tail === null) { clearTimeout(gone); Watch.up(); hearing(true); }
     var changed = tail === null || t !== tail; tail = t; show(t.trim() ? '“' + t.trim() + '”' : '', t.trim() ? '' : name() + ' is listening…');
-    if (end) return commit(true); if (changed) { clearTimeout(still); still = setTimeout(commit, t.trim() ? 1800 : 1500); }
+    if (end) return commit(true); if (changed) { clearTimeout(still); still = setTimeout(commit, t.trim() ? 1000 : 1200); }
   }
   /* --- choosing the names, and saying "Hey ..." three times so it knows how the tablet hears it --- */
   function open() { teach = null; $('agent').hidden = false; $('agform').hidden = false; $('teach').hidden = true; $('aname').value = who.name; $('ame').value = who.me; $('awhy').textContent = ''; }
