@@ -16,7 +16,7 @@ final class Center {
   private List<Feed> shown = new ArrayList<>();
   private Feed opened;
   private String pop = "always";
-  private boolean night, covered;
+  private boolean night, covered, byHand;
 
   Center(Stage s) { stage = s; }
 
@@ -33,7 +33,7 @@ final class Center {
   void night(boolean on) { night = on; sort(); }
   void covered(boolean on) { covered = on; sort(); }
   void open(int id) { for (Feed f : feeds) if (f.id == id) opened = f; sort(); }
-  void close() { for (Feed f : feeds) if (f.look == Feed.Look.moving) closed.add(f.id); since.clear(); opened = null; sort(); }
+  void close() { for (Feed f : feeds) if (f.look == Feed.Look.moving) closed.add(f.id); for (Feed f : feeds) f.watch(false, false); since.clear(); opened = null; sort(); }
   void changed(Feed f) { if (f.look != Feed.Look.moving) closed.remove(f.id); else if (!closed.contains(f.id)) since.put(f.id, System.currentTimeMillis()); sort(); }
   void run(boolean on) { if (!on) { opened = null; since.clear(); } for (Feed f : feeds) if (on) f.start(); else f.stop(); sort(); }
 
@@ -46,7 +46,8 @@ final class Center {
     if (next != Long.MAX_VALUE) stage.later(Math.max(50, next + 20));
     boolean same = want.equals(shown);
     shown = want;
-    if (!same || opened != null) stage.shown(want, opened);
+    if (!same || opened != null || byHand) stage.shown(want, opened);
+    byHand = opened != null;
   }
 
   private boolean stays(Feed f, long now) {
