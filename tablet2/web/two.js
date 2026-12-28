@@ -53,11 +53,13 @@
     });
     for (var k in tiles) if (!keys[k]) { tiles[k].remove(); delete tiles[k]; }
     $('empty').hidden = !!L.length || Kasa.ready() || Dreo.ready();
+    /* a sign-in that ended by itself: say so, and where to tap */
+    var over = !Kasa.ready() && Kasa.all().length ? 'Kasa' : !Dreo.ready() && Dreo.all().length ? 'Dreo' : ''; $('again').hidden = !over; $('again').textContent = over ? 'Your ' + over + ' sign-in has ended. Tap here to sign in again.' : '';
     if (!L.length && $('empty').hidden && !shownNone) { shownNone = true; say('No switches to show. Hold a finger on the screen for Settings.'); }
   }
   var shownNone = false;
   window.addEventListener('resize', function () { if (document.activeElement && document.activeElement.tagName === 'INPUT' && Math.abs(window.innerWidth - W) < 2) return; if (drag) end(false); draw(); });
-  if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () { for (var k in tiles) fit(tiles[k].lastChild); });
+  if (document.fonts) Promise.all([document.fonts.load('700 38px Mulish'), document.fonts.load('500 20px Mulish')]).then(function () { for (var k in tiles) fit(tiles[k].lastChild); });
 
   /* --- on and off --- */
   var sure = null, sureAt = 0;
@@ -160,6 +162,7 @@
   $('pass').addEventListener('input', count);
   $('show').onclick = function () { reveal($('pass').type === 'password'); };
   $('login').querySelector('.done').onclick = closeLogin;
+  $('again').onclick = function () { openLogin(/Dreo/.test($('again').textContent) ? 'dreo' : 'kasa'); };
   $('ek').onclick = function () { openLogin('kasa'); }; $('ed').onclick = function () { openLogin('dreo'); };
   function hint(s) { say(s + (load('told', 0) ? '' : ' For Settings, hold a finger on the empty wall.')); keep('told', 1); }
   $('form').onsubmit = function (e) {

@@ -16,7 +16,9 @@ final class Net {
 
   static boolean homeAddress(int a, int b) { return a == 10 || a == 192 && b == 168 || a == 172 && b >= 16 && b <= 31; }
 
+  static boolean quiet; // only in the test build: no real services
   static boolean allowed(URL u) {
+    if (quiet) return false;
     String h = u.getHost().toLowerCase(Locale.ROOT);
     if (u.getProtocol().equals("https")) {
       for (String a : ALLOWED) if (h.equals(a) || h.endsWith("." + a)) return true;

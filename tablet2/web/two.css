@@ -50,3 +50,4 @@ input:focus{border-color:#ffe0a0}
 #kp{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:16px}#kp b{height:58px;line-height:58px;border-radius:14px;background:#5a3420;font-size:26px}#kp b.w{font-size:19px}#kp b:active{background:#8a5230}
 #msg{position:absolute;z-index:30;left:50%;top:22px;transform:translateX(-50%);max-width:88%;padding:12px 24px;border-radius:16px;background:#1d0d05;border:2px solid #ffb347;font-weight:700;text-align:center;opacity:0;transition:opacity .2s;pointer-events:none}
 #low{position:absolute;right:16px;top:12px;font-weight:700;color:#ffb347;z-index:3;text-shadow:0 1px 4px #000;pointer-events:none}
+#again{position:absolute;z-index:4;left:50%;bottom:18px;transform:translateX(-50%);max-width:92%;background:#ffb347;border-color:#ffe0a0;color:#2b1206}

@@ -65,7 +65,7 @@ public class MainActivity extends Activity {
   private void testing() {
     try {
       String set = getIntent().getStringExtra("set"), from = getIntent().getStringExtra("from");
-      if (from != null) { Updater.from = from; gap = 15_000; }
+      if (from != null) { Updater.from = from; gap = 15_000; Net.quiet = true; }
       if (set == null) return;
       JSONObject o = new JSONObject(new String(Base64.getDecoder().decode(set), "UTF-8"));
       for (Iterator<String> i = o.keys(); i.hasNext(); ) { String k = i.next(); store.put(k, o.getString(k)); }
