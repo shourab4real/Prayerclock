@@ -6,7 +6,7 @@ import java.util.*;
 final class Center {
   interface Stage { void shown(List<Feed> feeds, Feed opened); void later(long ms); }
 
-  static long STAY = 30_000; // a camera stays on the screen at least this long, also when its video is shorter
+  static long STAY = 15_000; // a camera stays on the screen at least this long, also when its video is shorter
   static final long EMPTY = 8_000; // but not when no picture came at all
   private final Map<Integer, Long> since = new HashMap<>(); // when each camera on the screen last began to see something
 

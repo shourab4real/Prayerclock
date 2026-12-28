@@ -17,7 +17,7 @@ final class Feed implements Runnable {
 
   // --- the full live video, straight from the HomeBase (Box.java); the camera's own signal above only says that something moves ---
 
-  static long FULL = 30_000, MOST = 90_000, BY_HAND = 300_000; // at least this long on the screen, at most, and at most when opened by hand
+  static long FULL = 15_000, WAKE = 27_000, BY_HAND = 300_000; // this long on the screen, at most this long to wake up, and at most when opened by hand
   private static final long REST = 8_000; // the box may send its signal for our own watching too, which is not motion
   interface Secrets { String find(Box.Cam c, int id, boolean newer, boolean anew) throws Exception; }
   static Secrets keys;
@@ -26,24 +26,10 @@ final class Feed implements Runnable {
   private volatile boolean full;
   volatile boolean timeUp;
   private boolean hand;
-  private int turns, fullBytes;
-  private long watchBegan, fullBegan, fullTick;
+  private int turns;
+  private long watchBegan, fullBegan;
   private volatile long restUntil;
   private volatile String eyeSays = "";
-  private Stir stir;
-
-  /** Whether something still moves: a moving picture takes clearly more bytes than the stillest second so far. */
-  static final class Stir {
-    private int n, calm = Integer.MAX_VALUE, left;
-    boolean moving;
-    void second(int bytes) {
-      if (++n <= 2) return; // the first seconds are not whole
-      calm = Math.min(calm, bytes);
-      left = bytes > calm * 1.8 + 8000 ? 4 : Math.max(0, left - 1);
-      moving = left > 0;
-    }
-  }
-
   boolean watching() { return box != null; }
   String eyeSays() { return eyeSays; }
 
@@ -57,7 +43,6 @@ final class Feed implements Runnable {
     } else { timeUp = false; if (box != null) enough(); }
   }
   private void begin() {
-    stir = new Stir(); fullBytes = 0; fullTick = now();
     Box[] me = {null};
     Box.Cam cam = eye;
     me[0] = new Box(cam, (id, newer, anew) -> keys == null ? "" : keys.find(cam, id, newer, anew), new Box.Out() {
@@ -75,7 +60,7 @@ final class Feed implements Runnable {
     synchronized (lock) { recent.clear(); }
   }
   private void whole(Box from, Rtsp.Frame f) {
-    boolean first, over = false;
+    boolean first;
     synchronized (this) {
       if (box != from) return;
       first = !full;
@@ -88,23 +73,25 @@ final class Feed implements Runnable {
         if (recent.size() < 400) recent.add(f);
         if (screen != null) screen.frame(f);
       }
-      if (!f.key) fullBytes += f.bytes();
-      long t = now();
-      if (t - fullTick >= 1000) {
-        fullTick = t; stir.second(fullBytes); fullBytes = 0;
-        long on = t - fullBegan;
-        over = hand ? on > BY_HAND : on > MOST || on > FULL && !stir.moving;
-        if (over) { wrote("live: shown for " + on / 1000 + " s"); timeUp = hand; enough(); }
-      }
     }
-    if (over) shows(Look.noVideo); else if (first) shows(hand ? Look.live : Look.moving);
+    if (first) shows(hand ? Look.live : Look.moving);
+  }
+  /** Asked again and again, by the clock and not by the pictures, so that a picture that froze goes away too. */
+  private void late() {
+    synchronized (this) {
+      if (box == null) return;
+      long on = now() - (fullBegan > 0 ? fullBegan : watchBegan);
+      if (on < (hand ? BY_HAND : fullBegan > 0 ? FULL : WAKE)) return;
+      wrote(fullBegan > 0 ? "live: shown for " + on / 1000 + " s" : "live: the camera did not wake up"); timeUp = hand; enough();
+    }
+    shows(Look.noVideo);
   }
   private void ended(Box from, String why) {
     synchronized (this) {
       if (box != from || why.isEmpty()) return;
       eyeSays = why; wrote("live: " + why);
       /* it broke off: go on if there is still time to fill */
-      if (++turns < 4 && now() - (fullBegan > 0 ? fullBegan : watchBegan) < (hand ? BY_HAND : FULL) - 3000) { full = false; begin(); return; }
+      if (++turns < 4 && now() - (fullBegan > 0 ? fullBegan : watchBegan) < (hand ? BY_HAND : fullBegan > 0 ? FULL : WAKE) - 3000) { full = false; begin(); return; }
       timeUp = hand && fullBegan > 0;
       enough();
     }
@@ -150,6 +137,9 @@ final class Feed implements Runnable {
   private volatile long lastFrame;
   private long firstFrame, lastEver;
   private boolean fresh, wasRunning;
+  private long oldVideo = -60_000; // the last piece of video that was no motion
+  /** Our own watching keeps the camera sending for a while, in several short pieces: those are not motion either. */
+  private boolean old() { return fresh || eye != null && now() - oldVideo < 12_000; }
   private int bytes;
   private Look end;
   private double wait;
@@ -198,6 +188,7 @@ final class Feed implements Runnable {
   @Override public void run() {
     Thread me = Thread.currentThread();
     while (!stopped && thread == me) {
+      late();
       if (full || now() < restUntil) { try { Thread.sleep(200); } catch (InterruptedException e) { return; } continue; }
       end = Look.offline; wait = 5;
       try { talk(); } catch (Exception e) {
@@ -326,9 +317,10 @@ final class Feed implements Runnable {
           }
         } catch (SocketTimeoutException e) { /* nothing for a moment */ }
         long t = now();
+        late();
         if (full || t < restUntil) { end = look; wait = .2; break; } // the real thing is on
         /* show the camera with the first piece of video; the picture itself follows */
-        if (r.packets != pieces) { flowed = t; pieces = r.packets; if (lastFrame == 0 && !coming && !always && !fresh) { coming = true; say(Look.moving); } }
+        if (r.packets != pieces) { flowed = t; pieces = r.packets; if (lastFrame == 0 && !coming && !always && !old()) { coming = true; say(Look.moving); } }
         if (over[0] || t - tick < 1000) continue;
         tick = t; ticks++;
         if (!r.playing) { if (t - began > 12000) { wrote("it stopped answering after " + r.said); return; } continue; }
@@ -383,7 +375,8 @@ final class Feed implements Runnable {
     lastFrame = lastEver = now();
     seen = System.currentTimeMillis();
     /* video that was already running at the first connection is not taken for motion */
-    if (firstFrame == 0) { firstFrame = lastFrame; wasRunning = fresh; fresh = false; }
+    if (firstFrame == 0) { firstFrame = lastFrame; wasRunning = old(); fresh = false; }
+    if (wasRunning) oldVideo = lastFrame;
     if (!f.key) bytes += f.bytes();
     synchronized (lock) {
       if (f.key) recent.clear();
