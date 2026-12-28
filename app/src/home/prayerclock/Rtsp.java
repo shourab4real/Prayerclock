@@ -10,7 +10,7 @@ import java.util.*;
  * to do next comes out through Events. Video arrives inside the same connection.
  */
 final class Rtsp {
-  enum Problem { SIGN_IN, NO_VIDEO, OTHER }
+  enum Problem { SIGN_IN, NO_VIDEO, OTHER, CALL_BACK }
 
   interface Events {
     void send(byte[] data);
@@ -41,7 +41,8 @@ final class Rtsp {
     }
   }
 
-  private final String address, user, pass;
+  private final String user, pass;
+  private String address;
   private final Events out;
   private byte[] buf = new byte[1 << 17];
   private int head, tail;
@@ -72,7 +73,26 @@ final class Rtsp {
     this.address = address; this.user = user; this.pass = pass; this.out = out;
   }
 
-  void start() { ask("OPTIONS", address); }
+  /**
+   * The ways to begin. Some boxes hang up on a caller they do not like, without a word:
+   * 0 ours, 1 as ffmpeg does it, 2 as VLC does it, 3 the sign-in at once, 4 the sign-in on a connection of its own.
+   */
+  static final int MANNERS = 5, AT_ONCE = 3, CALLS_BACK = 4;
+  private int manner;
+  private boolean carried;
+  Rtsp manner(int m, Map<String, String> number) {
+    manner = m;
+    if (m == 1) address = address.replaceFirst("^(rtsp://[^/:]+)(/|$)", "$1:554$2");
+    if (m == AT_ONCE) basic = true;
+    if (m == CALLS_BACK && number != null) { challenge = number; carried = true; }
+    return this;
+  }
+  Map<String, String> number() { return challenge; }
+  private String agent() { return manner == 1 ? "Lavf58.76.100" : manner == 2 ? "LibVLC/3.0.20 (LIVE555 Streaming Media v2016.11.28)" : "PrayerClock"; }
+  /** How far the sign-in got, for the owner to read. */
+  String signing() { return manner == AT_ONCE || carried ? "with the sign-in" : signed ? "after the sign-in" + (basic ? " (basic)" : " (digest)") : "before any sign-in"; }
+
+  void start() { if (manner == AT_ONCE || carried) ask("DESCRIBE", address, "Accept: application/sdp"); else ask("OPTIONS", address); }
 
   void keepAlive() { if (playing) send(getParameter ? "GET_PARAMETER" : "OPTIONS", base, "Session: " + session); }
 
@@ -88,9 +108,11 @@ final class Rtsp {
 
   private void send(String method, String url, String... headers) {
     pending.put(++cseq, method);
-    StringBuilder t = new StringBuilder(method + " " + url + " RTSP/1.0\r\nCSeq: " + cseq + "\r\nUser-Agent: PrayerClock\r\n");
-    String a = authorization(method, url);
+    StringBuilder t = new StringBuilder(method + " " + url + " RTSP/1.0\r\nCSeq: " + cseq + "\r\n");
+    String a = authorization(method, url), who = "User-Agent: " + agent() + "\r\n";
+    if (manner != 2) t.append(who);
     if (a != null) t.append("Authorization: ").append(a).append("\r\n");
+    if (manner == 2) t.append(who);
     for (String h : headers) t.append(h).append("\r\n");
     out.send(t.append("\r\n").toString().getBytes(StandardCharsets.UTF_8));
   }
@@ -179,6 +201,8 @@ final class Rtsp {
     if (code == 401) {
       asked = true;
       List<String> offers = h.get("www-authenticate");
+      if (manner == AT_ONCE && !signed) basic = false; // it wants the newer kind after all
+      if (manner == CALLS_BACK && !carried && learn(offers) && !basic) { fail(Problem.CALL_BACK); return; }
       /* refused once: the number that signs may have been too old, or the camera only pretends to know the newer kind of sign-in */
       if (signed) { if (basic || again) { said = "wrong user name or password (401)"; fail(Problem.SIGN_IN); return; } again = true; }
       if (again && !String.valueOf(offers).toLowerCase(Locale.ROOT).replace(" ", "").contains("stale=true") && plain(offers)) basic = true;

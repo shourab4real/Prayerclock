@@ -32,7 +32,7 @@ final class Feed implements Runnable {
       if (n.equals(lastNote)) return;
       lastNote = n;
       diary.add(new java.text.SimpleDateFormat("h:mm:ss", java.util.Locale.US).format(new java.util.Date()) + "  " + n);
-      while (diary.size() > 12) diary.poll();
+      while (diary.size() > 14) diary.poll();
     }
   }
   volatile long seen; // the last video, time of day
@@ -107,10 +107,25 @@ final class Feed implements Runnable {
   private static final Map<String, Integer> GOOD = new java.util.concurrent.ConcurrentHashMap<>(); // the way that works, for each box
   private volatile Rtsp now;
   private int kind = -1, cuts;
+  private static final Map<String, Integer> LIKED = new java.util.concurrent.ConcurrentHashMap<>(); // the way to begin that works, for each box
+  private static final Map<String, long[]> BUSY = new java.util.concurrent.ConcurrentHashMap<>(); // a box that is being asked for a clip: by whom, until when
+  private int manner;
+  private Map<String, String> number;
   private void cut(Rtsp r, String what) {
     if (lastFrame > 0) { wrote(what + " after the video"); end = Look.noVideo; wait = 1; return; }
-    wrote(what + " at " + r.asking() + " (" + Rtsp.name(kind) + ")");
     end = Look.noVideo;
+    BUSY.put(box(), new long[] {id, now() + 3000}); // the other cameras hold still, the box can only talk to a few
+    if (r.asking().equals("OPTIONS") || r.asking().equals("DESCRIBE")) { /* it does not like how we begin */
+      wrote(what + " at " + r.asking() + " " + r.signing() + " (hello " + (manner + 1) + ")");
+      number = null;
+      cuts++;
+      if (LIKED.containsKey(box())) { if (cuts % 3 == 0) LIKED.remove(box()); wait = .3; return; }
+      manner = (manner + 1) % Rtsp.MANNERS;
+      wait = manner == 0 ? 1.5 : .2; // after a whole round a little rest, in case it only needs a moment
+      return;
+    }
+    LIKED.put(box(), manner);
+    wrote(what + " at " + r.asking() + " (hello " + (manner + 1) + ", " + Rtsp.name(kind) + ")");
     if (!GOOD.containsKey(box())) kind = (kind + 1) % Rtsp.WAYS;
     else if (cuts % 3 == 2) GOOD.remove(box());
     wait = ++cuts % 9 == 0 ? 3 : .3;
@@ -119,6 +134,8 @@ final class Feed implements Runnable {
 
   private void talk() throws Exception {
     now = null;
+    for (long[] b; !stopped && (b = BUSY.get(box())) != null && b[0] != id && b[1] > now(); ) Thread.sleep(200);
+    if (LIKED.containsKey(box())) manner = LIKED.get(box());
     if (GOOD.containsKey(box())) kind = GOOD.get(box()); else if (kind < 0) kind = Rtsp.SOUND;
     java.net.DatagramSocket[] own = kind == Rtsp.PACKETS ? pair() : null;
     URI u = new URI(url);
@@ -134,15 +151,19 @@ final class Feed implements Runnable {
       Rtsp[] mine = {null};
       Rtsp r = new Rtsp(url, user, pass, new Rtsp.Events() {
         public void send(byte[] d) { try { s.getOutputStream().write(d); } catch (Exception e) { over[0] = broke[0] = true; } }
-        public void playing() { wrote("signed in and connected, waiting for video (" + Rtsp.name(kind) + ")" + mine[0].way); say(Look.waiting); }
+        public void playing() { LIKED.put(box(), manner); wrote("signed in and connected, waiting for video (hello " + (manner + 1) + ", " + Rtsp.name(kind) + ")" + mine[0].way); say(Look.waiting); }
         public void frame(Rtsp.Frame f) { got(f); }
         public void failed(Rtsp.Problem p) {
           over[0] = true;
+          if (p == Rtsp.Problem.CALL_BACK) { number = mine[0].number(); end = look; wait = .05; return; }
+          number = null;
+          if (p == Rtsp.Problem.NO_VIDEO) manner = 0;
           wrote(mine[0].said);
           /* asking again and again with a wrong password could lock the camera's sign-in */
           if (p == Rtsp.Problem.SIGN_IN) { end = Look.signIn; wait = 90; } else if (p == Rtsp.Problem.NO_VIDEO) { end = Look.noVideo; wait = 2; } else wait = 3;
         }
-      }).ask(kind, own == null ? 0 : own[0].getLocalPort());
+      }).ask(kind, own == null ? 0 : own[0].getLocalPort()).manner(manner, number);
+      number = null;
       mine[0] = now = r;
       r.start();
       byte[] b = new byte[65536];
