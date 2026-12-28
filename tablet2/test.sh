@@ -22,6 +22,9 @@ sleep 12; js 'Kasa.near=Kasa.far=Kasa.sync=function(){};Kasa.set=function(d,on,f
 S=$(adb shell wm size | grep -o '[0-9]*x[0-9]*' | tail -1); W=${S%x*}; H=${S#*x}; [ "$W" -lt "$H" ] && { t=$W; W=$H; H=$t; }
 xy() { echo "$((W*$1/1000)) $((H*$2/1000))"; }
 hold() { adb shell input tap $(xy 973 902); sleep 1; } # the gear
+if [ -f tools/onlygear ]; then
+  js '["pointerdown","pointerup","pointercancel","touchstart","touchend","click"].forEach(function(t){document.addEventListener(t,function(e){console.log("EV "+t+" "+(e.target.id||e.target.tagName||e.target.nodeName)+" "+Math.round(e.clientX)+","+Math.round(e.clientY))},true)});var r=gear.getBoundingClientRect();"GEAR "+[r.left,r.top,r.width,r.height,innerWidth,innerHeight,devicePixelRatio,navigator.userAgent.match(/Chrome.[0-9]+/)].join(" ")'
+  adb shell input tap $(xy 973 902); sleep 2; js 'settings.hidden+" "+PAD.pinned+" "+PAD.code'; shot g1; sleep 3; shot g2; exit 0; fi
 a=$(xy 903 235); adb shell input tap $a; sleep 1; shot 2-tapped; js 'Kasa.all().filter(function(d){return d.on}).map(function(d){return d.key}).join()'
 b=$(xy 95 235); set -- $a $b
 adb shell "input motionevent DOWN $1 $2; sleep 1; input motionevent MOVE $(($1-60)) $2; input motionevent MOVE $((($1+$3)/2)) $((($2+$4)/2)); input motionevent MOVE $3 $4; sleep 1"; shot 3-moving; adb shell input motionevent UP $3 $4; sleep 1; shot 4-traded; js '"SPOTS "+JSON.parse(localStorage.spots).join()'
