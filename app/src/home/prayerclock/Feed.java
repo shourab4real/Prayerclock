@@ -19,7 +19,7 @@ final class Feed implements Runnable {
 
   static long FULL = 30_000, MOST = 90_000, BY_HAND = 300_000; // at least this long on the screen, at most, and at most when opened by hand
   private static final long REST = 8_000; // the box may send its signal for our own watching too, which is not motion
-  interface Secrets { String find(Box.Cam c, int id, boolean newer) throws Exception; }
+  interface Secrets { String find(Box.Cam c, int id, boolean newer, boolean anew) throws Exception; }
   static Secrets keys;
   volatile Box.Cam eye;
   private volatile Box box;
@@ -60,7 +60,7 @@ final class Feed implements Runnable {
     stir = new Stir(); fullBytes = 0; fullTick = now();
     Box[] me = {null};
     Box.Cam cam = eye;
-    me[0] = new Box(cam, (id, newer) -> keys == null ? "" : keys.find(cam, id, newer), new Box.Out() {
+    me[0] = new Box(cam, (id, newer, anew) -> keys == null ? "" : keys.find(cam, id, newer, anew), new Box.Out() {
       public void frame(Rtsp.Frame f) { whole(me[0], f); }
       public void says(String w) { if (box == me[0]) { eyeSays = w; wrote("live: " + w); } }
       public void over(String why) { ended(me[0], why); }

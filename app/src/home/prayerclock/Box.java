@@ -22,8 +22,8 @@ import javax.crypto.spec.*;
  * eufy-sdk (Apache-2.0, mega-yfue). Nothing here goes to the internet; Keys may, once, for a key that is not known yet.
  */
 final class Box implements Runnable {
-  /** The private key that opens what the box calls cipher number id; null if there is none. May take a while. */
-  interface Keys { String find(int id, boolean newer) throws Exception; }
+  /** The private key that opens what the box calls cipher number id; null if there is none. May take a while. Anew: the one given before did not fit. */
+  interface Keys { String find(int id, boolean newer, boolean anew) throws Exception; }
   interface Out { void frame(Rtsp.Frame f); void says(String what); void over(String why); }
 
   /** What is known of a camera and the box it belongs to. */
@@ -302,10 +302,12 @@ final class Box implements Runnable {
       byte[] k = null;
       String trouble = "";
       try {
-        String mine = keys.find(id, ecc);
-        if (mine == null || mine.isEmpty()) trouble = "eufy gave no key for this HomeBase";
-        else k = ecc ? unwrap(sealed, 0, mine.substring(0, 64)) : unrsa(sealed, mine);
-        if (k == null && trouble.isEmpty()) trouble = "the HomeBase's key did not open";
+        for (int turn = 0; turn < 2 && k == null; turn++) {
+          String mine = keys.find(id, ecc, turn > 0);
+          if (mine == null || mine.isEmpty()) { trouble = "eufy gave no key for this HomeBase"; break; }
+          trouble = "the key for this HomeBase does not fit";
+          try { k = ecc ? unwrap(sealed, 0, mine.substring(0, 64)) : unrsa(sealed, mine); } catch (GeneralSecurityException | IllegalArgumentException e) { /* not this one */ }
+        }
       } catch (Exception e) { trouble = "could not get the HomeBase's key: " + e.getMessage(); }
       byte[] got = k;
       String t = trouble;

@@ -165,11 +165,11 @@ final class Eufy {
   }
 
   /** The key the HomeBase asked for, kept from then on. Asked of eufy only the first time. */
-  synchronized String secret(Box.Cam c, int id, boolean newer) throws Exception {
+  synchronized String secret(Box.Cam c, int id, boolean newer, boolean anew) throws Exception {
     String name = c.account + "_" + id + (newer ? "e" : "r");
     JSONObject k = s.optJSONObject("keys");
     if (k == null) s.put("keys", k = new JSONObject());
-    if (!k.optString(name).isEmpty()) return k.optString(name);
+    if (!anew && !k.optString(name).isEmpty()) return k.optString(name);
     Object r = postAny(s.optString("life"), "/v3/app/cipher/get_ciphers", new JSONObject().put("cipher_ids", new JSONArray().put(id)).put("user_id", c.account).put(newer ? "station_sn" : "sn", c.box), true);
     JSONArray a = r instanceof JSONArray ? (JSONArray) r : r instanceof JSONObject ? ((JSONObject) r).optJSONArray(((JSONObject) r).has("ciphers") ? "ciphers" : "data") : null;
     String v = a == null || a.length() == 0 ? "" : a.getJSONObject(0).optString(newer ? "ecc_private_key" : "private_key");
