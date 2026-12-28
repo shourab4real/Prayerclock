@@ -51,3 +51,14 @@ input:focus{border-color:#ffe0a0}
 #msg{position:absolute;z-index:30;left:50%;top:22px;transform:translateX(-50%);max-width:88%;padding:12px 24px;border-radius:16px;background:#1d0d05;border:2px solid #ffb347;font-weight:700;text-align:center;opacity:0;transition:opacity .2s;pointer-events:none}
 #low{position:absolute;right:16px;top:12px;font-weight:700;color:#ffb347;z-index:3;text-shadow:0 1px 4px #000;pointer-events:none}
 #again{position:absolute;z-index:4;left:50%;bottom:18px;transform:translateX(-50%);max-width:92%;background:#ffb347;border-color:#ffe0a0;color:#2b1206}
+/* --- colors flipped: the wall is as black as the tablet's edge, and the switches carry the light brown --- */
+html,body{background:#000}
+.p{background:linear-gradient(160deg,#ffe0b0,#dca064 35%,#a5683a 70%,#e8b074);box-shadow:none}
+.i{background:linear-gradient(155deg,#b57c51,#8f5d3a 45%,#6b4328);box-shadow:inset 0 2px 1px rgba(255,236,205,.55),inset 0 -14px 24px rgba(50,22,6,.45)}
+.k{background:linear-gradient(180deg,#4a2c1a,#371f11 48%,#1f1008 51%,#150a04);box-shadow:0 0 0 5px #1a0c05,0 0 0 7px rgba(255,214,160,.5),inset 0 3px 2px rgba(255,220,170,.35),inset 0 -16px 20px rgba(0,0,0,.6)}
+.l{background:#5a2408;box-shadow:inset 0 1px 2px rgba(0,0,0,.6),0 1px 0 rgba(255,226,185,.35)}
+.g{background:radial-gradient(closest-side,rgba(255,150,50,.85),rgba(255,110,25,.34) 58%,rgba(255,90,10,0))}
+.on .i{background:radial-gradient(95% 65% at 50% 60%,#ffb257,#d9782a 55%,#a4531a)}
+.off .p{filter:grayscale(.8) brightness(.55)}
+.moving .s.up .p{box-shadow:0 0 0 6px #fff0c4}
+.sheet{background:#0b0502}.r{border-color:#3d2415}.box{background:#1d0f07}#kp b{background:#4a2c1a}
