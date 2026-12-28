@@ -24,12 +24,12 @@
   var CW = 308, CH = 520, EDGE = 12, z = 1, W = 0, H = 0, at = [], tiles = {}, want = {}, order = [];
   /* they fill the whole screen: the best number of columns, then every spot is stretched to its share; a shorter last row gets wider ones */
   function place(n) {
-    W = window.innerWidth; H = window.innerHeight; at = []; if (!n) return;
+    W = window.innerWidth; H = window.innerHeight; at = []; $('gear').hidden = !n; if (!n) return;
     var best = 0, cols = 1;
     for (var c = 1; c <= n; c++) { var r = Math.ceil(n / c), k = Math.min(W / (c * 308), H / (r * 520)); if (k > best + 1e-6) { best = k; cols = c; } }
     z = best; var rows = Math.ceil(n / cols), full = W / z - 2 * EDGE; CH = (H / z - EDGE) / rows;
     for (var i = 0; i < n; i++) { var row = Math.floor(i / cols), many = row === rows - 1 ? n - row * cols : cols; CW = full / many; at.push([EDGE + (i - row * cols) * CW, EDGE + row * CH, CW]); }
-    CW = full / cols; wall.style.zoom = z; wall.style.setProperty('--h', (CH - 70).toFixed(1) + 'px');
+    CW = full / cols; wall.style.zoom = z; /* the gear sits on the last switch's wood, above the strip that Android keeps for its own swipes */ $('gear').style.bottom = 62 * z + 10 + 'px'; $('gear').style.right = (EDGE + 10) * z + 6 + 'px'; wall.style.setProperty('--h', (CH - 70).toFixed(1) + 'px');
   }
   function put(n, p, up) { n.style.width = p[2].toFixed(1) + 'px'; n.style.transform = 'translate(' + p[0].toFixed(1) + 'px,' + p[1].toFixed(1) + 'px)' + (up ? ' scale(1.05)' : ''); }
   function fit(s, room) { room = room || s.room; if (!room) return; s.room = room; s.style.fontSize = ''; var w = s.scrollWidth; if (w > room) s.style.fontSize = Math.max(22, 38 * (room - 2) / w) + 'px'; }
@@ -47,7 +47,7 @@
       var c = 's w' + i % 3 + (off ? ' off' : on ? ' on' : '') + (n === down ? ' press' : ''), w = off ? 'Offline' : on ? 'On' : 'Off', b = n.querySelector('b'), s = n.lastChild;
       if (n.className !== c) n.className = c;
       if (b.textContent !== w) { b.textContent = w; n.setAttribute('aria-checked', on && !off); }
-      var room = at[i][2] - (i === L.length - 1 ? 74 : 24); /* the last one leaves a corner for the gear */ if (s.textContent !== d.name || s.room !== room) { s.textContent = d.name; n.setAttribute('aria-label', d.name); s.style.width = room + 'px'; s.style.marginLeft = i === L.length - 1 ? '10px' : ''; fit(s, room); }
+      var room = at[i][2] - 24; if (s.textContent !== d.name || s.room !== room) { s.textContent = d.name; n.setAttribute('aria-label', d.name); s.style.width = room + 'px'; fit(s, room); }
       if (fresh) { n.style.transition = 'none'; put(n, at[i]); n.offsetWidth; n.style.transition = ''; } else put(n, at[i]);
     });
     for (var k in tiles) if (!keys[k]) { tiles[k].remove(); delete tiles[k]; }

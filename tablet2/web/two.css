@@ -78,5 +78,6 @@ button{background:#3a2015;border-color:#8a5a33}#signin,#ek,#ed,#keep,#again{back
 .g{left:-70px;right:-70px;top:-70px;width:auto;height:calc(100% + 110px)}
 .s>span{margin:0 auto;white-space:nowrap;text-overflow:ellipsis;max-height:52px}.s:last-child>span{margin:0 auto}
 #spot{width:300px;height:calc(var(--h) + 10px)}
-#gear{position:absolute;right:4px;bottom:2px;width:46px;height:46px;z-index:4;padding:10px;opacity:.75}#gear svg{display:block;width:26px;height:26px;fill:none;stroke:#e3c096;stroke-width:1.600;stroke-linejoin:round}
+#gear{position:absolute;right:20px;bottom:60px;width:48px;height:48px;z-index:4;padding:11px}#gear svg{display:block;width:26px;height:26px;fill:none;stroke:#1a0b04;stroke-width:1.900;stroke-linejoin:round;filter:drop-shadow(0 1px 0 rgba(255,220,170,.35))}
 .moving #gear{opacity:0}
+.s:last-child .l{margin-left:-55px}

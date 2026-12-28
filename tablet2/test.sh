@@ -21,7 +21,7 @@ adb shell am start -W -n $A/.MainActivity --es set "$SET" --es from http://10.0.
 sleep 12; js 'Kasa.near=Kasa.far=Kasa.sync=function(){};Kasa.set=function(d,on,f){setTimeout(function(){d.on=on;d.off=false;f(null)},300)};Kasa.all().forEach(function(d,i){d.off=false;d.on=i%3==1});Dreo.soon=function(){};PAD.awake();1'; sleep 2; shot 1-switches
 S=$(adb shell wm size | grep -o '[0-9]*x[0-9]*' | tail -1); W=${S%x*}; H=${S#*x}; [ "$W" -lt "$H" ] && { t=$W; W=$H; H=$t; }
 xy() { echo "$((W*$1/1000)) $((H*$2/1000))"; }
-hold() { adb shell input tap $(xy 982 971); sleep 1; } # the gear
+hold() { adb shell input tap $(xy 973 902); sleep 1; } # the gear
 a=$(xy 903 235); adb shell input tap $a; sleep 1; shot 2-tapped; js 'Kasa.all().filter(function(d){return d.on}).map(function(d){return d.key}).join()'
 b=$(xy 95 235); set -- $a $b
 adb shell "input motionevent DOWN $1 $2; sleep 1; input motionevent MOVE $(($1-60)) $2; input motionevent MOVE $((($1+$3)/2)) $((($2+$4)/2)); input motionevent MOVE $3 $4; sleep 1"; shot 3-moving; adb shell input motionevent UP $3 $4; sleep 1; shot 4-traded; js '"SPOTS "+JSON.parse(localStorage.spots).join()'
