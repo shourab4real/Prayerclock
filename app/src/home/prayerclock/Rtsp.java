@@ -75,9 +75,11 @@ final class Rtsp {
 
   /**
    * The ways to begin. Some boxes hang up on a caller they do not like, without a word:
-   * 0 ours, 1 as ffmpeg does it, 2 as VLC does it, 3 the sign-in at once, 4 the sign-in on a connection of its own.
+   * 0 ours, 1 as ffmpeg does it, 2 as VLC does it, 3 the sign-in at once, 4 the sign-in on a connection of its own,
+   * 5 the sign-in after a second, 6 with the short name of the camera, 7 the older kind of sign-in (basic) even if it offers the newer.
    */
-  static final int MANNERS = 5, AT_ONCE = 3, CALLS_BACK = 4;
+  static final int MANNERS = 8, AT_ONCE = 3, CALLS_BACK = 4, SLOW = 5, SHORT = 6, OLDER = 7;
+  volatile String offered = ""; // the kinds of sign-in it knows, and what program it is, for the owner to read
   private int manner;
   private boolean carried;
   Rtsp manner(int m, Map<String, String> number) {
@@ -124,6 +126,7 @@ final class Rtsp {
     String a1 = md5(user + ":" + realm + ":" + pass), a2 = md5(method + ":" + url);
     String line = "Digest username=\"" + user + "\", realm=\"" + realm + "\", nonce=\"" + nonce + "\", uri=\"" + url + "\"";
     boolean auth = false;
+    if (manner == SHORT) { url = url.replaceFirst("^rtsp://[^/]*", ""); a2 = md5(method + ":" + url); line = "Digest username=\"" + user + "\", realm=\"" + realm + "\", nonce=\"" + nonce + "\", uri=\"" + url + "\""; }
     String qop = challenge.get("qop");
     if (qop != null) for (String q : qop.split(",")) auth |= q.trim().equals("auth");
     if (auth) {
@@ -201,7 +204,10 @@ final class Rtsp {
     if (code == 401) {
       asked = true;
       List<String> offers = h.get("www-authenticate");
-      if (manner == AT_ONCE && !signed) basic = false; // it wants the newer kind after all
+      offered = kinds(offers) + (one(h, "server").isEmpty() ? "" : ", program: " + one(h, "server"));
+      if (manner == AT_ONCE || manner == OLDER && signed) { said = "it refused the basic sign-in (401)"; fail(Problem.SIGN_IN); return; }
+      if (manner == OLDER) { basic = signed = true; send(step, stepUrl, stepHeaders); return; }
+      if (manner == SLOW) try { Thread.sleep(1000); } catch (InterruptedException e) { Thread.currentThread().interrupt(); }
       if (manner == CALLS_BACK && !carried && learn(offers) && !basic) { fail(Problem.CALL_BACK); return; }
       /* refused once: the number that signs may have been too old, or the camera only pretends to know the newer kind of sign-in */
       if (signed) { if (basic || again) { said = "wrong user name or password (401)"; fail(Problem.SIGN_IN); return; } again = true; }
@@ -245,6 +251,18 @@ final class Rtsp {
         break;
       default:
     }
+  }
+
+  /** Digest or Basic and their settings, without the numbers that change. */
+  private static String kinds(List<String> offers) {
+    if (offers == null) return "no kind of sign-in";
+    StringBuilder b = new StringBuilder();
+    for (String o : offers) {
+      String[] p = o.trim().split(" ", 2);
+      b.append(b.length() > 0 ? " and " : "").append(p[0]);
+      if (p.length > 1) { Map<String, String> f = fields(p[1]); for (String k : new String[] {"algorithm", "qop", "stale"}) if (f.get(k) != null) b.append(" ").append(k).append("=").append(f.get(k)); }
+    }
+    return b.toString();
   }
 
   private boolean again;

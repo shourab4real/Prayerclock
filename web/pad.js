@@ -131,7 +131,7 @@
   $('strip').addEventListener('pointermove', function (e) { if (from && Math.abs(e.clientX - from[0]) + Math.abs(e.clientY - from[1]) > 12) drop(); });
   ['pointerup', 'pointercancel', 'scroll'].forEach(function (t) { $('strip').addEventListener(t, drop); });
   $('strip').addEventListener('click', function (e) { var n = e.target.closest('.s'); drop(); if (n && !held) flip(byKey(n.getAttribute('data-k'))); held = false; });
-  document.addEventListener('contextmenu', function (e) { if (!/^(INPUT|TEXTAREA)$/.test(e.target.tagName)) e.preventDefault(); }); // a held finger pastes in a box, and does nothing elsewhere
+  document.addEventListener('contextmenu', function (e) { e.preventDefault(); });
   var asking = null;
   function askRemove(d) {
     if (!d || PAD.pinned) return; asking = d; $('mid').hidden = !!d.add; $('remove').hidden = !!d.run;

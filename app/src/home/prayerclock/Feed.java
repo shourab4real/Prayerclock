@@ -26,13 +26,21 @@ final class Feed implements Runnable {
   volatile String note = ""; // what happened last, in words
   private final java.util.ArrayDeque<String> diary = new java.util.ArrayDeque<>(); // each new answer and when it came, for a day when nobody was watching
   private String lastNote = "";
+  private final java.util.Set<String> told = new java.util.HashSet<>(); // while a box keeps refusing, each answer is written once
+  private int tries;
+  private String until = "";
+  private static String clock() { return new java.text.SimpleDateFormat("h:mm:ss", java.util.Locale.US).format(new java.util.Date()); }
+  private void refused(String n) {
+    synchronized (diary) { tries++; until = clock(); if (told.isEmpty()) tries = 1; }
+    if (told.add(n)) wrote(n); else note = n;
+  }
   private void wrote(String n) {
     note = n;
     synchronized (diary) {
       if (n.equals(lastNote)) return;
       lastNote = n;
-      diary.add(new java.text.SimpleDateFormat("h:mm:ss", java.util.Locale.US).format(new java.util.Date()) + "  " + n);
-      while (diary.size() > 14) diary.poll();
+      diary.add(clock() + "  " + n);
+      while (diary.size() > 16) diary.poll();
     }
   }
   volatile long seen; // the last video, time of day
@@ -60,7 +68,7 @@ final class Feed implements Runnable {
     StringBuilder b = new StringBuilder(url.replaceFirst("rtsp://([^@/]*@)?", ""));
     if (seen == 0 && pieces > 0) b.append(": video is coming (").append(pieces).append(" pieces) but there is no whole picture yet");
     b.append("\n\nWhat it answered, and when:");
-    synchronized (diary) { for (String d : diary) b.append("\n").append(d); if (diary.isEmpty()) b.append("\nNothing yet"); }
+    synchronized (diary) { for (String d : diary) b.append("\n").append(d); if (diary.isEmpty()) b.append("\nNothing yet"); if (tries > 0) b.append("\nRefused ").append(tries).append(tries == 1 ? " time" : " times").append(", last at ").append(until); }
     return b.toString();
   }
 
@@ -110,18 +118,21 @@ final class Feed implements Runnable {
   private static final Map<String, Integer> LIKED = new java.util.concurrent.ConcurrentHashMap<>(); // the way to begin that works, for each box
   private static final Map<String, long[]> BUSY = new java.util.concurrent.ConcurrentHashMap<>(); // a box that is being asked for a clip: by whom, until when
   private int manner;
+  private boolean cutting; // it has video but keeps refusing us
   private Map<String, String> number;
   private void cut(Rtsp r, String what) {
     if (lastFrame > 0) { wrote(what + " after the video"); end = Look.noVideo; wait = 1; return; }
     end = Look.noVideo;
     BUSY.put(box(), new long[] {id, now() + 3000}); // the other cameras hold still, the box can only talk to a few
     if (r.asking().equals("OPTIONS") || r.asking().equals("DESCRIBE")) { /* it does not like how we begin */
-      wrote(what + " at " + r.asking() + " " + r.signing() + " (hello " + (manner + 1) + ")");
+      if (!r.offered.isEmpty() && told.add(r.offered)) wrote("it offers this sign-in: " + r.offered);
+      refused("hello " + (manner + 1) + ": " + what + " at " + r.asking() + " " + r.signing());
       number = null;
+      cutting = true;
       cuts++;
       if (LIKED.containsKey(box())) { if (cuts % 3 == 0) LIKED.remove(box()); wait = .3; return; }
       manner = (manner + 1) % Rtsp.MANNERS;
-      wait = manner == 0 ? 1.5 : .2; // after a whole round a little rest, in case it only needs a moment
+      wait = manner == 0 ? 2 : .2; // after a whole round a little rest, in case it only needs a moment
       return;
     }
     LIKED.put(box(), manner);
@@ -157,7 +168,13 @@ final class Feed implements Runnable {
           over[0] = true;
           if (p == Rtsp.Problem.CALL_BACK) { number = mine[0].number(); end = look; wait = .05; return; }
           number = null;
-          if (p == Rtsp.Problem.NO_VIDEO) manner = 0;
+          if (p == Rtsp.Problem.NO_VIDEO) { manner = 0; cutting = false; told.clear(); }
+          /* a box that hangs up on some and refuses others has not said that the password is wrong: go on with the next way */
+          if (p == Rtsp.Problem.SIGN_IN && cutting) {
+            refused("hello " + (manner + 1) + ": " + mine[0].said);
+            BUSY.put(box(), new long[] {id, now() + 3000});
+            manner = (manner + 1) % Rtsp.MANNERS; end = Look.noVideo; wait = manner == 0 ? 2 : .2; return;
+          }
           wrote(mine[0].said);
           /* asking again and again with a wrong password could lock the camera's sign-in */
           if (p == Rtsp.Problem.SIGN_IN) { end = Look.signIn; wait = 90; } else if (p == Rtsp.Problem.NO_VIDEO) { end = Look.noVideo; wait = 2; } else wait = 3;
