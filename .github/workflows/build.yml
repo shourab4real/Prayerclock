@@ -23,7 +23,9 @@ jobs:
           if [ -z "$KEY" ]; then echo "::warning::SIGNING_KEY is not set yet, so nothing was published."; exit 0; fi
           export JAVA_HOME=$JAVA_HOME_17_X64 PATH=$JAVA_HOME_17_X64/bin:$PATH
           echo "$KEY" | tr -d ' \n\r' | base64 -d > "$RUNNER_TEMP/k.p12"
-          tools/build.sh out "$RUNNER_TEMP/k.p12"
+          # Tablet 1 and Tablet 2 each count only their own changes, so changing one never changes the other
+          WEB_VERSION=$((115 + $(git rev-list --count a50df05318923f0a35bf03e1d68dcfd8683218fe..HEAD -- web app tools/build.sh))) tools/build.sh out "$RUNNER_TEMP/k.p12"
+          tablet2/build.sh out "$RUNNER_TEMP/k.p12"
           V=v$(git rev-list --count HEAD)
           gh release create "$V" out/* --title "PrayerClock $V" --notes "$(git log -1 --format=%s)" --latest
   test:
@@ -41,6 +43,19 @@ jobs:
           mk() { keytool -genkeypair -keystore $1 -storetype PKCS12 -storepass prayerclock -alias clock -keyalg RSA -keysize 2048 -validity 9999 -dname CN=test; }
           mk /tmp/k.p12; mk /tmp/other.p12
           export APP_VERSION=1000
+          if [ -f tools/onlytwo ]; then
+            (
+              set -e
+              WEB_VERSION=1000 tablet2/build.sh out-debug /tmp/k.p12 debug
+              WEB_VERSION=1001 tablet2/build.sh /tmp/up2 /tmp/k.p12 debug
+              WEB_VERSION=1002 tablet2/build.sh /tmp/up4 /tmp/other.p12 debug
+              # what Tablet 1 gets, under Tablet 2's names
+              cp -r /tmp/up2 /tmp/up1; cd /tmp/up1; printf '{"app":1000,"web":1003,"needs":1,"apkSha":"x","webSha":"%s"}' "$(sha256sum tablet2.zip | cut -d' ' -f1)" > tablet2.json
+              openssl pkcs12 -in /tmp/k.p12 -passin pass:prayerclock -nocerts -nodes | openssl pkey -out /tmp/k.pem; openssl dgst -sha256 -sign /tmp/k.pem -out tablet2.sig tablet2.json; cd - > /dev/null
+              APP_VERSION=1001 WEB_VERSION=1004 tablet2/build.sh /tmp/up5 /tmp/k.p12 debug
+            ) 2>&1 | tee out-test/build.txt
+            exit ${PIPESTATUS[0]}
+          fi
           (
             set -e
             WEB_VERSION=1000 tools/build.sh out-debug /tmp/k.p12 debug
@@ -67,7 +82,8 @@ jobs:
           emulator -avd tab -no-window -no-audio -no-boot-anim -no-snapshot -gpu swangle_indirect > out-test/emulator.txt 2>&1 &
           timeout 500 adb wait-for-device shell 'while [ -z "$(getprop sys.boot_completed)" ]; do sleep 2; done'
           sleep 15
-          timeout 2400 bash tools/test.sh > out-test/steps.txt 2>&1
+          T=tools/test.sh; [ -f tools/onlytwo ] && T=tablet2/test.sh
+          timeout 2400 bash $T > out-test/steps.txt 2>&1
       - name: Keep the results
         if: always()
         run: |

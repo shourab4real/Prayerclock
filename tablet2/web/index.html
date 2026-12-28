@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><title>Tablet 2</title>
+<link rel="stylesheet" href="two.css"></head>
+<body>
+<div id="wall"></div>
+<section id="empty" hidden><h1>Your switches</h1><p>Sign in once and they show up here.</p><button id="ek">Add Kasa switches</button><button id="ed">Add Dreo devices</button></section>
+<div id="low" hidden></div>
+<section id="settings" class="sheet" hidden><div class="in"><div class="top"><h1>Settings</h1><button class="done">Done</button></div><div id="rows"></div></div></section>
+<section id="login" class="sheet" hidden><div class="in"><div class="top"><h1 id="lh"></h1><button class="done">Cancel</button></div>
+<form id="form"><p id="lt"></p>
+<label>Email<input id="mail" type="email" autocomplete="username" autocapitalize="off" autocorrect="off" spellcheck="false"></label>
+<label>Password <small id="many"></small><input id="pass" type="password" autocomplete="current-password" autocapitalize="off" autocorrect="off" spellcheck="false"></label>
+<div class="row"><button type="submit" id="signin">Sign in</button><button type="button" id="show">Show password</button></div><p id="why"></p></form></div></section>
+<div id="ask" class="over" hidden><div class="box"><h2></h2><p>You can bring it back any time in Settings.</p><div class="row"><button id="remove">Hide this switch</button><button id="keep">Cancel</button></div></div></div>
+<div id="lock" class="over" hidden><div class="box"><h2 id="kh"></h2><div id="kd"></div><p id="kw"></p><div id="kp"></div><button id="kc">Cancel</button></div></div>
+<div id="msg" role="status"></div>
+<script src="native.js"></script><script src="crypto-js.js"></script><script src="local.js"></script><script src="kasa.js"></script><script src="dreo.js"></script><script src="lock.js"></script><script src="two.js"></script>
+</body></html>

@@ -1,0 +1,39 @@
+#!/bin/bash
+# Runs Tablet 2 on the virtual tablet.
+set -x
+O=$PWD/out-test; mkdir -p "$O"; L=$O/log.txt; A=home.prayerclock.two
+adb wait-for-device; adb shell input keyevent 82
+adb shell settings put secure immersive_mode_confirmations confirmed
+shot() { adb exec-out screencap -p > "$O/$1.png"; }
+note() { echo "$*" | tee -a "$O/results.txt"; }
+js() { adb shell "am start -n $A/.MainActivity --es js '$1'" > /dev/null; sleep ${2:-2}; }
+mkdir -p /tmp/up; (cd /tmp/up && python3 -m http.server 8000 > "$O/http.txt" 2>&1) &
+SET=$(python3 - <<'P'
+import json,base64
+N=['Bathroom Fan','Bathroom Light','Ceiling Fan','Ceiling Light','Closet light','LED','Room light','Shelf light','Shower light','Sound system','LED 2']
+k=[{'key':n,'dev':n,'name':n,'on':i%3==1,'off':False,'url':'https://use1-wap.tplinkcloud.com/'} for i,n in enumerate(N)]
+print(base64.b64encode(json.dumps({'kasa':json.dumps({'id':'i','token':'T','list':k})}).encode()).decode())
+P
+)
+adb logcat -c; adb logcat -v time Tablet2:V AndroidRuntime:E '*:S' > "$L" &
+adb install -r out-debug/PrayerClock-Tablet2.apk
+adb shell am start -W -n $A/.MainActivity --es set "$SET" --es from http://10.0.2.2:8000/
+sleep 3; js 'Kasa.near=Kasa.far=Kasa.sync=function(){};Kasa.set=function(d,on,f){setTimeout(function(){d.on=on;d.off=false;f(null)},300)};Kasa.all().forEach(function(d,i){d.off=false;d.on=i%3==1});Dreo.soon=function(){};PAD.awake();1'; sleep 2; shot 1-switches
+P='(function(k){var n=[].filter.call(document.querySelectorAll(".s"),function(x){return x.key===k})[0].querySelector(".p").getBoundingClientRect(),q=devicePixelRatio;return "AT "+Math.round((n.left+n.width/2)*q)+" "+Math.round((n.top+n.height/2)*q)})'
+at() { js "$P(\"$1\")" 1 >&2; grep -o 'AT [0-9]* [0-9]*' "$L" | tail -1 | cut -d' ' -f2-; }
+a=$(at LED); adb shell input tap $a; sleep 1; shot 2-tapped; js 'Kasa.all().filter(function(d){return d.on}).map(function(d){return d.key}).join()'
+b=$(at 'Bathroom Fan'); set -- $a $b
+adb shell "input motionevent DOWN $1 $2; sleep 1; input motionevent MOVE $(($1-60)) $2; input motionevent MOVE $((($1+$3)/2)) $((($2+$4)/2)); input motionevent MOVE $3 $4; sleep 1"; shot 3-moving; adb shell input motionevent UP $3 $4; sleep 1; shot 4-traded; note "LED was at $a, is at $(at LED); fan was at $b, is at $(at 'Bathroom Fan')"
+adb shell input swipe 8 8 8 8 1300; sleep 1; shot 5-settings; js 'settings.querySelector(".done").click();1'
+js 'Lock.make(true);1'; adb shell true; for n in 1 2; do js '[1,2,3,4,"OK"].forEach(function(k){document.querySelector("#kp [data-k=\""+k+"\"]").click()});1' 3; done; sleep 3; shot 6-pin; note "pinned: $(adb shell dumpsys activity activities | grep -m1 -i mLockTaskModeState)"
+adb shell input tap 540 1320; sleep 2; shot 7-pinned; adb shell input keyevent 3; sleep 2; note "after Home while pinned: $(adb shell dumpsys activity activities | grep -m1 -i ResumedActivity)"
+adb shell input swipe 8 8 8 8 1300; sleep 1; shot 8-asks-pin; js 'kc.click();1'
+note "light before: $(adb shell dumpsys window windows | grep -A40 "$A/.*MainActivity" | grep -o -m1 'sbrt=[0-9.]*')"; sleep 66; note "light at rest: $(adb shell dumpsys window windows | grep -A40 "$A/.*MainActivity" | grep -o -m1 'sbrt=[0-9.]*')"
+adb shell input tap $a; sleep 1; note "light after a touch: $(adb shell dumpsys window windows | grep -A40 "$A/.*MainActivity" | grep -o -m1 'sbrt=[0-9.]*')"
+running() { adb exec-out run-as $A ls files/web | tr '\r\n' '  '; }
+note "screens at first: $(running)"; cp /tmp/up2/* /tmp/up/; sleep 50; note "after an update: $(running)"; shot 9-updated; js 'PAD.version+" "+JSON.parse(localStorage.spots)[0]+" "+document.querySelectorAll(".s").length'
+cp /tmp/up4/* /tmp/up/; sleep 40; note "after an update signed by someone else: $(running)"
+cp /tmp/up1/* /tmp/up/; sleep 35; note "after Tablet 1's update put in its place: $(running)"
+adb shell appops set $A REQUEST_INSTALL_PACKAGES allow; adb shell appops set $A SYSTEM_ALERT_WINDOW allow; cp /tmp/up5/* /tmp/up/; sleep 2; js 'PAD.send({act:"update"})' 50; shot 10-app-update; note "app version now: $(adb shell dumpsys package $A | grep versionCode | tr -d '\r')"; note "on screen: $(adb shell dumpsys activity activities | grep -m1 -i ResumedActivity)"
+note "crashes: $(grep -c 'FATAL EXCEPTION' "$L")"
+exit 0
