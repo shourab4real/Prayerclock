@@ -306,7 +306,7 @@ final class Box implements Runnable {
           String mine = keys.find(id, ecc, turn > 0);
           if (mine == null || mine.isEmpty()) { trouble = "eufy gave no key for this HomeBase"; break; }
           trouble = "the key for this HomeBase does not fit";
-          try { k = ecc ? unwrap(sealed, 0, mine.substring(0, 64)) : unrsa(sealed, mine); } catch (GeneralSecurityException | IllegalArgumentException e) { /* not this one */ }
+          try { k = ecc ? unwrap(sealed, 0, mine.substring(0, 64)) : unrsa(sealed, mine); } catch (GeneralSecurityException | RuntimeException e) { /* not this one */ }
         }
       } catch (Exception e) { trouble = "could not get the HomeBase's key: " + e.getMessage(); }
       byte[] got = k;
