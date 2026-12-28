@@ -22,12 +22,12 @@ var Faces = (function () {
     sorted().forEach(function (f, i) { $('f-' + f[0]).style.order = i; }); if (dots !== shown) { shown = dots; $('dots').innerHTML = dots; }
     ALL.forEach(function (f) { $('f-' + f[0]).hidden = f[0] !== 'clock' && !!off['f:' + f[0]]; });
     marks();
-    document.body.setAttribute('data-face', here()); document.body.classList.toggle('plain', !!off['b:' + here()]);
+    document.body.setAttribute('data-face', here()); document.body.classList.toggle('plain', !!off['w:' + here()]);
   }
   function marks() {
     [].forEach.call($('dots').children, function (n, i) { n.className = i === at ? 'on' : ''; });
     if (document.body.getAttribute('data-face') !== here()) document.body.setAttribute('data-face', here());
-    document.body.classList.toggle('plain', !!off['b:' + here()]);
+    document.body.classList.toggle('plain', !!off['w:' + here()]);
   }
   /* The pages move as finished pictures (transform only), so nothing has to be drawn again on the way.
      Pages far from the one showing rest, and work such as looking up the weather waits until the page has stopped. */
@@ -174,9 +174,9 @@ var Faces = (function () {
     var im = new Image(); im.onload = function () { front = !front; var a = $(front ? 'pa' : 'pb'), b = $(front ? 'pb' : 'pa'); a.style.backgroundImage = 'url(' + src + ')'; a.style.opacity = 1; b.style.opacity = 0; }; im.src = src;
   }
   var api = {
-    names: function () { return sorted().map(function (f) { return { id: f[0], name: f[1], on: !(f[0] !== 'clock' && off['f:' + f[0]]), plain: !!off['b:' + f[0]] }; }); },
+    names: function () { return sorted().map(function (f) { return { id: f[0], name: f[1], on: !(f[0] !== 'clock' && off['f:' + f[0]]), plain: !!off['w:' + f[0]] }; }); },
     toggle: function (id) { off['f:' + id] = !off['f:' + id]; keep(); go(0, true); },
-    plain: function (id) { off['b:' + id] = !off['b:' + id]; keep(); show(); },
+    plain: function (id) { off['w:' + id] = !off['w:' + id]; keep(); show(); },
     move: function (id, d) { var o = sorted().map(function (f) { return f[0]; }), i = o.indexOf(id), j = i + d; if (j < 0 || j >= o.length) return; o.splice(i, 1); o.splice(j, 0, id); off.order = o; keep(); go(0, true); },
     to: function (id) { on().forEach(function (f, i) { if (f[0] === id) go(i); }); grid(false); }, here: here, close: function () { grid(false); },
     now: function () { return got && env && got.city === env.place()[0] && Date.now() - got.at < 3 * 3600000 ? { deg: Math.round(got.now.temperature_2m), say: kind(got.now.weather_code)[0], art: art(kind(got.now.weather_code)[1], !got.now.is_day), hi: Math.round(got.days.temperature_2m_max[0]), lo: Math.round(got.days.temperature_2m_min[0]) } : null; },
