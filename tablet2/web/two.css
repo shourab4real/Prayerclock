@@ -51,14 +51,23 @@ input:focus{border-color:#ffe0a0}
 #msg{position:absolute;z-index:30;left:50%;top:22px;transform:translateX(-50%);max-width:88%;padding:12px 24px;border-radius:16px;background:#1d0d05;border:2px solid #ffb347;font-weight:700;text-align:center;opacity:0;transition:opacity .2s;pointer-events:none}
 #low{position:absolute;right:16px;top:12px;font-weight:700;color:#ffb347;z-index:3;text-shadow:0 1px 4px #000;pointer-events:none}
 #again{position:absolute;z-index:4;left:50%;bottom:18px;transform:translateX(-50%);max-width:92%;background:#ffb347;border-color:#ffe0a0;color:#2b1206}
-/* --- colors flipped: the wall is as black as the tablet's edge, and the switches carry the light brown --- */
+/* --- the owner's own headboard: walnut grain, espresso trim, on a black wall. Lights are soft. --- */
 html,body{background:#000}
-.p{background:linear-gradient(160deg,#ffe0b0,#dca064 35%,#a5683a 70%,#e8b074);box-shadow:none}
-.i{background:linear-gradient(155deg,#b57c51,#8f5d3a 45%,#6b4328);box-shadow:inset 0 2px 1px rgba(255,236,205,.55),inset 0 -14px 24px rgba(50,22,6,.45)}
-.k{background:linear-gradient(180deg,#4a2c1a,#371f11 48%,#1f1008 51%,#150a04);box-shadow:0 0 0 5px #1a0c05,0 0 0 7px rgba(255,214,160,.5),inset 0 3px 2px rgba(255,220,170,.35),inset 0 -16px 20px rgba(0,0,0,.6)}
-.l{background:#5a2408;box-shadow:inset 0 1px 2px rgba(0,0,0,.6),0 1px 0 rgba(255,226,185,.35)}
-.g{background:radial-gradient(closest-side,rgba(255,150,50,.85),rgba(255,110,25,.34) 58%,rgba(255,90,10,0))}
-.on .i{background:radial-gradient(95% 65% at 50% 60%,#ffb257,#d9782a 55%,#a4531a)}
-.off .p{filter:grayscale(.8) brightness(.55)}
-.moving .s.up .p{box-shadow:0 0 0 6px #fff0c4}
-.sheet{background:#0b0502}.r{border-color:#3d2415}.box{background:#1d0f07}#kp b{background:#4a2c1a}
+.s,.on{color:#e3c096}.off{color:#8f7759}
+.p{padding:9px;background:linear-gradient(160deg,#54382a,#251510 30%,#120a07 70%,#38241a);box-shadow:inset 0 1px 1px rgba(255,220,180,.3)}
+.i,.on .i{border-radius:25px;background:linear-gradient(155deg,rgba(255,215,160,.10),rgba(0,0,0,0) 40%,rgba(20,8,2,.35)),url(wood.jpg) 0 0/300% 100%;box-shadow:inset 0 0 0 2px #1a0e08,inset 0 3px 10px rgba(10,4,1,.6)}
+.s.w1 .i{background-position:0 0,50% 0}.s.w2 .i{background-position:0 0,100% 0}
+.k,.on .k{left:48px;top:31px}.l,.on .l{left:66px;bottom:20px}
+.k{background:linear-gradient(180deg,#3a251b,#2a1912 48%,#160c08 51%,#0d0705);box-shadow:0 0 0 5px #0f0704,0 0 0 6px rgba(214,150,90,.35),inset 0 2px 2px rgba(255,220,180,.22),inset 0 -16px 20px rgba(0,0,0,.6)}
+.k b{color:#c9a47a}
+.l{background:#2a1006;box-shadow:inset 0 1px 2px rgba(0,0,0,.7)}
+.g{background:radial-gradient(closest-side,rgba(214,120,40,.42),rgba(190,95,25,.15) 60%,rgba(180,85,20,0))}
+.on .p{background:linear-gradient(160deg,#a86f3e,#4d2a16 30%,#2a150b 70%,#80502b);box-shadow:0 0 22px 3px rgba(205,115,40,.38),inset 0 1px 1px rgba(255,220,180,.4)}
+.on .i{background-image:radial-gradient(85% 60% at 50% 60%,rgba(255,165,70,.34),rgba(255,140,40,0)),url(wood.jpg)}
+.on .k{background:radial-gradient(80% 42% at 50% 86%,rgba(255,214,140,.75),rgba(255,190,100,0)),linear-gradient(180deg,#3d1c0b,#5e2b10 47%,#b8661f 52%,#d18a38);box-shadow:0 0 0 5px #160a04,0 0 0 6px rgba(226,150,75,.7),0 0 20px 5px rgba(215,120,40,.4),inset 0 8px 12px rgba(20,6,0,.5)}
+.on .k b{color:#f0d0a0;text-shadow:none}
+.on .l{background:linear-gradient(90deg,#c27a2c,#f3cf92 50%,#c27a2c);box-shadow:0 0 10px 2px rgba(225,140,55,.55)}
+.off .p{filter:grayscale(.7) brightness(.55)}
+.moving .s.up .p{box-shadow:0 0 0 5px #d9a468}#spot{border-color:#d9a468}
+.sheet{background:#0b0604}.r{border-color:#3a251b}.box{background:#1d110b;border-color:#8a5a33}#kp b{background:#3a251b}
+button{background:#3a2015;border-color:#8a5a33}#signin,#ek,#ed,#keep,#again{background:#b8722f;border-color:#dca064;color:#1a0b04}

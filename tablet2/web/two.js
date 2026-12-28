@@ -45,7 +45,7 @@
     L.forEach(function (d, i) {
       var fresh = !tiles[d.key], n = tiles[d.key] || make(d), on = d.key in want ? want[d.key] : !!d.on, off = d.off && !(d.key in want);
       keys[d.key] = 1;
-      var c = 's' + (off ? ' off' : on ? ' on' : '') + (n === down ? ' press' : ''), w = off ? 'Offline' : on ? 'On' : 'Off', b = n.querySelector('b'), s = n.lastChild;
+      var c = 's w' + i % 3 + (off ? ' off' : on ? ' on' : '') + (n === down ? ' press' : ''), w = off ? 'Offline' : on ? 'On' : 'Off', b = n.querySelector('b'), s = n.lastChild;
       if (n.className !== c) n.className = c;
       if (b.textContent !== w) { b.textContent = w; n.setAttribute('aria-checked', on && !off); }
       if (s.textContent !== d.name) { s.textContent = d.name; n.setAttribute('aria-label', d.name); fit(s); }
