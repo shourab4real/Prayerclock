@@ -106,7 +106,7 @@ final class Feed implements Runnable {
           over[0] = true;
           note = "it said: " + mine[0].said;
           /* asking again and again with a wrong password could lock the camera's sign-in */
-          if (p == Rtsp.Problem.SIGN_IN) { end = Look.signIn; wait = 600; } else if (p == Rtsp.Problem.NO_VIDEO) { end = Look.noVideo; wait = 2; } else wait = 3;
+          if (p == Rtsp.Problem.SIGN_IN) { end = Look.signIn; wait = 90; } else if (p == Rtsp.Problem.NO_VIDEO) { end = Look.noVideo; wait = 2; } else wait = 3;
         }
       });
       mine[0] = r;

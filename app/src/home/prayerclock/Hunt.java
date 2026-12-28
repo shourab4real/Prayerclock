@@ -15,6 +15,7 @@ final class Hunt extends Thread {
   private final String url, user, pass;
   private final Found out;
   private volatile boolean on = true;
+  private final boolean[] no = new boolean[NAMES];
 
   Hunt(String url, String user, String pass, Found f) { super("hunt"); this.url = url; this.user = user; this.pass = pass; out = f; setDaemon(true); }
   void end() { on = false; interrupt(); }
@@ -32,6 +33,7 @@ final class Hunt extends Thread {
     Socket s = null;
     try {
       for (int i = 0; i < NAMES && on; i++) {
+        if (no[i]) continue;
         if (s == null || s.isClosed()) { s = new Socket(); s.connect(new InetSocketAddress(u.getHost(), u.getPort() < 0 ? 554 : u.getPort()), 4000); s.setTcpNoDelay(true); s.setSoTimeout(300); }
         Socket c = s;
         boolean[] over = {false, false, false}; // finished, there, stop altogether
@@ -50,7 +52,7 @@ final class Hunt extends Thread {
         while (on && !over[0] && System.nanoTime() < until) {
           try { int n = c.getInputStream().read(b); if (n < 0) { c.close(); break; } r.take(b, n); } catch (SocketTimeoutException e) { /* a moment more */ }
         }
-        if (over[2]) { on = false; return; } // a wrong password must not be tried again and again
+        if (over[2]) { no[i] = true; c.close(); continue; } // another camera with its own password: not to be tried again and again
         if (!over[0] && !c.isClosed()) c.close();
         if (over[1]) { c.close(); out.path(front + i); }
       }

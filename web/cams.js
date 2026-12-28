@@ -42,7 +42,7 @@ var Cams = (function () {
       if (have.indexOf(u) >= 0) { if (l) return { msg: 'Link ' + (i + 1) + ' is the same as another one, so it would show the same camera.' }; continue; }
       have.push(u); prev = u;
       var near = twin(out, u);
-      var user = (f.users[i] || '').trim() || l && l.user || (near ? near.user : ''), pass = f.passes[i] || l && l.pass || (near ? near.pass : '');
+      var user = (f.users[i] || '').trim() || l && l.user || (near ? near.user : ''), pass = (f.passes[i] || '').trim() || l && l.pass || (near ? near.pass : '');
       if (!user || !pass) return { msg: 'Type the user name and password of camera ' + (i + 1) + ', from its NAS (RTSP) page.' };
       out.push({ name: f.names[i].trim() || 'Camera ' + (i + 1), url: u, user: user, pass: pass });
     }

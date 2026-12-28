@@ -168,7 +168,11 @@ final class Rtsp {
     said = (step.equals("DESCRIBE") && code == 404 ? "there is nothing here now (404)" : step + " " + code) + (step.equals("DESCRIBE") && code != 401 && !asked ? ", and it did not ask for a sign-in" : "");
     if (code == 401) {
       asked = true;
-      if (signed || !learn(h.get("www-authenticate"))) { fail(Problem.SIGN_IN); return; }
+      List<String> offers = h.get("www-authenticate");
+      /* refused once: the number that signs may have been too old, or the camera only pretends to know the newer kind of sign-in */
+      if (signed) { if (basic || again) { said = "wrong user name or password (401)"; fail(Problem.SIGN_IN); return; } again = true; }
+      if (again && !String.valueOf(offers).toLowerCase(Locale.ROOT).replace(" ", "").contains("stale=true") && plain(offers)) basic = true;
+      else if (!learn(offers)) { fail(Problem.SIGN_IN); return; }
       signed = true;
       send(step, stepUrl, stepHeaders);
       return;
@@ -202,6 +206,9 @@ final class Rtsp {
       default:
     }
   }
+
+  private boolean again;
+  private static boolean plain(List<String> offers) { if (offers != null) for (String o : offers) if (o.toLowerCase(Locale.ROOT).startsWith("basic")) return true; return false; }
 
   private boolean learn(List<String> offers) {
     if (offers == null) return false;
