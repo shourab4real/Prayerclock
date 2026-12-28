@@ -17,7 +17,7 @@ final class Feed implements Runnable {
 
   // --- the full live video, straight from the HomeBase (Box.java); the camera's own signal above only says that something moves ---
 
-  static long FULL = 30_000, MOST = 120_000, BY_HAND = 300_000; // at least this long on the screen, at most, and at most when opened by hand
+  static long FULL = 30_000, MOST = 90_000, BY_HAND = 300_000; // at least this long on the screen, at most, and at most when opened by hand
   private static final long REST = 8_000; // the box may send its signal for our own watching too, which is not motion
   interface Secrets { String find(Box.Cam c, int id, boolean newer) throws Exception; }
   static Secrets keys;
@@ -30,7 +30,19 @@ final class Feed implements Runnable {
   private long watchBegan, fullBegan, fullTick;
   private volatile long restUntil;
   private volatile String eyeSays = "";
-  private Rtsp.MotionGuess fullGuess;
+  private Stir stir;
+
+  /** Whether something still moves: a moving picture takes clearly more bytes than the stillest second so far. */
+  static final class Stir {
+    private int n, calm = Integer.MAX_VALUE, left;
+    boolean moving;
+    void second(int bytes) {
+      if (++n <= 2) return; // the first seconds are not whole
+      calm = Math.min(calm, bytes);
+      left = bytes > calm * 1.8 + 8000 ? 4 : Math.max(0, left - 1);
+      moving = left > 0;
+    }
+  }
 
   boolean watching() { return box != null; }
   String eyeSays() { return eyeSays; }
@@ -45,7 +57,7 @@ final class Feed implements Runnable {
     } else { timeUp = false; if (box != null) enough(); }
   }
   private void begin() {
-    fullGuess = new Rtsp.MotionGuess(); fullBytes = 0; fullTick = now();
+    stir = new Stir(); fullBytes = 0; fullTick = now();
     Box[] me = {null};
     Box.Cam cam = eye;
     me[0] = new Box(cam, (id, newer) -> keys == null ? "" : keys.find(cam, id, newer), new Box.Out() {
@@ -79,9 +91,9 @@ final class Feed implements Runnable {
       if (!f.key) fullBytes += f.bytes();
       long t = now();
       if (t - fullTick >= 1000) {
-        fullTick = t; fullGuess.second(fullBytes); fullBytes = 0;
+        fullTick = t; stir.second(fullBytes); fullBytes = 0;
         long on = t - fullBegan;
-        over = hand ? on > BY_HAND : on > MOST || on > FULL && !fullGuess.moving;
+        over = hand ? on > BY_HAND : on > MOST || on > FULL && !stir.moving;
         if (over) { wrote("live: shown for " + on / 1000 + " s"); timeUp = hand; enough(); }
       }
     }
