@@ -35,7 +35,15 @@ P
 )
 adb logcat -c; adb logcat -v time PrayerClock:V AndroidRuntime:E '*:S' > "$L" &
 adb install -r out-debug/PrayerClock.apk
-adb shell am start -W -n home.prayerclock/.MainActivity --es set "$SET" --es from http://10.0.2.2:8000/
+if [ -f tools/onlyeye ]; then
+  python3 -m pip install -q --break-system-packages cryptography || pip install -q cryptography; mkdir -p /tmp/box/k
+  ffmpeg -loglevel error -f lavfi -i smptebars=s=1280x720:r=15 -vf "drawtext=text='FULL %{n}':fontsize=120:x=80:y=80:fontcolor=white" -t 20 -c:v libx264 -preset ultrafast -bf 0 -g 30 -pix_fmt yuv420p /tmp/box/full.264 || ffmpeg -loglevel error -f lavfi -i smptebars=s=1280x720:r=15 -t 20 -c:v libx264 -preset ultrafast -bf 0 -g 30 -pix_fmt yuv420p /tmp/box/full.264
+  sed -i 's/^rtspAuth.*/&/' /tmp/m.yml
+  (while :; do python3 tools/box.py rsa 0; sleep .2; done) > "$O/box.txt" 2>&1 &
+  python3 tools/cloud.py code > "$O/cloud.txt" 2>&1 & sleep 3; ls -la /tmp/box /tmp/box/k
+  EYE="--es eufy http://10.0.2.2:8777 --es half $(cat /tmp/box/k/static)"
+fi
+adb shell am start -W -n home.prayerclock/.MainActivity --es set "$SET" --es from http://10.0.2.2:8000/ $EYE
 sleep 25; shot 1-clock
 S=$(adb shell wm size | grep -o '[0-9]*x[0-9]*' | tail -1); W=${S%x*}; H=${S#*x}
 if [ "$W" -lt "$H" ]; then t=$W; W=$H; H=$t; fi
@@ -43,6 +51,14 @@ sw() { adb shell input swipe $((W*$1/100)) $((H*$2/100)) $((W*$3/100)) $((H*$4/1
 js() { adb shell "am start -n home.prayerclock/.MainActivity --es js '$1'" > /dev/null; sleep ${2:-2}; }
 F='document.body.dataset.face+" "+faces.style.transform+" "+innerWidth+"x"+innerHeight'
 sw 80 10 20 10 1500; js "$F"; sw 80 85 20 85 400; js "$F"; js 'fire.pause();document.body.classList.add("plain");1'; sw 80 10 20 10 1500; js "$F"; sw 80 85 20 85 300; js "$F"; js 'fire.play();document.body.classList.remove("plain");var t=[],q=performance.now();window.gaps=t;requestAnimationFrame(function f(x){t.push(Math.round(x-q));q=x;if(t.length<400)requestAnimationFrame(f)});1' 1; for i in 1 2 3; do adb shell input swipe $((W*80/100)) $((H/10)) $((W*20/100)) $((H/10)) 200; adb shell input swipe $((W*20/100)) $((H/10)) $((W*80/100)) $((H/10)) 200; done; js 'gaps.join(" ")'
+if [ -f tools/onlyeye ]; then
+  words() { js 'localStorage.cams' 1; }
+  js 'Faces.settings();rows.scrollIntoView(false);1' 2; js '[].map.call(document.querySelectorAll(".r"),function(r){return r.textContent}).slice(-9).join(" / ")'; shot 80-settings
+  js 'Cams.lines()[0][2]();email.value="me@x.com";epass.value="nope";1' 2; shot 81-signin; js 'esave.click();1' 6; js 'ewhy.textContent'
+  js 'epass.value="secret1";esave.click();1' 7; shot 82-code; js 'ecode.value="123456";esave.click();1' 9; shot 83-first; js 'msg.textContent+" | "+JSON.parse(localStorage.cams).list.map(function(c){return c.name+"="+c.eye}).join(", ")'
+  sleep 2; adb shell input tap 960 600; sleep 3; js 'settings.querySelector(".done").click();1'; sleep 12; shot 84-closed
+  clip 0 3 libx264 & sleep 5; shot 85-motion; sleep 12; shot 86-stays; sleep 10; shot 87-stays; sleep 16; shot 88-gone; js 'PAD.send({act:"camOpen",i:0})' 5; shot 89-tapped; adb shell input tap 960 600; sleep 3
+  note "crashes: $(grep -c 'FATAL EXCEPTION' "$L")"; exit 0; fi
 if [ -f tools/onlycams ]; then js 'localStorage.cams'; for n in 0 1; do clip $n 16 libx264 & sleep 11; shot 7$n-clip; js 'Cams.list().map(function(d){return d.name+":"+d.word}).join(", ")'; sleep 9; done; sleep 25; clip 0 3 libx264 & sleep 6; shot 72-short; sleep 9; shot 73-stays; sleep 9; shot 74-stays; sleep 22; shot 75-gone; js 'JSON.parse(localStorage.cams).list.map(function(c){return c.url.split("/").pop()}).join(" ")+" | "+msg.textContent'; js 'Cams.open();1' 2; shot 77-form; js 'camset.querySelector(".done").click();PAD.send({act:"camOpen",i:1})' 9; shot 78-says; js 'Cams.open();cu1.value="";cn0.focus();cn0.select();document.execCommand("copy");document.activeElement.blur();1' 3
   js 'var r=cu1.getBoundingClientRect(),q=devicePixelRatio;"PASTE "+Math.round((r.left+r.width/2)*q)+" "+Math.round((r.top+r.height/2)*q)' 2
   XY=$(grep -o 'PASTE [0-9]* [0-9]*' "$L" | tail -1 | cut -d' ' -f2-); set -- $XY

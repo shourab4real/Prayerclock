@@ -15,6 +15,91 @@ final class Feed implements Runnable {
   interface Watcher { void look(Feed f, Look l); void remember(Feed f, boolean always); }
   interface Screen { void frame(Rtsp.Frame f); }
 
+  // --- the full live video, straight from the HomeBase (Box.java); the camera's own signal above only says that something moves ---
+
+  static long FULL = 30_000, MOST = 120_000, BY_HAND = 300_000; // at least this long on the screen, at most, and at most when opened by hand
+  private static final long REST = 8_000; // the box may send its signal for our own watching too, which is not motion
+  interface Secrets { String find(Box.Cam c, int id, boolean newer) throws Exception; }
+  static Secrets keys;
+  volatile Box.Cam eye;
+  private volatile Box box;
+  private volatile boolean full;
+  volatile boolean timeUp;
+  private boolean hand;
+  private int turns, fullBytes;
+  private long watchBegan, fullBegan, fullTick;
+  private volatile long restUntil;
+  private volatile String eyeSays = "";
+  private Rtsp.MotionGuess fullGuess;
+
+  boolean watching() { return box != null; }
+  String eyeSays() { return eyeSays; }
+
+  /** The camera came on the screen, or left it. */
+  synchronized void watch(boolean on, boolean byHand) {
+    if (on) {
+      hand = byHand;
+      if (box != null || eye == null || stopped || timeUp) return;
+      watchBegan = now(); fullBegan = 0; turns = 0;
+      begin();
+    } else { timeUp = false; if (box != null) enough(); }
+  }
+  private void begin() {
+    fullGuess = new Rtsp.MotionGuess(); fullBytes = 0; fullTick = now();
+    Box[] me = {null};
+    Box.Cam cam = eye;
+    me[0] = new Box(cam, (id, newer) -> keys == null ? "" : keys.find(cam, id, newer), new Box.Out() {
+      public void frame(Rtsp.Frame f) { whole(me[0], f); }
+      public void says(String w) { if (box == me[0]) { eyeSays = w; wrote("live: " + w); } }
+      public void over(String why) { ended(me[0], why); }
+    });
+    box = me[0];
+    box.start();
+  }
+  private void enough() {
+    Box b = box;
+    box = null; full = false; restUntil = now() + REST; fresh = true;
+    if (b != null) b.stop();
+    synchronized (lock) { recent.clear(); }
+  }
+  private void whole(Box from, Rtsp.Frame f) {
+    boolean first, over = false;
+    synchronized (this) {
+      if (box != from) return;
+      first = !full;
+      if (first && !f.key) return;
+      if (first && fullBegan == 0) fullBegan = now();
+      full = true;
+      seen = System.currentTimeMillis();
+      synchronized (lock) {
+        if (f.key) recent.clear();
+        if (recent.size() < 400) recent.add(f);
+        if (screen != null) screen.frame(f);
+      }
+      if (!f.key) fullBytes += f.bytes();
+      long t = now();
+      if (t - fullTick >= 1000) {
+        fullTick = t; fullGuess.second(fullBytes); fullBytes = 0;
+        long on = t - fullBegan;
+        over = hand ? on > BY_HAND : on > MOST || on > FULL && !fullGuess.moving;
+        if (over) { wrote("live: shown for " + on / 1000 + " s"); timeUp = hand; enough(); }
+      }
+    }
+    if (over) shows(Look.noVideo); else if (first) shows(hand ? Look.live : Look.moving);
+  }
+  private void ended(Box from, String why) {
+    synchronized (this) {
+      if (box != from || why.isEmpty()) return;
+      eyeSays = why; wrote("live: " + why);
+      /* it broke off: go on if there is still time to fill */
+      if (++turns < 4 && now() - (fullBegan > 0 ? fullBegan : watchBegan) < (hand ? BY_HAND : FULL) - 3000) { full = false; begin(); return; }
+      timeUp = hand && fullBegan > 0;
+      enough();
+    }
+    shows(Look.noVideo);
+  }
+  private void shows(Look l) { if (stopped) return; look = l; watcher.look(this, l); }
+
   static long CLIP = 200; // longer than any clip, in seconds
   private static final long AGAIN = 6_000; // without video this long, connect anew
   private int pieces;
@@ -82,6 +167,8 @@ final class Feed implements Runnable {
 
   synchronized void stop() {
     stopped = true;
+    if (box != null) enough();
+    timeUp = false;
     if (thread != null) thread.interrupt();
     Socket s = socket;
     if (s != null) new Thread(() -> { try { s.close(); } catch (Exception e) { /* closed */ } }).start();
@@ -94,19 +181,21 @@ final class Feed implements Runnable {
   }
 
   private static long now() { return System.nanoTime() / 1_000_000; }
-  private void say(Look l) { if (look != l && !stopped) { look = l; watcher.look(this, l); } }
+  private void say(Look l) { if (box == null && look != l && !stopped) { look = l; watcher.look(this, l); } }
 
   @Override public void run() {
     Thread me = Thread.currentThread();
     while (!stopped && thread == me) {
+      if (full || now() < restUntil) { try { Thread.sleep(200); } catch (InterruptedException e) { return; } continue; }
       end = Look.offline; wait = 5;
       try { talk(); } catch (Exception e) {
         Rtsp r = now;
         /* cut off while it has video: ask in another way, and at once, since a clip is short */
-        if (r != null && !(e instanceof SocketTimeoutException) && !(e instanceof java.net.ConnectException)) { cut(r, "it cut the connection off"); say(end); try { Thread.sleep((long) (wait * 1000)); } catch (InterruptedException x) { return; } synchronized (lock) { recent.clear(); } firstFrame = 0; continue; }
+        if (r != null && !(e instanceof SocketTimeoutException) && !(e instanceof java.net.ConnectException)) { cut(r, "it cut the connection off"); say(end); try { Thread.sleep((long) (wait * 1000)); } catch (InterruptedException x) { return; } forget(); firstFrame = 0; continue; }
         wrote(e instanceof java.net.ConnectException ? "it refused the connection" : e instanceof SocketTimeoutException ? "nothing answers at this address" : String.valueOf(e.getMessage())); }
-      synchronized (lock) { recent.clear(); }
-      fresh = false; firstFrame = 0;
+      forget();
+      if (now() >= restUntil && !full) fresh = false;
+      firstFrame = 0;
       if (stopped || thread != me) return;
       say(end);
       try { Thread.sleep((long) (wait * 1000)); } catch (InterruptedException e) { return; }
@@ -121,7 +210,7 @@ final class Feed implements Runnable {
   private int manner;
   private int gone;
   volatile boolean coming; // video has begun
-  boolean pictured() { return lastFrame > 0; }
+  boolean pictured() { return lastFrame > 0 || full; }
   private boolean polite;
   private boolean cutting; // it has video but keeps refusing us
   private Map<String, String> number;
@@ -156,6 +245,8 @@ final class Feed implements Runnable {
   }
   private long videoBegan;
   private String box() { return url.replaceFirst("(rtsp://[^/]*).*", "$1"); }
+
+  private void forget() { synchronized (lock) { if (!full) recent.clear(); } }
 
   private void talk() throws Exception {
     now = null;
@@ -223,6 +314,7 @@ final class Feed implements Runnable {
           }
         } catch (SocketTimeoutException e) { /* nothing for a moment */ }
         long t = now();
+        if (full || t < restUntil) { end = look; wait = .2; break; } // the real thing is on
         /* show the camera with the first piece of video; the picture itself follows */
         if (r.packets != pieces) { flowed = t; pieces = r.packets; if (lastFrame == 0 && !coming && !always && !fresh) { coming = true; say(Look.moving); } }
         if (over[0] || t - tick < 1000) continue;
@@ -259,7 +351,7 @@ final class Feed implements Runnable {
       guess.second(bytes);
       if (lastEver > 0 && t - lastEver > 60000) learn(false);
     } else if (firstFrame > 0) {
-      if (quiet > 3000) { firstFrame = 0; synchronized (lock) { recent.clear(); } }
+      if (quiet > 3000) { firstFrame = 0; forget(); }
       else if (t - firstFrame > CLIP * 1000) learn(true);
     }
     bytes = 0;
@@ -274,6 +366,7 @@ final class Feed implements Runnable {
   private void learn(boolean on) { always = on; guess = new Rtsp.MotionGuess(); watcher.remember(this, on); }
 
   private void got(Rtsp.Frame f) {
+    if (full) return;
     if (lastFrame == 0) { videoBegan = now(); wrote("video came"); GOOD.put(box(), kind); cuts = 0; }
     lastFrame = lastEver = now();
     seen = System.currentTimeMillis();

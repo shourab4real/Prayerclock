@@ -43,6 +43,7 @@ public class MainActivity extends Activity {
   private Updater updater;
   private Library library;
   private Center center;
+  private Eufy eufy;
   private Code code;
   private Voice voice;
   private long owner; // the PIN was just typed: the clock's Settings may be used until then
@@ -64,6 +65,11 @@ public class MainActivity extends Activity {
     getWindow().getAttributes().layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
     store = new Store(this);
     updater = new Updater(this);
+    eufy = new Eufy(new Eufy.Safe() {
+      public String get() { return store.hidden("eufy"); }
+      public void put(String v) { store.put("_eufy", v); }
+    }, Build.MODEL, String.valueOf(Build.VERSION.SDK_INT));
+    Feed.keys = eufy::secret;
     library = new Library(this);
     center = new Center(new Center.Stage() {
       private final Runnable tick = () -> center.tick();
@@ -96,6 +102,7 @@ public class MainActivity extends Activity {
       if (from != null) { Updater.from = from; gap = 15_000; }
       String pcm = getIntent().getStringExtra("pcm");
       if (pcm != null) Ear.pretend = new File(getFilesDir(), pcm);
+      if (getIntent().getStringExtra("eufy") != null) { Eufy.TEST = getIntent().getStringExtra("eufy"); Eufy.SERVICE = getIntent().getStringExtra("half"); }
       if (set == null) return;
       JSONObject o = new JSONObject(new String(Base64.getDecoder().decode(set), "UTF-8"));
       for (Iterator<String> i = o.keys(); i.hasNext(); ) { String k = i.next(); store.put(k, o.getString(k)); }
@@ -228,6 +235,10 @@ public class MainActivity extends Activity {
       case "night": night = m.optBoolean("on"); center.night(night); dim(); break;
       case "cams": setCameras(m); break;
       case "camFind": new Thread(() -> { String t = "Cams.found(" + new JSONArray(Net.cameras()) + ")"; ui.post(() -> run(t)); }, "find").start(); break;
+      case "eufyIn": { String a = m.getString("mail"), b = m.getString("pass"); eufy(() -> eufy.signIn(a, b, Locale.getDefault().getCountry())); break; }
+      case "eufyCode": { String a = m.getString("code"); eufy(() -> eufy.code(a)); break; }
+      case "eufyPic": { String a = m.getString("letters"); eufy(() -> eufy.letters(a)); break; }
+      case "eufyOut": eufyWork.execute(eufy::out); break;
       case "camOpen": center.open(m.getInt("i")); break;
       case "homeSet": run("Home.done(" + m.getInt("id") + ",'Apple Home does not work on this tablet.')"); break;
       case "cal": calendar(); break;
@@ -461,6 +472,25 @@ public class MainActivity extends Activity {
 
   // --- cameras ---
 
+  private interface Ask { JSONObject go() throws Exception; }
+  private final java.util.concurrent.ExecutorService eufyWork = java.util.concurrent.Executors.newSingleThreadExecutor();
+  /** One step of the eufy sign-in; the page hears how it went, and which cameras there are. */
+  private void eufy(Ask a) {
+    eufyWork.execute(() -> {
+      JSONObject r;
+      try {
+        r = a.go();
+        if (r.optString("step").equals("ok")) { JSONArray l = new JSONArray(); for (Box.Cam c : eufy.cams()) l.put(new JSONObject().put("sn", c.sn).put("name", c.name)); r.put("cams", l); }
+      } catch (Exception e) {
+        r = new JSONObject();
+        String w = e instanceof Eufy.Refused ? e.getMessage() : e instanceof java.io.IOException ? "Could not reach eufy. Check the tablet's internet connection." : "Something went wrong: " + e;
+        try { r.put("step", "no").put("msg", w); } catch (Exception x) { /* not possible */ }
+      }
+      String t = "window.Cams&&Cams.step(" + r + ")";
+      ui.post(() -> run(t));
+    });
+  }
+
   private void setCameras(JSONObject m) throws Exception {
     String setup = m.optJSONArray("list") + m.optString("user") + "\n" + m.optString("pass"), pop = m.optString("pop", "always");
     if (setup.equals(camSetup)) { center.pop(pop); return; }
@@ -468,12 +498,14 @@ public class MainActivity extends Activity {
     List<Feed> list = new ArrayList<>();
     JSONArray l = m.getJSONArray("list");
     Feed.Watcher w = new Feed.Watcher() {
-      public void look(Feed f, Feed.Look k) { ui.post(() -> { if (!center.feeds.contains(f)) return; center.changed(f); pushCameras(); }); }
+      public void look(Feed f, Feed.Look k) { ui.post(() -> { if (!center.feeds.contains(f)) return; if (f.timeUp && opened == f) center.close(); center.changed(f); pushCameras(); }); }
       public void remember(Feed f, boolean always) { getSharedPreferences("cameras", 0).edit().putBoolean(f.url, always).apply(); }
     };
     for (int i = 0; i < l.length(); i++) {
       String u = l.getJSONObject(i).getString("url");
       if (Center.home(u)) list.add(new Feed(i, l.getJSONObject(i).optString("name", "Camera"), u, l.getJSONObject(i).optString("user", m.optString("user")), l.getJSONObject(i).optString("pass", m.optString("pass")), getSharedPreferences("cameras", 0).getBoolean(u, false), w));
+      String eye = l.getJSONObject(i).optString("eye");
+      if (!eye.isEmpty()) for (Box.Cam c : eufy.cams()) if (c.sn.equals(eye) && Center.home(u)) { c.lan = Uri.parse(u).getHost(); list.get(list.size() - 1).eye = c; }
     }
     center.set(list, pop);
     if (front) center.run(true);
@@ -490,6 +522,7 @@ public class MainActivity extends Activity {
 
   /** The picture, or pictures when two cameras see something together, over the whole screen. */
   private void stage(List<Feed> want, Feed open) {
+    for (Feed f : center.feeds) f.watch(want.contains(f), open == f);
     boolean was = !onStage.isEmpty();
     if (!want.equals(onStage) || open != opened) {
       for (Picture p : pictures.values()) p.end();
@@ -500,7 +533,7 @@ public class MainActivity extends Activity {
       for (Feed f : want) {
         FrameLayout pane = new FrameLayout(this);
         Picture p = new Picture(this, f);
-        p.loops = open == null;
+        p.loops = open == null && f.eye == null;
         pictures.put(f, p);
         pane.addView(p, full());
         TextView words = text("", 20);
@@ -544,6 +577,7 @@ public class MainActivity extends Activity {
       String s = f.look == Feed.Look.live || f.look == Feed.Look.moving ? (f.pictured() ? "" : "Motion. The picture is on its way.") : (f.look == Feed.Look.signIn ? "The camera did not accept the user name or password.\nCheck them in Settings, Camera links."
           : f.look == Feed.Look.offline ? "The camera is not answering.\nCheck that this tablet is on the same Wi-Fi." : f.look == Feed.Look.connecting ? "Connecting…" : "Waiting for video.\nThis camera may only send it when it sees something move.") + "\n\n" + f.about();
       Picture p = pictures.get(f);
+      if (f.eye != null && opened != null && f.watching()) s = f.pictured() ? "" : "Waking the camera…\n" + f.eyeSays();
       if (opened == null) { /* it came up by itself */
         s = p.any ? "" : "Motion. The picture is on its way.";
         TextView name = ((View) p.getParent()).findViewWithTag("name");

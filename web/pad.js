@@ -222,7 +222,7 @@
     } else if (no.kasa) R.push(['Kasa button', 'Show it again', function () { setNo('kasa', false); drawSwitches(); }]);
     if (Dreo.ready()) { Dreo.all().forEach(shows); R.push(['Dreo account', 'Sign out', function () { Dreo.out(); drawSwitches(); }]); }
     else if (no.dreo) R.push(['Dreo button', 'Show it again', function () { setNo('dreo', false); drawSwitches(); }]);
-    if (Cams.ready()) { Cams.all().forEach(shows); R.push(['Cameras fill the screen on motion', Cams.pop(), function (d) { Cams.pop(d); }], ['Camera links', 'Change', function () { Cams.open(); }], ['Eufy cameras', 'Take off this tablet', function () { Cams.out(); drawSwitches(); }]); }
+    if (Cams.ready()) { Cams.all().forEach(shows); R = R.concat([['Cameras fill the screen on motion', Cams.pop(), function (d) { Cams.pop(d); }], ['Camera links', 'Change', function () { Cams.open(); }]].concat(Cams.lines(), [ ['Eufy cameras', 'Take off this tablet', function () { Cams.out(); drawSwitches(); }]])); }
     else if (no.cams) R.push(['Eufy cameras button', 'Show it again', function () { setNo('cams', false); drawSwitches(); }]);
     if (Home.state()) R.push(['Apple Home', Home.state() === 'ok' ? Home.all().length + ' switches' : Home.state(), function () { if (Home.state() !== 'ok') PAD.send({ act: 'settings' }); else Home.refresh(); }]);
     Home.all().forEach(shows);

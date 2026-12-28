@@ -45,7 +45,11 @@ final class Store {
     return g.generateKey();
   }
 
-  synchronized JSONObject all() { try { return new JSONObject(all.toString()); } catch (Exception e) { return new JSONObject(); } }
+  /** What the pages may know: all but the names that begin with a line. */
+  synchronized JSONObject all() {
+    try { JSONObject o = new JSONObject(all.toString()); for (java.util.Iterator<String> i = all.keys(); i.hasNext(); ) { String k = i.next(); if (k.startsWith("_")) o.remove(k); } return o; } catch (Exception e) { return new JSONObject(); }
+  }
+  synchronized String hidden(String k) { return all.optString("_" + k); }
 
   synchronized void put(String k, String v) {
     if (v.equals(all.optString(k, null))) return;

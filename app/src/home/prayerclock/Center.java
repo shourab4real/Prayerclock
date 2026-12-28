@@ -42,7 +42,7 @@ final class Center {
     long now = System.currentTimeMillis(), next = Long.MAX_VALUE;
     if (opened != null) want.add(opened);
     else if (!covered && (pop.equals("always") || pop.equals("day") && !night))
-      for (Feed f : feeds) if (stays(f, now)) { want.add(f); if (f.look != Feed.Look.moving) next = Math.min(next, since.get(f.id) + (f.seen >= since.get(f.id) ? STAY : EMPTY) - now); }
+      for (Feed f : feeds) if (stays(f, now)) { want.add(f); if (f.look != Feed.Look.moving && f.eye == null) next = Math.min(next, since.get(f.id) + (f.seen >= since.get(f.id) ? STAY : EMPTY) - now); }
     if (next != Long.MAX_VALUE) stage.later(Math.max(50, next + 20));
     boolean same = want.equals(shown);
     shown = want;
@@ -52,6 +52,7 @@ final class Center {
   private boolean stays(Feed f, long now) {
     if (closed.contains(f.id)) return false;
     if (f.look == Feed.Look.moving) return true;
+    if (f.eye != null) return f.watching(); // its live video says itself when it is enough
     Long s = since.get(f.id);
     if (s != null && now - s < (f.seen >= s ? STAY : EMPTY)) return true;
     since.remove(f.id);

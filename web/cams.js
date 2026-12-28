@@ -67,13 +67,65 @@ var Cams = (function () {
     e.preventDefault(); var f = { links: [], names: [], users: [], passes: [] };
     for (var i = 0; i < N; i++) { f.links.push($('cl' + i).value); f.names.push($('cn' + i).value); f.users.push($('cu' + i).value); f.passes.push($('cw' + i).value); }
     var p = plan(f); if (p.msg) { $('cwhy').textContent = p.msg; return; }
-    s.list = p.list; s.user = p.list[0].user; s.pass = p.list[0].pass; s.seen = {}; look = {}; save(); close(); env.draw(); env.say('Connecting to ' + s.list.length + ' cameras. Walk past one to test it.');
+    p.list.forEach(function (c) { var o = s.list.filter(function (x) { return x.name === c.name; })[0]; c.eye = o && o.eye || ''; }); s.list = p.list; if (s.eyes && s.eyes.length) match(s.list, s.eyes); s.user = p.list[0].user; s.pass = p.list[0].pass; s.seen = {}; look = {}; save(); close(); env.draw(); env.say('Connecting to ' + s.list.length + ' cameras. Walk past one to test it.');
   };
+  /* the full live video: a eufy sign-in on this tablet, once. The app itself does it (Eufy.java); nothing of it is kept here but the camera names */
+  var step = '', wait = false;
+  function eye(k, again) {
+    step = k; wait = false; $('eyeset').hidden = false; $('ewhy').textContent = '';
+    $('el0').hidden = $('el1').hidden = $('eshow').hidden = k !== 'in'; $('el2').hidden = k === 'in'; $('eimg').hidden = k !== 'picture'; $('ecode').value = '';
+    $('et').textContent = k === 'in' ? 'Sign in with your eufy account so motion shows the full live video here, not only its first seconds. You do this once. Your password goes only to eufy and is not kept. If this signs you out on your phone, just sign in there again; this tablet keeps working.'
+      : k === 'code' ? 'Eufy sent a code to your email. Type it here.' : 'Eufy wants to know that a person is signing in. Type the letters you see.';
+    $('eask').textContent = k === 'code' ? 'Code from the email' : 'The letters'; $('ecode').inputMode = k === 'code' ? 'numeric' : 'text';
+    $('esave').textContent = k === 'in' ? 'Sign in' : 'Continue'; if (again) $('ewhy').textContent = 'Those were not the letters. Try these.';
+    (k === 'in' ? $('email') : $('ecode')).focus();
+  }
+  function eyeClose() { ['email', 'epass', 'ecode'].forEach(function (i) { $(i).value = ''; $(i).blur(); }); $('eimg').src = 'data:,'; $('epass').type = 'password'; $('eshow').textContent = 'Show password'; $('eyeset').hidden = true; wait = false; if (env) env.closed(); }
+  $('eyeset').querySelector('.done').onclick = eyeClose;
+  $('eshow').onclick = function () { var on = $('epass').type === 'password'; $('epass').type = on ? 'text' : 'password'; $('eshow').textContent = on ? 'Hide password' : 'Show password'; };
+  $('eyeform').onsubmit = function (e) {
+    e.preventDefault(); if (wait) return;
+    var m = $('email').value.trim(), p = $('epass').value, c = $('ecode').value.trim();
+    if (step === 'in' ? !m || !p : !c) { $('ewhy').textContent = step === 'in' ? 'Type your eufy email and password.' : 'Type what is asked above.'; return; }
+    wait = true; $('ewhy').textContent = step === 'in' ? 'Signing in…' : 'One moment…';
+    PAD.send(step === 'in' ? { act: 'eufyIn', mail: m, pass: p } : step === 'code' ? { act: 'eufyCode', code: c } : { act: 'eufyPic', letters: c });
+  };
+  function plain(n) { return String(n).toLowerCase().replace(/[^a-z0-9\u00c0-\uffff]+/g, ' ').replace(/\b(eufy|cam|camera|the|my)\b/g, '').replace(/\s+/g, ' ').trim(); }
+  /* which eufy camera is which: the same name, then a name inside the other, then the only one left */
+  function match(L, E) {
+    var used = {}, i;
+    function give(f) { L.forEach(function (c) { if (c.eye) return; var x = E.filter(function (e) { return !used[e.sn] && f(plain(c.name), plain(e.name)); }); if (x.length === 1) { c.eye = x[0].sn; used[c.eye] = 1; } }); }
+    L.forEach(function (c) { if (c.eye && E.some(function (e) { return e.sn === c.eye; }) && !used[c.eye]) used[c.eye] = 1; else c.eye = ''; });
+    give(function (a, b) { return a && a === b; }); give(function (a, b) { return a.length > 2 && b.length > 2 && (a.indexOf(b) >= 0 || b.indexOf(a) >= 0); });
+    give(function (a, b) { return a && b && a.split(' ').some(function (w) { return w.length > 2 && b.split(' ').indexOf(w) >= 0; }); });
+    var left = L.filter(function (c) { return !c.eye; }), free = E.filter(function (e) { return !used[e.sn]; }); if (left.length === 1 && free.length === 1) left[0].eye = free[0].sn;
+    return L;
+  }
+  function did(r) {
+    wait = false; if (r.step === 'no') { if ($('eyeset').hidden) return; $('ewhy').textContent = r.msg; return; }
+    if (r.step === 'code') return eye('code');
+    if (r.step === 'picture') { eye('picture', r.again); $('eimg').src = /^data:image\//.test(r.image) ? r.image : 'data:image/png;base64,' + r.image; return; }
+    s.eyes = r.cams || []; eyeClose();
+    if (!s.eyes.length) { save(); return env.say('Signed in, but this eufy account has no cameras on a HomeBase.'); }
+    match(s.list, s.eyes); save(); env.draw();
+    var no = s.list.filter(function (c) { return !c.eye; }), f = s.list.map(function (c) { return !!c.eye; }).indexOf(true);
+    env.say(no.length ? 'Signed in. In Settings, choose which eufy camera ' + no.map(function (c) { return c.name; }).join(' and ') + (no.length > 1 ? ' are.' : ' is.') : 'Signed in. Here is ' + s.list[f].name + ', live.');
+    if (!no.length) setTimeout(function () { PAD.send({ act: 'camOpen', i: f }); }, 1200);
+  }
+  /* the lines in Settings */
+  function lines() {
+    if (!ready()) return [];
+    if (!s.eyes || !s.eyes.length) return [['Full live video on motion', 'Sign in to eufy', function () { eye('in'); }]];
+    return s.list.map(function (c) {
+      var K = [''].concat(s.eyes.map(function (e) { return e.sn; })), n = K.indexOf(c.eye || ''), e = s.eyes[n - 1];
+      return [c.name.replace(/[<>&]/g, '') + ' is this eufy camera', e ? e.name.replace(/[<>&]/g, '') : 'Choose', function (d) { c.eye = K[(n + (d || 1) + K.length) % K.length]; save(); }];
+    }).concat([['Eufy account', 'Sign out', function () { s.eyes = []; s.list.forEach(function (c) { c.eye = ''; }); save(); PAD.send({ act: 'eufyOut' }); }]]);
+  }
   return {
-    found: found, start: function (e) { env = e; send(); }, ready: ready, all: all, list: function () { return all().filter(function (d) { return !hidden(d); }); }, hidden: hidden, tap: tap, open: open, plan: plan,
+    step: did, lines: lines, match: match, found: found, start: function (e) { env = e; send(); }, ready: ready, all: all, list: function () { return all().filter(function (d) { return !hidden(d); }); }, hidden: hidden, tap: tap, open: open, plan: plan,
     hide: function (d) { s.hide[d.key] = !hidden(d); save(); },
     push: function (L) { look = {}; (L || []).forEach(function (c) { look[c.id] = c.look; if (/^(live|moving)$/.test(c.look) && !s.seen[c.id]) { s.seen[c.id] = 1; keep(); } }); if (env) env.draw(); },
-    out: function () { s = { list: [], user: '', pass: '', pop: s.pop, hide: {}, seen: {} }; look = {}; save(); },
+    out: function () { if (s.eyes && s.eyes.length) PAD.send({ act: 'eufyOut' }); s = { list: [], user: '', pass: '', pop: s.pop, hide: {}, seen: {} }; look = {}; save(); },
     pop: function (d) { var K = ['always', 'day', 'off']; if (d === undefined) return POP[s.pop]; s.pop = K[(K.indexOf(s.pop) + d + 3) % 3]; save(); }
   };
 })();

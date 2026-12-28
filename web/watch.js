@@ -94,7 +94,7 @@ var Watch = (function () {
   var awake = 0, manual = false, away = false; /* away: YouTube or the cameras are covering the clock */
   function dark(h) { return s.from > s.to ? h >= s.from || h < s.to : h >= s.from && h < s.to; }
   function sleep(v) { manual = v; if (v) { awake = 0; night(); } else night(); }
-  function busy() { return away || B.classList.contains('timing') || B.classList.contains('alarming') || B.classList.contains('athaning') || B.classList.contains('editing') || ring || !$('settings').hidden || !$('login').hidden || !$('camset').hidden || !$('lock').hidden || !$('agent').hidden || B.classList.contains('talk'); }
+  function busy() { return away || B.classList.contains('timing') || B.classList.contains('alarming') || B.classList.contains('athaning') || B.classList.contains('editing') || ring || !$('settings').hidden || !$('login').hidden || !$('camset').hidden || !$('eyeset').hidden || !$('lock').hidden || !$('agent').hidden || B.classList.contains('talk'); }
   function night() {
     var on = (manual || s.night === 'auto' && dark(new Date().getHours())) && Date.now() > awake && !busy();
     if (on === B.classList.contains('asleep')) return;
