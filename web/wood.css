@@ -1,0 +1,31 @@
+/* The wall: light walnut like the owner's headboard, with its dark trim around the boxes. Loaded last. */
+html,body{background:#6e4520}
+#fire{background:#6e4520 url(wood.jpg) 50% 50%/cover no-repeat}
+#shade,.tall #shade{background:none}
+#dark,body:not([data-face=clock]) #dark{opacity:0}
+/* words straight on the wood */
+#hm,#ap,.deg,#swt b{background:none;-webkit-text-fill-color:currentColor;color:#fff4dd;text-shadow:0 3px 3px rgba(48,22,6,.55),0 8px 26px rgba(48,22,6,.45)}
+#date,#next,.face h1,#f-calendar h1,#cal h2,#swt span,.say b,.say span,.by,#pfoot,.none,.allow p,.pr,.pr b,.pr.h b,#batt{color:#fff0d4!important;text-shadow:0 1px 2px rgba(30,12,2,.9),0 2px 9px rgba(30,12,2,.8)}
+#next{color:#fff8e8!important}#batt svg{stroke:#fff0d4}#batt .f{fill:#fff0d4}#batt.low{color:#ffd0b8!important}
+#list .p,#list .p i{color:#fff0d4;text-shadow:0 1px 2px rgba(30,12,2,.9),0 2px 9px rgba(30,12,2,.8)}#list .p.past,#list .p.past i{color:#f6dfbd}.pr.past{opacity:.88}#list .p i{font-weight:700}
+#dots i:before{background:#fff0d4}#dots i.on:before{background:#fff8e8}
+/* boxes in the dark trim */
+#list .p.on,.pr.on{background:#2a160d;box-shadow:0 0 0 2px #c08a55,0 10px 24px rgba(40,18,5,.45)}#list .p.on,.pr.on,.pr.on b{color:#fff0d4!important}#list .p.on i,.pr.on b:last-child{color:#f3b970!important}
+.w,.wd,.ev{background:linear-gradient(165deg,#3a2116,#26140c);border-color:#5e3a22;box-shadow:0 10px 24px rgba(40,18,5,.4),inset 0 1px 0 rgba(255,220,180,.16)}
+.rim{fill:#26140c;stroke:#4a2b1a}
+#nav div{background:#2a160d;border-color:#7d5030}#nav svg{stroke:#f3c88f}#nav.bar{background:#2a160d;border-color:#5e3a22}
+.wx{filter:drop-shadow(0 3px 6px rgba(48,22,6,.5))}#wnow .wx{fill:#ffe0a6;stroke:#ffe0a6}#wnow .wx g{stroke:#ffe0a6}
+/* round switches */
+#f-switch:before{display:none}
+#strip .o,.tall #strip .o{border-color:#8a5a36 #5e3a22 #3a2114 #5e3a22;background:radial-gradient(circle at 38% 24%,#4d2e1e,#2b180f 58%,#1c0e08);box-shadow:0 10px 20px rgba(40,18,5,.5),inset 0 2px 1px rgba(255,220,180,.22)}
+.o svg{stroke:#e8b87e}.o b{color:#f3d3a8}
+#strip .o.on{border-color:#fff0cc #ffd38a #e09a48 #ffd38a;background:radial-gradient(circle at 42% 24%,#fff3d2,#ffd68c 42%,#f0a94e 100%);box-shadow:0 0 30px 6px rgba(255,214,140,.5),0 8px 16px rgba(40,18,5,.35),inset 0 2px 2px rgba(255,255,240,.8)}
+/* every switch has a bright LED ring around its edge; one that is on fills with light */
+#strip .o,.tall #strip .o{border:0;background:radial-gradient(circle at 50% 50%,#24130b 0,#2a160c 52%,#5a2c10 74%,#8a4312 100%);box-shadow:0 0 12px 4px rgba(255,140,40,.95),0 0 34px 12px rgba(255,120,25,.6)}
+#strip .o:before,.tall #strip .o:before{content:"";position:absolute;inset:0;border-radius:50%;border:7px solid #ffb84f;box-shadow:0 0 5px 1px #ffd48a,inset 0 0 8px 3px #ff9a30,inset 0 0 22px 6px rgba(255,125,30,.65);pointer-events:none}
+.o svg{stroke:#ffcf8a}.o b{color:#ffe6c0}
+#strip .o.on,.tall #strip .o.on{background:radial-gradient(circle at 50% 42%,#fffaf0 0,#ffe9b4 40%,#ffc766 78%,#ffae3c 100%);box-shadow:0 0 20px 8px rgba(255,240,205,.95),0 0 60px 24px rgba(255,205,120,.75)}
+#strip .o.on:before,.tall #strip .o.on:before{border-color:#fff;box-shadow:0 0 8px 3px #fff,inset 0 0 14px 4px rgba(255,255,255,.95)}
+.o.on svg{stroke:#3a1604;stroke-width:2}.o.on b{color:#3a1604}.o.on em{color:#5a2608}
+#strip .o.gone,.tall #strip .o.gone{background:#24130b;box-shadow:0 8px 16px rgba(40,18,5,.5)}#strip .o.gone:before{border-color:#6b4a34;box-shadow:none}
+.o b{max-width:112px}.o svg{width:54px;height:54px}

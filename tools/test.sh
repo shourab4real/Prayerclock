@@ -49,6 +49,7 @@ S=$(adb shell wm size | grep -o '[0-9]*x[0-9]*' | tail -1); W=${S%x*}; H=${S#*x}
 if [ "$W" -lt "$H" ]; then t=$W; W=$H; H=$t; fi
 sw() { adb shell input swipe $((W*$1/100)) $((H*$2/100)) $((W*$3/100)) $((H*$4/100)) ${5:-250}; sleep 3; }
 js() { adb shell "am start -n home.prayerclock/.MainActivity --es js '$1'" > /dev/null; sleep ${2:-2}; }
+if [ -f tools/onlylook ]; then for f in clock dial mod prayer switch weather cal; do js "Faces.to(\"$f\");1" 4; shot 9-$f; done; js 'Faces.to("switch");1' 3; adb shell input tap $((W/2)) $((H/2)); sleep 2; shot 9-tapped; adb shell input swipe $((W/2)) $((H/2)) $((W*7/10)) $((H*6/10)) 900; sleep 1; shot 9-dragged; js 'Faces.settings();1' 2; shot 9-settings; note "crashes: $(grep -c 'FATAL EXCEPTION' "$L")"; note "errors: $(grep -ciE 'uncaught|broken' "$L")"; exit 0; fi
 F='document.body.dataset.face+" "+faces.style.transform+" "+innerWidth+"x"+innerHeight'
 sw 80 10 20 10 1500; js "$F"; sw 80 85 20 85 400; js "$F"; js 'fire.pause();document.body.classList.add("plain");1'; sw 80 10 20 10 1500; js "$F"; sw 80 85 20 85 300; js "$F"; js 'fire.play();document.body.classList.remove("plain");var t=[],q=performance.now();window.gaps=t;requestAnimationFrame(function f(x){t.push(Math.round(x-q));q=x;if(t.length<400)requestAnimationFrame(f)});1' 1; for i in 1 2 3; do adb shell input swipe $((W*80/100)) $((H/10)) $((W*20/100)) $((H/10)) 200; adb shell input swipe $((W*20/100)) $((H/10)) $((W*80/100)) $((H/10)) 200; done; js 'gaps.join(" ")'
 if [ -f tools/onlyeye ]; then

@@ -29,19 +29,32 @@ var Bubbles = (function () {
     if (d.heat || /heat/i.test(n)) return 'heat'; if (/fan/i.test(n)) return 'fan'; if (/shower/i.test(n)) return 'shower'; if (/shelf/i.test(n)) return 'shelf'; if (/closet/i.test(n)) return 'closet';
     if (/\bled\b|strip/i.test(n)) return 'strip'; if (/sound|speaker|music/i.test(n)) return 'sound'; if (/\btv\b/i.test(n)) return 'tv'; return /light|lamp|bulb/i.test(n) ? 'bulb' : 'plug';
   }
-  /* the places, ring by ring */
-  var P = [[0, 0]];
-  function places(n) {
-    var D = [[1, 0], [0, 1], [-1, 1], [-1, 0], [0, -1], [1, -1]];
-    for (var k = 1; P.length < n; k++) {
-      if (P.length > 3 * k * (k + 1)) continue;
-      var q = 0, r = -k; D.forEach(function (d) { for (var i = 0; i < k; i++) { P.push([q, r]); q += d[0]; r += d[1]; } });
-    }
+  /* the places: a honeycomb around the middle, as wide or as tall as the screen allows, so the circles can be bigger */
+  var P = [[0, 0]], T = null;
+  function shape(n, a, o) {
+    var L = []; for (var r = -9; r <= 9; r++) for (var q = -14; q <= 14; q++) L.push([(q + (r & 1) / 2) * 184 + o[0], r * 160 + o[1]]);
+    L = L.map(function (p, i) { return [p, p[0] * p[0] / (a * a) + p[1] * p[1], i]; }).sort(function (x, y) { return x[1] - y[1] || x[2] - y[2]; }).slice(0, n).map(function (x) { return x[0]; });
+    /* back to the middle, and the middle one first */
+    var b = [0, 1].map(function (k) { var v = L.map(function (p) { return p[k]; }), hi = Math.max.apply(null, v), lo = Math.min.apply(null, v); return [(hi + lo) / 2, (hi - lo) / 2]; });
+    L = L.map(function (p) { return [p[0] - b[0][0], p[1] - b[1][0]]; }).sort(function (x, y) { return x[0] * x[0] + x[1] * x[1] * 1.3 - y[0] * y[0] - y[1] * y[1] * 1.3; });
+    var t = { P: L, x: b[0][1], y: b[1][1], ex: b[0][1] + 60, ey: b[1][1] + 60 }, off = 0; L.forEach(function (p) { off += p[0]; }); t.even = Math.abs(off / n) / 184;
+    for (t.z = 1.66; t.z > 1.02 && !clear(t); t.z -= .03);
+    return t;
+  }
+  /* where circle i goes, and how big, before any dragging */
+  function spot(t, p, z, dx, dy) { var x = p[0] + dx, y = p[1] + dy, d = Math.min(Math.sqrt(x * x / (t.ex * t.ex) + y * y / (t.ey * t.ey)), 1.6), f = 1 - .08 * d * d; return [w / 2 + x * f * z, h / 2 + y * f * z, Math.max(.3, 1.06 - .17 * d * d) * z]; }
+  /* inside the screen, and clear of the time and of the buttons in the corners */
+  function clear(t) {
+    return t.P.every(function (p) {
+      var c = spot(t, p, t.z, 0, 0), r = 82 * c[2] + 12;
+      function hits(x0, y0, x1, y1) { var a = Math.max(x0, Math.min(x1, c[0])) - c[0], b = Math.max(y0, Math.min(y1, c[1])) - c[1]; return a * a + b * b < r * r; }
+      return c[0] - r > 6 && c[0] + r < w - 6 && c[1] - r > 0 && c[1] + r < h && !hits(0, 0, 420, 215) && !hits(0, h - 90, 410, h) && !hits(w - 190, 0, w, 60);
+    });
   }
   function rank(d) { var i = first.indexOf(d.key); return i >= 0 ? i - 1000 : d.add ? 900 : d.tail ? 800 : d.kind ? 500 : /^room light/i.test(d.name) ? -1 : icon(d) === 'bulb' || icon(d) === 'strip' ? 0 : icon(d) === 'fan' ? 1 : 2; }
   function put(n, c, v) { if (n[c] !== v) n[c] = v; }
   function draw(L) {
-    places(L.length); var keep = {};
+    var keep = {};
     L = L.map(function (d, i) { return [d, rank(d), i]; }).sort(function (a, b) { return a[1] - b[1] || a[2] - b[2]; }).map(function (x) { return x[0]; });
     order = L.map(function (d) {
       var m = made[d.key], ic = icon(d); keep[d.key] = 1;
@@ -59,21 +72,22 @@ var Bubbles = (function () {
     for (var k in made) if (!keep[k]) { S.removeChild(made[k].n); delete made[k]; }
     lay();
   }
-  var ox = 0, oy = 0, w = 0, h = 0, raf = 0, drag = null, moved = false, scale = 1, R = 1, maxX = 0, maxY = 0;
+  var ox = 0, oy = 0, w = 0, h = 0, raf = 0, drag = null, moved = false, scale = 1, maxX = 0, maxY = 0;
   function size(W, H) { w = W; h = H; lay(); }
+  var laid = '';
   function lay() {
     if (!w || !order.length) return;
-    var far = 0, n = order.length, k = 0; while (3 * k * (k + 1) + 1 < n) k++;
-    k = Math.max(1, k); R = k * 184 + 62;
+    var now = order.length + ' ' + w + ' ' + h; if (now === laid) return place(); laid = now;
+    var best = null; [1, 1.2, .85, 1.45, .7, 1.75].forEach(function (a) { [[0, 0], [92, 0], [0, 80], [92, 80]].forEach(function (o) { var t = shape(order.length, a, o); t.v = t.z - t.even * .25; if (!best || t.v > best.v + .015) best = t; }); });
+    P = best.P;
     /* fits everything when it can; never so small that a name cannot be read, then it is dragged */
-    scale = Math.max(1.02, Math.min(1.75, w / (k * 368 + 176), (h - 20) / (k * 320 + 166)));
-    var zx = (k * 184 + 90) * scale * .9 - w / 2, zy = (k * 160 + 90) * scale * .9 - h / 2; maxX = Math.max(60, zx + 90) / scale; maxY = Math.max(60, zy + 90) / scale;
+    scale = Math.max(1.02, best.z); T = best;
+    maxX = Math.max(60, (best.x + 82) * scale - w / 2 + 90) / scale; maxY = Math.max(60, (best.y + 82) * scale - h / 2 + 90) / scale;
     place();
   }
   function place() {
     for (var i = 0; i < order.length; i++) {
-      var x = (P[i][0] + P[i][1] / 2) * 184 + ox, y = P[i][1] * 160 + oy, d = Math.min(Math.sqrt(x * x + y * y) / R, 1.6), s = Math.max(.3, 1.06 - .3 * d * d), f = 1 - .12 * d * d;
-      order[i].n.style.transform = 'translate3d(' + (w / 2 + x * f * scale).toFixed(1) + 'px,' + (h / 2 + y * f * scale).toFixed(1) + 'px,0) scale(' + (s * scale).toFixed(3) + ')';
+      var c = spot(T, P[i], scale, ox, oy); order[i].n.style.transform = 'translate3d(' + c[0].toFixed(1) + 'px,' + c[1].toFixed(1) + 'px,0) scale(' + c[2].toFixed(3) + ')';
     }
   }
   function loop() {

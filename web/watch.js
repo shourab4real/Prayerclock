@@ -122,7 +122,7 @@ var Watch = (function () {
     $('cards').className = wid ? 'six' : '';
     $('cards').innerHTML = wid ? s.mods.map(function (k, i) { return '<div class="card" role="button" data-s="' + i + '"><b>' + KINDS[k][0] + '</b></div>'; }).join('') : Faces.names().map(function (f) {
       return '<div class="card' + (f.on ? '' : ' no') + '"><svg viewBox="0 0 100 100" data-go="' + f.id + '">' + PIC[f.id] + '</svg><b>' + f.name + '</b><div class="row"><button data-e="up" data-f="' + f.id + '" aria-label="Move left">‹</button><button data-e="down" data-f="' + f.id + '" aria-label="Move right">›</button></div>' +
-        (f.id === 'clock' ? '<button data-e="none">Always on</button>' : '<button data-e="on" data-f="' + f.id + '">' + (f.on ? 'Hide' : 'Show') + '</button>') + (f.id === 'photo' ? '' : '<button data-e="bg" data-f="' + f.id + '">' + (f.plain ? 'Fire is off' : 'Fire is on') + '</button>') + (f.id === 'mod' ? '<button data-e="wid">Widgets</button>' : '') + '</div>'; }).join('');
+        (f.id === 'clock' ? '<button data-e="none">Always on</button>' : '<button data-e="on" data-f="' + f.id + '">' + (f.on ? 'Hide' : 'Show') + '</button>') + (f.id === 'photo' ? '' : '<button data-e="bg" data-f="' + f.id + '">' + (f.plain ? 'Black wall' : 'Wood wall') + '</button>') + (f.id === 'mod' ? '<button data-e="wid">Widgets</button>' : '') + '</div>'; }).join('');
   }
   $('cards').onclick = function (e) {
     if (held) return; /* this is the finger that opened the editor being lifted */

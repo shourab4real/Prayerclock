@@ -70,9 +70,7 @@
   }
   window.addEventListener('resize', size);
 
-  var fire = $('fire');
-  function burn() { var rest = document.body.classList.contains('asleep') || document.body.classList.contains('plain'); if (rest) { if (!fire.paused) fire.pause(); return; } if (!document.hidden && fire.paused) { var p = fire.play(); if (p && p.catch) p.catch(function () {}); } }
-  setInterval(burn, 3000);
+  function burn() {} /* the wall is a still picture now */
   var timer;
   function say(s) { $('msg').textContent = s; $('msg').style.opacity = 1; clearTimeout(timer); timer = setTimeout(function () { $('msg').style.opacity = 0; }, 6000); }
 
