@@ -116,7 +116,7 @@ final class Feed implements Runnable {
   private static final Map<String, Integer> GOOD = new java.util.concurrent.ConcurrentHashMap<>(); // the way that works, for each box
   private volatile Rtsp now;
   private int kind = -1, cuts;
-  private static final Map<String, Integer> LIKED = new java.util.concurrent.ConcurrentHashMap<>(); // the way to begin that works, for each box
+  private static final Map<String, Integer> LIKED = new java.util.concurrent.ConcurrentHashMap<>(); // the way to begin that works, for each camera, since each has its own setting
   private static final Map<String, long[]> BUSY = new java.util.concurrent.ConcurrentHashMap<>(); // a box that is being asked for a clip: by whom, until when
   private int manner;
   private int gone;
@@ -135,12 +135,12 @@ final class Feed implements Runnable {
       number = null;
       cutting = true;
       cuts++;
-      if (LIKED.containsKey(box())) { if (cuts % 3 == 0) LIKED.remove(box()); wait = .3; return; }
+      if (LIKED.containsKey(url)) { if (cuts % 3 == 0) LIKED.remove(url); wait = .3; return; }
       manner = (manner + 1) % Rtsp.MANNERS;
       wait = manner == 0 ? 2 : .2; // after a whole round a little rest, in case it only needs a moment
       return;
     }
-    LIKED.put(box(), manner);
+    LIKED.put(url, manner);
     if (r.packets > 0) wrote("no whole picture in " + r.pieces());
     wrote(what + " at " + r.asking() + " (hello " + (manner + 1) + ", " + Rtsp.name(kind) + ")");
     if (!GOOD.containsKey(box())) kind = (kind + 1) % Rtsp.WAYS;
@@ -152,7 +152,7 @@ final class Feed implements Runnable {
   private void talk() throws Exception {
     now = null;
     for (long[] b; !stopped && (b = BUSY.get(box())) != null && b[0] != id && b[1] > now(); ) Thread.sleep(200);
-    if (LIKED.containsKey(box())) manner = LIKED.get(box());
+    if (LIKED.containsKey(url)) manner = LIKED.get(url);
     if (GOOD.containsKey(box())) kind = GOOD.get(box()); else if (kind < 0) kind = Rtsp.SOUND;
     java.net.DatagramSocket[] own = kind == Rtsp.PACKETS ? pair() : null;
     URI u = new URI(url);
@@ -169,7 +169,7 @@ final class Feed implements Runnable {
       Rtsp[] mine = {null};
       Rtsp r = new Rtsp(url, user, pass, new Rtsp.Events() {
         public void send(byte[] d) { try { s.getOutputStream().write(d); } catch (Exception e) { over[0] = broke[0] = true; } }
-        public void playing() { LIKED.put(box(), manner); wrote("signed in and connected, waiting for video (hello " + (manner + 1) + ", " + Rtsp.name(kind) + ")" + mine[0].way); say(Look.waiting); }
+        public void playing() { LIKED.put(url, manner); wrote("signed in and connected, waiting for video (hello " + (manner + 1) + ", " + Rtsp.name(kind) + ")" + mine[0].way); say(Look.waiting); }
         public void frame(Rtsp.Frame f) { got(f); }
         public void failed(Rtsp.Problem p) {
           over[0] = true;
@@ -180,8 +180,7 @@ final class Feed implements Runnable {
           if (p == Rtsp.Problem.NO_VIDEO && askedUs && !polite && ++gone < 20) {
             if (!mine[0].offered.isEmpty() && told.add(mine[0].offered)) wrote("it offers this sign-in: " + mine[0].offered);
             refused("hello " + (manner + 1) + ": it took the sign-in and then said nothing is here (404)");
-            if (!LIKED.containsKey(box())) manner = (manner + 1) % Rtsp.MANNERS;
-            end = Look.noVideo; wait = .2; return;
+            end = Look.noVideo; wait = .2; return; // this way of signing in is fine, so keep it
           }
           if (p == Rtsp.Problem.NO_VIDEO) polite = askedUs; // this one asks who we are even with nothing to show
           gone = 0;
@@ -192,6 +191,8 @@ final class Feed implements Runnable {
             BUSY.put(box(), new long[] {id, now() + 3000});
             manner = (manner + 1) % Rtsp.MANNERS; end = Look.noVideo; wait = manner == 0 ? 2 : .2; return;
           }
+          /* an unusual way was refused: that says nothing about the password, so ask the usual way */
+          if (p == Rtsp.Problem.SIGN_IN && manner != 0) { refused("hello " + (manner + 1) + ": " + mine[0].said); LIKED.remove(url); manner = 0; end = Look.noVideo; wait = .5; return; }
           wrote(mine[0].said);
           /* asking again and again with a wrong password could lock the camera's sign-in */
           if (p == Rtsp.Problem.SIGN_IN) { end = Look.signIn; wait = 90; } else if (p == Rtsp.Problem.NO_VIDEO) { end = Look.noVideo; wait = 1; } else wait = 3;
