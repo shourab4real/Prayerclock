@@ -6,6 +6,7 @@ import java.net.SocketTimeoutException;
 import java.net.URI;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 
 /** One camera on the home Wi-Fi. It stays connected and says when video starts and stops. All its work is on its own thread. */
 final class Feed implements Runnable {
@@ -31,7 +32,7 @@ final class Feed implements Runnable {
       if (n.equals(lastNote)) return;
       lastNote = n;
       diary.add(new java.text.SimpleDateFormat("h:mm:ss", java.util.Locale.US).format(new java.util.Date()) + "  " + n);
-      while (diary.size() > 8) diary.poll();
+      while (diary.size() > 12) diary.poll();
     }
   }
   volatile long seen; // the last video, time of day
@@ -90,7 +91,11 @@ final class Feed implements Runnable {
     Thread me = Thread.currentThread();
     while (!stopped && thread == me) {
       end = Look.offline; wait = 5;
-      try { talk(); } catch (Exception e) { wrote(e instanceof java.net.ConnectException ? "it refused the connection" : e instanceof SocketTimeoutException ? "nothing answers at this address" : String.valueOf(e.getMessage())); }
+      try { talk(); } catch (Exception e) {
+        Rtsp r = now;
+        /* cut off while it has video: ask in another way, and at once, since a clip is short */
+        if (r != null && !(e instanceof SocketTimeoutException) && !(e instanceof java.net.ConnectException)) { cut(r, "it cut the connection off"); say(end); try { Thread.sleep((long) (wait * 1000)); } catch (InterruptedException x) { return; } synchronized (lock) { recent.clear(); } firstFrame = 0; continue; }
+        wrote(e instanceof java.net.ConnectException ? "it refused the connection" : e instanceof SocketTimeoutException ? "nothing answers at this address" : String.valueOf(e.getMessage())); }
       synchronized (lock) { recent.clear(); }
       fresh = false; firstFrame = 0;
       if (stopped || thread != me) return;
@@ -99,7 +104,23 @@ final class Feed implements Runnable {
     }
   }
 
+  private static final Map<String, Integer> GOOD = new java.util.concurrent.ConcurrentHashMap<>(); // the way that works, for each box
+  private volatile Rtsp now;
+  private int kind = -1, cuts;
+  private void cut(Rtsp r, String what) {
+    if (lastFrame > 0) { wrote(what + " after the video"); end = Look.noVideo; wait = 1; return; }
+    wrote(what + " at " + r.asking() + " (" + Rtsp.name(kind) + ")");
+    end = Look.noVideo;
+    if (!GOOD.containsKey(box())) kind = (kind + 1) % Rtsp.WAYS;
+    else if (cuts % 3 == 2) GOOD.remove(box());
+    wait = ++cuts % 9 == 0 ? 3 : .3;
+  }
+  private String box() { return url.replaceFirst("(rtsp://[^/]*).*", "$1"); }
+
   private void talk() throws Exception {
+    now = null;
+    if (GOOD.containsKey(box())) kind = GOOD.get(box()); else if (kind < 0) kind = Rtsp.SOUND;
+    java.net.DatagramSocket[] own = kind == Rtsp.PACKETS ? pair() : null;
     URI u = new URI(url);
     long began = now(), tick = began;
     int ticks = 0;
@@ -109,11 +130,11 @@ final class Feed implements Runnable {
       s.connect(new InetSocketAddress(u.getHost(), u.getPort() < 0 ? 554 : u.getPort()), 6000);
       s.setTcpNoDelay(true);
       s.setSoTimeout(250);
-      boolean[] over = {false};
+      boolean[] over = {false}, broke = {false};
       Rtsp[] mine = {null};
       Rtsp r = new Rtsp(url, user, pass, new Rtsp.Events() {
-        public void send(byte[] d) { try { s.getOutputStream().write(d); } catch (Exception e) { over[0] = true; } }
-        public void playing() { wrote("signed in and connected, waiting for video" + mine[0].way); say(Look.waiting); }
+        public void send(byte[] d) { try { s.getOutputStream().write(d); } catch (Exception e) { over[0] = broke[0] = true; } }
+        public void playing() { wrote("signed in and connected, waiting for video (" + Rtsp.name(kind) + ")" + mine[0].way); say(Look.waiting); }
         public void frame(Rtsp.Frame f) { got(f); }
         public void failed(Rtsp.Problem p) {
           over[0] = true;
@@ -121,15 +142,21 @@ final class Feed implements Runnable {
           /* asking again and again with a wrong password could lock the camera's sign-in */
           if (p == Rtsp.Problem.SIGN_IN) { end = Look.signIn; wait = 90; } else if (p == Rtsp.Problem.NO_VIDEO) { end = Look.noVideo; wait = 2; } else wait = 3;
         }
-      });
-      mine[0] = r;
+      }).ask(kind, own == null ? 0 : own[0].getLocalPort());
+      mine[0] = now = r;
       r.start();
       byte[] b = new byte[65536];
       while (!stopped && !over[0]) {
         try {
+          if (own != null && r.playing) {
+            java.net.DatagramPacket d = new java.net.DatagramPacket(b, b.length);
+            try { own[0].receive(d); if (d.getAddress().equals(s.getInetAddress())) r.packet(b, d.getLength()); } catch (SocketTimeoutException e) { /* none */ }
+          }
+          if (own != null && r.playing && s.getInputStream().available() == 0) { /* only packets now */ } else {
           int n = s.getInputStream().read(b);
-          if (n < 0) { wrote("it closed the connection after " + r.said); end = Look.noVideo; wait = 1.5; return; }
+          if (n < 0) { if (!r.playing) { cut(r, "it hung up"); return; } wrote("it closed the connection after " + r.said); end = Look.noVideo; wait = 1; return; }
           r.take(b, n);
+          }
         } catch (SocketTimeoutException e) { /* nothing for a moment */ }
         long t = now();
         if (over[0] || t - tick < 1000) continue;
@@ -137,13 +164,24 @@ final class Feed implements Runnable {
         if (!r.playing) { if (t - began > 12000) { wrote("it stopped answering after " + r.said); return; } continue; }
         /* some base stations send a clip only to those who asked after it began: ask again now and then */
         pieces = r.packets;
-        if (t - Math.max(began, lastFrame) > AGAIN) { end = Look.waiting; wait = .2; break; }
+        if (t - Math.max(began, lastFrame) > AGAIN) { if (lastFrame == 0) { if (!GOOD.containsKey(box())) kind = (kind + 1) % Rtsp.WAYS; } end = Look.waiting; wait = .2; break; }
         if (ticks % 20 == 0) r.keepAlive();
         if ((System.nanoTime() - r.heard) / 1_000_000_000L > 65) return;
         second(t, began);
       }
+      if (broke[0] && !stopped) { cut(r, "it cut the connection off"); return; }
       r.goodbye();
-    } finally { socket = null; }
+    } finally { socket = null; if (own != null) for (java.net.DatagramSocket x : own) x.close(); }
+  }
+
+  /** Two doors next to each other, as the rules ask: an even one for the video and the next for its reports. */
+  private static java.net.DatagramSocket[] pair() throws java.io.IOException {
+    for (int i = 0; ; i++) {
+      int p = 20000 + 2 * (int) (Math.random() * 12000);
+      java.net.DatagramSocket a = null;
+      try { a = new java.net.DatagramSocket(p); a.setReceiveBufferSize(1 << 20); a.setSoTimeout(20); return new java.net.DatagramSocket[] {a, new java.net.DatagramSocket(p + 1)}; }
+      catch (java.net.SocketException e) { if (a != null) a.close(); if (i > 20) throw e; }
+    }
   }
 
   private void second(long t, long began) {
@@ -167,7 +205,7 @@ final class Feed implements Runnable {
   private void learn(boolean on) { always = on; guess = new Rtsp.MotionGuess(); watcher.remember(this, on); }
 
   private void got(Rtsp.Frame f) {
-    if (lastFrame == 0) wrote("video came");
+    if (lastFrame == 0) { wrote("video came"); GOOD.put(box(), kind); cuts = 0; }
     lastFrame = lastEver = now();
     seen = System.currentTimeMillis();
     /* video that was already running at the first connection is not taken for motion */

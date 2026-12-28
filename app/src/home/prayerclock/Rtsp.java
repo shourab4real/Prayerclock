@@ -59,6 +59,15 @@ final class Rtsp {
   private Map<String, String> challenge = new HashMap<>();
   private Depacketizer pictures = new Depacketizer(false, new ArrayList<>());
 
+  /** The ways to ask for video: with the sound, as most programs do; in packets of its own (UDP); the picture alone. */
+  static final int SOUND = 0, PACKETS = 1, ALONE = 2, WAYS = 3;
+  private int kind = SOUND, port;
+  private String sound = "";
+  Rtsp ask(int kind, int port) { this.kind = kind; this.port = port; return this; }
+  static String name(int kind) { return kind == SOUND ? "way 1" : kind == PACKETS ? "way 2" : "way 3"; }
+  /** What it was asked last, for the owner to read. */
+  String asking() { return step; }
+
   Rtsp(String address, String user, String pass, Events out) {
     this.address = address; this.user = user; this.pass = pass; this.out = out;
   }
@@ -184,6 +193,7 @@ final class Rtsp {
       ask("DESCRIBE", address, "Accept: application/sdp");
       return;
     }
+    if (code != 200 && step.equals("SETUP") && sound == null) { play(); return; } // no sound, then
     if (code != 200) { fail(code == 404 || code >= 453 && code <= 455 || code == 503 ? Problem.NO_VIDEO : Problem.OTHER); return; }
     switch (step) {
       case "DESCRIBE":
@@ -191,16 +201,19 @@ final class Rtsp {
         Track t = Track.read(body);
         if (t == null) { said = "no video in its description"; fail(Problem.NO_VIDEO); return; }
         pictures = new Depacketizer(t.hevc, t.sets);
-        ask("SETUP", join(base, t.control), "Transport: RTP/AVP/TCP;unicast;interleaved=0-1");
+        sound = kind == SOUND ? t.sound : "";
+        ask("SETUP", join(base, t.control), (kind == PACKETS ? "Transport: RTP/AVP;unicast;client_port=" + port + "-" + (port + 1) : "Transport: RTP/AVP/TCP;unicast;interleaved=0-1"));
         break;
       case "SETUP":
         session = one(h, "session").split(";")[0].trim();
+        if (sound == null) { play(); break; } // that was the answer about the sound
         /* the camera may choose another channel than the one asked for */
         java.util.regex.Matcher c = java.util.regex.Pattern.compile("interleaved=(\\d+)").matcher(one(h, "transport").toLowerCase(Locale.ROOT));
         boolean same = c.find();
         channel = same ? number(c.group(1), 0) : 0;
-        if (!same) way = ", but it wants to send the video another way (" + one(h, "transport").replaceAll(";.*", "") + ")";
-        ask("PLAY", base, "Session: " + session, "Range: npt=0.000-");
+        if (!same && kind != PACKETS) way = ", but it wants to send the video another way (" + one(h, "transport").replaceAll(";.*", "") + ")";
+        if (!sound.isEmpty()) { String c2 = sound; sound = null; ask("SETUP", join(base, c2), "Transport: RTP/AVP/TCP;unicast;interleaved=2-3", "Session: " + session); }
+        else play();
         break;
       case "PLAY":
         playing = true;
@@ -212,6 +225,10 @@ final class Rtsp {
 
   private boolean again;
   private static boolean plain(List<String> offers) { if (offers != null) for (String o : offers) if (o.toLowerCase(Locale.ROOT).startsWith("basic")) return true; return false; }
+
+  private void play() { ask("PLAY", base, "Session: " + session, "Range: npt=0.000-"); }
+  /** One packet that came by itself. */
+  void packet(byte[] b, int n) { heard = System.nanoTime(); if (playing || step.equals("PLAY")) { packets++; pictures.take(b, 0, n, out); } }
 
   private boolean learn(List<String> offers) {
     if (offers == null) return false;
@@ -247,17 +264,19 @@ final class Rtsp {
 
   /** The video part of a camera's description of itself. */
   static final class Track {
-    int type = 96; boolean hevc; String control = ""; List<byte[]> sets = new ArrayList<>();
+    int type = 96; boolean hevc; String control = "", sound = ""; List<byte[]> sets = new ArrayList<>();
     static Track read(String sdp) {
       Track t = new Track();
-      boolean video = false, known = false;
+      boolean video = false, known = false, done = false, ear = false;
       for (String raw : sdp.split("\r?\n")) {
         String l = raw.trim(), u = l.toUpperCase(Locale.ROOT);
         if (l.startsWith("m=")) {
-          if (video) break;
-          video = l.startsWith("m=video");
+          ear = l.startsWith("m=audio") && t.sound.isEmpty();
+          if (video) done = true;
+          video = !done && l.startsWith("m=video");
           if (video) t.type = number(l.substring(l.lastIndexOf(' ') + 1), 96);
-        } else if (!video) continue;
+        } else if (ear && l.startsWith("a=control:")) t.sound = l.substring(10).trim();
+        else if (!video) continue;
         else if (l.startsWith("a=control:")) t.control = l.substring(10);
         else if (l.startsWith("a=rtpmap:")) {
           if (u.contains("H265") || u.contains("HEVC")) t.hevc = known = true;
