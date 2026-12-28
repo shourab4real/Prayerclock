@@ -21,7 +21,7 @@ adb shell am start -W -n $A/.MainActivity --es set "$SET" --es from http://10.0.
 sleep 12; js 'Kasa.near=Kasa.far=Kasa.sync=function(){};Kasa.set=function(d,on,f){setTimeout(function(){d.on=on;d.off=false;f(null)},300)};Kasa.all().forEach(function(d,i){d.off=false;d.on=i%3==1});Dreo.soon=function(){};PAD.awake();1'; sleep 2; shot 1-switches
 S=$(adb shell wm size | grep -o '[0-9]*x[0-9]*' | tail -1); W=${S%x*}; H=${S#*x}; [ "$W" -lt "$H" ] && { t=$W; W=$H; H=$t; }
 xy() { echo "$((W*$1/1000)) $((H*$2/1000))"; }
-hold() { adb shell input tap $(xy 973 902); sleep 1; } # the gear
+hold() { adb shell input tap $(xy 973 902); sleep 4; js 'console.log("SHEET settings "+!settings.hidden+" pin "+!lock.hidden);1'; } # the gear
 if [ -f tools/onlygear ]; then
   js '["pointerdown","pointerup","pointercancel","touchstart","touchend","click"].forEach(function(t){document.addEventListener(t,function(e){console.log("EV "+t+" "+(e.target.id||e.target.tagName||e.target.nodeName)+" "+Math.round(e.clientX)+","+Math.round(e.clientY))},true)});var r=gear.getBoundingClientRect();"GEAR "+[r.left,r.top,r.width,r.height,innerWidth,innerHeight,devicePixelRatio,navigator.userAgent.match(/Chrome.[0-9]+/)].join(" ")'
   adb shell input tap $(xy 973 902); sleep 2; js 'settings.hidden+" "+PAD.pinned+" "+PAD.code'; shot g1; sleep 3; shot g2; exit 0; fi
