@@ -71,3 +71,12 @@ html,body{background:#000}
 .moving .s.up .p{box-shadow:0 0 0 5px #d9a468}#spot{border-color:#d9a468}
 .sheet{background:#0b0604}.r{border-color:#3a251b}.box{background:#1d110b;border-color:#8a5a33}#kp b{background:#3a251b}
 button{background:#3a2015;border-color:#8a5a33}#signin,#ek,#ed,#keep,#again{background:#b8722f;border-color:#dca064;color:#1a0b04}
+/* --- they fill the screen --- */
+.s{height:auto}.p{width:auto;height:var(--h);margin:0 10px 8px}
+.k,.on .k{left:21%;right:21%;width:auto;top:26px;height:calc(100% - 92px)}.k b{top:16%}
+.l,.on .l{left:50%;margin-left:-55px;width:110px;bottom:24px}
+.g{left:-70px;right:-70px;top:-70px;width:auto;height:calc(100% + 110px)}
+.s>span{margin:0 auto;white-space:nowrap;text-overflow:ellipsis;max-height:52px}.s:last-child>span{margin:0 auto}
+#spot{width:300px;height:calc(var(--h) + 10px)}
+#gear{position:absolute;right:4px;bottom:2px;width:46px;height:46px;z-index:4;padding:10px;opacity:.75}#gear svg{display:block;width:26px;height:26px;fill:none;stroke:#e3c096;stroke-width:1.600;stroke-linejoin:round}
+.moving #gear{opacity:0}
