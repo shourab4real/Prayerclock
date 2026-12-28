@@ -50,7 +50,8 @@ final class Feed implements Runnable {
   /** True for a camera that sends video all the time, so "video started" does not mean motion. */
   private boolean always;
   private Rtsp.MotionGuess guess;
-  private long lastFrame, firstFrame, lastEver;
+  private volatile long lastFrame;
+  private long firstFrame, lastEver;
   private boolean fresh, wasRunning;
   private int bytes;
   private Look end;
@@ -119,6 +120,8 @@ final class Feed implements Runnable {
   private static final Map<String, long[]> BUSY = new java.util.concurrent.ConcurrentHashMap<>(); // a box that is being asked for a clip: by whom, until when
   private int manner;
   private int gone;
+  volatile boolean coming; // video has begun
+  boolean pictured() { return lastFrame > 0; }
   private boolean polite;
   private boolean cutting; // it has video but keeps refusing us
   private Map<String, String> number;
@@ -138,6 +141,7 @@ final class Feed implements Runnable {
       return;
     }
     LIKED.put(box(), manner);
+    if (r.packets > 0) wrote("no whole picture in " + r.pieces());
     wrote(what + " at " + r.asking() + " (hello " + (manner + 1) + ", " + Rtsp.name(kind) + ")");
     if (!GOOD.containsKey(box())) kind = (kind + 1) % Rtsp.WAYS;
     else if (cuts % 3 == 2) GOOD.remove(box());
@@ -154,6 +158,7 @@ final class Feed implements Runnable {
     URI u = new URI(url);
     long began = now(), tick = began;
     int ticks = 0;
+    long flowed = 0; pieces = 0; coming = false;
     guess = new Rtsp.MotionGuess(); firstFrame = 0; bytes = 0; wasRunning = false; lastFrame = 0;
     try (Socket s = new Socket()) {
       socket = s;
@@ -189,7 +194,7 @@ final class Feed implements Runnable {
           }
           wrote(mine[0].said);
           /* asking again and again with a wrong password could lock the camera's sign-in */
-          if (p == Rtsp.Problem.SIGN_IN) { end = Look.signIn; wait = 90; } else if (p == Rtsp.Problem.NO_VIDEO) { end = Look.noVideo; wait = 2; } else wait = 3;
+          if (p == Rtsp.Problem.SIGN_IN) { end = Look.signIn; wait = 90; } else if (p == Rtsp.Problem.NO_VIDEO) { end = Look.noVideo; wait = 1; } else wait = 3;
         }
       }).ask(kind, own == null ? 0 : own[0].getLocalPort()).manner(manner, number);
       number = null;
@@ -204,17 +209,22 @@ final class Feed implements Runnable {
           }
           if (own != null && r.playing && s.getInputStream().available() == 0) { /* only packets now */ } else {
           int n = s.getInputStream().read(b);
-          if (n < 0) { if (!r.playing) { cut(r, "it hung up"); return; } wrote("it closed the connection after " + r.said); end = Look.noVideo; wait = 1; return; }
+          if (n < 0) { if (r.playing && lastFrame == 0 && r.packets > 0) wrote("no whole picture in " + r.pieces()); if (!r.playing) { cut(r, "it hung up"); return; } wrote("it closed the connection after " + r.said); end = Look.noVideo; wait = 1; return; }
           r.take(b, n);
           }
         } catch (SocketTimeoutException e) { /* nothing for a moment */ }
         long t = now();
+        /* show the camera with the first piece of video; the picture itself follows */
+        if (r.packets != pieces) { flowed = t; pieces = r.packets; if (lastFrame == 0 && !coming && !always && !fresh) { coming = true; say(Look.moving); } }
         if (over[0] || t - tick < 1000) continue;
         tick = t; ticks++;
         if (!r.playing) { if (t - began > 12000) { wrote("it stopped answering after " + r.said); return; } continue; }
         /* some base stations send a clip only to those who asked after it began: ask again now and then */
-        pieces = r.packets;
-        if (t - Math.max(began, lastFrame) > AGAIN) { if (lastFrame == 0) { if (!GOOD.containsKey(box())) kind = (kind + 1) % Rtsp.WAYS; } end = Look.waiting; wait = .2; break; }
+        if (coming && lastFrame == 0 && t - flowed > 3000) coming = false;
+        /* while pieces come in, a whole picture is on its way: some cameras send one only every few seconds */
+        if (t - Math.max(began, lastFrame) > (t - flowed < 2500 ? 20_000 : AGAIN)) {
+          if (lastFrame == 0 && r.packets > 0) wrote("no whole picture in " + r.pieces());
+          if (lastFrame == 0) { if (!GOOD.containsKey(box())) kind = (kind + 1) % Rtsp.WAYS; } end = Look.waiting; wait = .2; break; }
         if (ticks % 20 == 0) r.keepAlive();
         if ((System.nanoTime() - r.heard) / 1_000_000_000L > 65) return;
         second(t, began);
@@ -247,7 +257,7 @@ final class Feed implements Runnable {
     if (lastFrame == 0 || quiet > 3000) {
       wasRunning = false;
       if (t - began > 6000) fresh = false;
-      say(Look.waiting);
+      if (!(coming && lastFrame == 0)) say(Look.waiting);
     } else say(moving() ? Look.moving : Look.live);
   }
 

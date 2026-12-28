@@ -534,11 +534,11 @@ public class MainActivity extends Activity {
     ui.removeCallbacks(again);
     for (Feed f : onStage) {
       TextView t = ((View) pictures.get(f).getParent()).findViewWithTag("words");
-      String s = f.look == Feed.Look.live || f.look == Feed.Look.moving ? "" : (f.look == Feed.Look.signIn ? "The camera did not accept the user name or password.\nCheck them in Settings, Camera links."
+      String s = f.look == Feed.Look.live || f.look == Feed.Look.moving ? (f.pictured() ? "" : "Motion. The picture is on its way.") : (f.look == Feed.Look.signIn ? "The camera did not accept the user name or password.\nCheck them in Settings, Camera links."
           : f.look == Feed.Look.offline ? "The camera is not answering.\nCheck that this tablet is on the same Wi-Fi." : f.look == Feed.Look.connecting ? "Connecting…" : "Waiting for video.\nThis camera may only send it when it sees something move.") + "\n\n" + f.about();
       if (!s.contentEquals(t.getText())) t.setText(s);
     }
-    if (opened != null) ui.postDelayed(again, 1500);
+    if (!onStage.isEmpty()) ui.postDelayed(again, opened != null ? 1500 : 250);
   }
 
   /** Back and Home, in the same corner as on the clock's own pages. */

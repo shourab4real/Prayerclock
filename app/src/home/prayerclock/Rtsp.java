@@ -60,12 +60,14 @@ final class Rtsp {
   private Map<String, String> challenge = new HashMap<>();
   private Depacketizer pictures = new Depacketizer(false, new ArrayList<>());
 
-  /** The ways to ask for video: with the sound, as most programs do; in packets of its own (UDP); the picture alone. */
-  static final int SOUND = 0, PACKETS = 1, ALONE = 2, WAYS = 3;
+  /** The ways to ask for video: with the sound, as most programs do; the picture alone; in packets of its own (UDP). */
+  static final int SOUND = 0, ALONE = 1, PACKETS = 2, WAYS = 3;
   private int kind = SOUND, port;
   private String sound = "";
   Rtsp ask(int kind, int port) { this.kind = kind; this.port = port; return this; }
-  static String name(int kind) { return kind == SOUND ? "way 1" : kind == PACKETS ? "way 2" : "way 3"; }
+  static String name(int kind) { return "way " + (kind + 1); }
+  /** What the pieces of video were, for a day when they make no picture. */
+  String pieces() { return packets + " pieces: " + pictures.tell(); }
   /** What it was asked last, for the owner to read. */
   String asking() { return step; }
 
@@ -343,10 +345,16 @@ final class Rtsp {
     private long time = -1;
     private int sequence = -1;
     private boolean torn = true; // wait for a whole picture before showing anything
+    private boolean freshSets; // what the decoder needs came by just now, so the next picture stands on its own
+    private int gaps, small;
+    private final TreeMap<Integer, Integer> seen = new TreeMap<>();
+    private final int given;
+    String tell() { return (hevc ? "H265" : "H264") + ", kinds " + seen + ", gaps " + gaps + ", pictures " + small + ", settings given " + given + " now " + sets.size(); }
 
     Depacketizer(boolean hevc, List<byte[]> list) {
       this.hevc = hevc;
       for (byte[] d : list) if (d.length > 0) sets.put(kind(d[0]), d);
+      given = sets.size();
     }
     private int kind(byte b) { return hevc ? b >> 1 & 0x3f : b & 0x1f; }
 
@@ -358,7 +366,7 @@ final class Rtsp {
       if ((b[s] & 0x10) != 0) { if (from + 4 > to) return; from += 4 + ((b[from + 2] & 255) << 8 | b[from + 3] & 255) * 4; }
       if ((b[s] & 0x20) != 0) to -= b[to - 1] & 255;
       if (from >= to) return;
-      if (sequence >= 0 && number != (sequence + 1 & 0xffff)) { torn = true; piece = null; }
+      if (sequence >= 0 && number != (sequence + 1 & 0xffff)) { torn = true; piece = null; gaps++; }
       sequence = number;
       if (time >= 0 && time != stamp) finish(out);
       time = stamp;
@@ -390,10 +398,22 @@ final class Rtsp {
       } else if (k < (hevc ? 48 : 24)) add(Arrays.copyOfRange(b, s, to));
     }
 
+    /** Some boxes put a whole picture with its settings in one piece, with the marks of a video file between them. Inside a proper part these marks cannot occur. */
     private void add(byte[] d) {
+      int from = 0;
+      for (int i = 0; i + 3 <= d.length; i++) if (d[i] == 0 && d[i + 1] == 0 && d[i + 2] == 1) {
+        int end = i; while (end > from && d[end - 1] == 0) end--;
+        if (end > from) one(from == 0 && end == d.length ? d : Arrays.copyOfRange(d, from, end));
+        from = i + 3; i += 2;
+      }
+      if (from < d.length) one(from == 0 ? d : Arrays.copyOfRange(d, from, d.length));
+    }
+
+    private void one(byte[] d) {
       int k = kind(d[0]);
-      if (hevc ? k >= 32 && k <= 34 : k == 7 || k == 8) sets.put(k, d);
-      else if (hevc ? k < 32 : k >= 1 && k <= 5) { now.nals.add(d); now.key |= hevc ? k >= 16 && k <= 21 : k == 5; }
+      seen.merge(k, 1, Integer::sum);
+      if (hevc ? k >= 32 && k <= 34 : k == 7 || k == 8) { sets.put(k, d); freshSets = true; }
+      else if (hevc ? k < 32 : k >= 1 && k <= 5) { now.nals.add(d); now.key |= freshSets || (hevc ? k >= 16 && k <= 21 : k == 5); }
     }
 
     private void finish(Events out) {
@@ -401,6 +421,7 @@ final class Rtsp {
       now = new Frame();
       time = -1;
       if (f.nals.isEmpty()) return;
+      small++; freshSets = false;
       if (f.key && sets.size() >= (hevc ? 3 : 2)) torn = false;
       if (torn) return;
       f.hevc = hevc;
