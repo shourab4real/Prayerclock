@@ -69,10 +69,8 @@ var Cams = (function () {
     var p = plan(f); if (p.msg) { $('cwhy').textContent = p.msg; return; }
     s.list = p.list; s.user = p.list[0].user; s.pass = p.list[0].pass; s.seen = {}; look = {}; save(); close(); env.draw(); env.say('Connecting to ' + s.list.length + ' cameras. Walk past one to test it.');
   };
-  /* the app found the name a camera really has */
-  function moved(i, url) { var c = s.list[i], from = c && s.list.filter(function (x) { return x.url === url; })[0]; if (!c || from) return; c.url = url; delete s.seen[i]; look = {}; save(); if (env) { env.draw(); env.say('Found ' + c.name + ' under another name (' + url.split('/').pop() + ').'); } }
   return {
-    moved: moved, found: found, start: function (e) { env = e; send(); }, ready: ready, all: all, list: function () { return all().filter(function (d) { return !hidden(d); }); }, hidden: hidden, tap: tap, open: open, plan: plan,
+    found: found, start: function (e) { env = e; send(); }, ready: ready, all: all, list: function () { return all().filter(function (d) { return !hidden(d); }); }, hidden: hidden, tap: tap, open: open, plan: plan,
     hide: function (d) { s.hide[d.key] = !hidden(d); save(); },
     push: function (L) { look = {}; (L || []).forEach(function (c) { look[c.id] = c.look; if (/^(live|moving)$/.test(c.look) && !s.seen[c.id]) { s.seen[c.id] = 1; keep(); } }); if (env) env.draw(); },
     out: function () { s = { list: [], user: '', pass: '', pop: s.pop, hide: {}, seen: {} }; look = {}; save(); },

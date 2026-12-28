@@ -46,6 +46,7 @@ final class Rtsp {
   private byte[] buf = new byte[1 << 17];
   private int head, tail;
   private int cseq, nonceCount, channel;
+  volatile String way = "";
   volatile int packets; // pieces of video so far
   private String step = "OPTIONS", stepUrl = "", session = "", base = "";
   private String[] stepHeaders = {};
@@ -196,7 +197,9 @@ final class Rtsp {
         session = one(h, "session").split(";")[0].trim();
         /* the camera may choose another channel than the one asked for */
         java.util.regex.Matcher c = java.util.regex.Pattern.compile("interleaved=(\\d+)").matcher(one(h, "transport").toLowerCase(Locale.ROOT));
-        channel = c.find() ? number(c.group(1), 0) : 0;
+        boolean same = c.find();
+        channel = same ? number(c.group(1), 0) : 0;
+        if (!same) way = ", but it wants to send the video another way (" + one(h, "transport").replaceAll(";.*", "") + ")";
         ask("PLAY", base, "Session: " + session, "Range: npt=0.000-");
         break;
       case "PLAY":

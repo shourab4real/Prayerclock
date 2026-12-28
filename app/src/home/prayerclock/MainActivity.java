@@ -473,38 +473,8 @@ public class MainActivity extends Activity {
     }
     center.set(list, pop);
     if (front) center.run(true);
-    hunt(front);
     pushCameras();
   }
-
-  private final Map<String, Hunt> hunts = new HashMap<>(); // one for each base station
-  private SharedPreferences cams() { return getSharedPreferences("cameras", 0); }
-  private static String host(String url) { return String.valueOf(Uri.parse(url).getHost()); }
-  /** While a camera has never sent a picture, look for the name its base station gives it. */
-  private void hunt(boolean on) {
-    for (Hunt h : hunts.values()) h.end();
-    hunts.clear();
-    if (on) for (Feed f : center.feeds) if (strange(f) && !hunts.containsKey(host(f.url))) hunt(f, host(f.url));
-  }
-  private void hunt(Feed f, String box) {
-    Hunt[] me = {null};
-    me[0] = new Hunt(f.url, f.user, f.pass, new Hunt.Found() {
-      public void path(String url) { ui.post(() -> {
-        if (hunts.get(box) != me[0]) return;
-        for (Feed x : center.feeds) if (x.url.equals(url)) return;
-        for (Feed x : center.feeds) if (host(x.url).equals(box) && strange(x)) { android.util.Log.i("PrayerClock", "camera " + x.id + " is at " + url.replaceFirst(".*/", "")); run("window.Cams&&Cams.moved&&Cams.moved(" + x.id + "," + q(url) + ")"); return; }
-      }); }
-      public void nothing(int n) { ui.post(() -> {
-        if (hunts.get(box) != me[0]) return;
-        boolean any = false;
-        for (Feed x : center.feeds) if (host(x.url).equals(box) && strange(x)) { any = true; x.more = "Also looked " + n + (n == 1 ? " time" : " times") + " for live0 to live" + (Hunt.NAMES - 1) + "."; }
-        if (!any) { me[0].end(); hunts.remove(box); }
-      }); }
-    });
-    hunts.put(box, me[0]);
-    me[0].start();
-  }
-  private boolean strange(Feed f) { if (f.seen > 0) cams().edit().putBoolean("seen " + f.url, true).apply(); return !cams().getBoolean("seen " + f.url, false); }
 
   private void pushCameras() {
     try {
@@ -784,8 +754,8 @@ public class MainActivity extends Activity {
     WindowInsetsController c = getWindow().getInsetsController();
     if (c != null) { c.setSystemBarsBehavior(pinned() ? WindowInsetsController.BEHAVIOR_SHOW_BARS_BY_SWIPE : WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE); c.hide(WindowInsets.Type.systemBars()); }
   }
-  @Override protected void onStart() { super.onStart(); front = true; hunt(true); registerReceiver(power, new android.content.IntentFilter(Intent.ACTION_BATTERY_CHANGED)); mayHear(); center.run(true); run("window.PAD&&(PAD.ip=" + q(Net.address()) + ",PAD.awake&&PAD.awake())"); if (web != null) web.onResume(); ui.removeCallbacks(every); ui.postDelayed(every, 5000); ui.removeCallbacks(watchPin); ui.postDelayed(watchPin, 800); }
-  @Override protected void onStop() { super.onStop(); front = false; hunt(false); try { unregisterReceiver(power); } catch (Exception e) { /* was not on */ } owner = 0; voice.hush(); mayHear(); run("window.Voice&&Voice.close()"); center.run(false); store.flush(); if (web != null) web.onPause(); if (tubeWeb != null) tubeWeb.onPause(); if (bookWeb != null) bookWeb.onPause(); if (!calling && athan.on()) athan.stop(); }
+  @Override protected void onStart() { super.onStart(); front = true; registerReceiver(power, new android.content.IntentFilter(Intent.ACTION_BATTERY_CHANGED)); mayHear(); center.run(true); run("window.PAD&&(PAD.ip=" + q(Net.address()) + ",PAD.awake&&PAD.awake())"); if (web != null) web.onResume(); ui.removeCallbacks(every); ui.postDelayed(every, 5000); ui.removeCallbacks(watchPin); ui.postDelayed(watchPin, 800); }
+  @Override protected void onStop() { super.onStop(); front = false; try { unregisterReceiver(power); } catch (Exception e) { /* was not on */ } owner = 0; voice.hush(); mayHear(); run("window.Voice&&Voice.close()"); center.run(false); store.flush(); if (web != null) web.onPause(); if (tubeWeb != null) tubeWeb.onPause(); if (bookWeb != null) bookWeb.onPause(); if (!calling && athan.on()) athan.stop(); }
   @Override protected void onResume() { super.onResume(); allowed(); if (tubeWeb != null) tubeWeb.onResume(); if (bookWeb != null) bookWeb.onResume(); }
   @Override protected void onDestroy() { super.onDestroy(); athan.stop(); voice.end(); if (bell != null) bell.release(); if (bookWeb != null) bookWeb.destroy(); center.clear(); if (web != null) { web.destroy(); web = null; } if (tubeWeb != null) tubeWeb.destroy(); }
   @Override public void onConfigurationChanged(Configuration c) { super.onConfigurationChanged(c); }
