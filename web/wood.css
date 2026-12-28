@@ -4,17 +4,17 @@ html,body{background:#6e4520}
 #shade,.tall #shade{background:none}
 #dark,body:not([data-face=clock]) #dark{opacity:0}
 /* words straight on the wood */
-#hm,#ap,.deg,#swt b{background:none;-webkit-text-fill-color:currentColor;color:#fff4dd;text-shadow:0 3px 3px rgba(48,22,6,.55),0 8px 26px rgba(48,22,6,.45)}
-#date,#next,.face h1,#f-calendar h1,#cal h2,#swt span,.say b,.say span,.by,#pfoot,.none,.allow p,.pr,.pr b,.pr.h b,#batt{color:#fff0d4!important;text-shadow:0 1px 2px rgba(30,12,2,.9),0 2px 9px rgba(30,12,2,.8)}
-#next{color:#fff8e8!important}#batt svg{stroke:#fff0d4}#batt .f{fill:#fff0d4}#batt.low{color:#ffd0b8!important}
-#list .p,#list .p i{color:#fff0d4;text-shadow:0 1px 2px rgba(30,12,2,.9),0 2px 9px rgba(30,12,2,.8)}#list .p.past,#list .p.past i{color:#f6dfbd}.pr.past{opacity:.88}#list .p i{font-weight:700}
-#dots i:before{background:#fff0d4}#dots i.on:before{background:#fff8e8}
+#hm,#ap,.deg,#swt b{background:none;-webkit-text-fill-color:currentColor;color:#ffc24f;text-shadow:0 3px 4px rgba(30,12,2,.85),0 6px 28px rgba(30,12,2,.7)}
+#date,#next,.face h1,#f-calendar h1,#cal h2,#swt span,.say b,.say span,.by,#pfoot,.none,.allow p,.pr,.pr b,.pr.h b,#batt{color:#ffc24f!important;text-shadow:0 1px 2px rgba(30,12,2,.9),0 2px 9px rgba(30,12,2,.8)}
+#next{color:#ffc24f!important}#batt svg{stroke:#ffc24f}#batt .f{fill:#ffc24f}#batt.low{color:#ff7a4a!important}
+#list .p,#list .p i{color:#ffc24f;text-shadow:0 1px 2px rgba(30,12,2,.9),0 2px 9px rgba(30,12,2,.8)}#list .p.past,#list .p.past i{color:#eeb04a}.pr.past{opacity:.88}#list .p i{font-weight:700}
+#dots i:before{background:#ffc24f}#dots i.on:before{background:#ffc24f}
 /* boxes in the dark trim */
-#list .p.on,.pr.on{background:#2a160d;box-shadow:0 0 0 2px #c08a55,0 10px 24px rgba(40,18,5,.45)}#list .p.on,.pr.on,.pr.on b{color:#fff0d4!important}#list .p.on i,.pr.on b:last-child{color:#f3b970!important}
+#list .p.on,.pr.on{background:#2a160d;box-shadow:0 0 0 2px #c08a55,0 10px 24px rgba(40,18,5,.45)}#list .p.on,.pr.on,.pr.on b{color:#ffc24f!important}#list .p.on i,.pr.on b:last-child{color:#ff9d3a!important}
 .w,.wd,.ev{background:linear-gradient(165deg,#3a2116,#26140c);border-color:#5e3a22;box-shadow:0 10px 24px rgba(40,18,5,.4),inset 0 1px 0 rgba(255,220,180,.16)}
 .rim{fill:#26140c;stroke:#4a2b1a}
-#nav div{background:#2a160d;border-color:#7d5030}#nav svg{stroke:#f3c88f}#nav.bar{background:#2a160d;border-color:#5e3a22}
-.wx{filter:drop-shadow(0 3px 6px rgba(48,22,6,.5))}#wnow .wx{fill:#ffe0a6;stroke:#ffe0a6}#wnow .wx g{stroke:#ffe0a6}
+#nav div{background:#2a160d;border-color:#7d5030}#nav svg{stroke:#ffb43c}#nav.bar{background:#2a160d;border-color:#5e3a22}
+.wx{filter:drop-shadow(0 3px 6px rgba(48,22,6,.5))}#wnow .wx{fill:#ffb93f;stroke:#ffb93f}#wnow .wx g{stroke:#ffb93f}
 /* round switches */
 #f-switch:before{display:none}
 #strip .o,.tall #strip .o{border-color:#8a5a36 #5e3a22 #3a2114 #5e3a22;background:radial-gradient(circle at 38% 24%,#4d2e1e,#2b180f 58%,#1c0e08);box-shadow:0 10px 20px rgba(40,18,5,.5),inset 0 2px 1px rgba(255,220,180,.22)}
@@ -23,9 +23,23 @@ html,body{background:#6e4520}
 /* every switch has a bright LED ring around its edge; one that is on fills with light */
 #strip .o,.tall #strip .o{border:0;background:radial-gradient(circle at 50% 50%,#24130b 0,#2a160c 52%,#5a2c10 74%,#8a4312 100%);box-shadow:0 0 12px 4px rgba(255,140,40,.95),0 0 34px 12px rgba(255,120,25,.6)}
 #strip .o:before,.tall #strip .o:before{content:"";position:absolute;inset:0;border-radius:50%;border:7px solid #ffb84f;box-shadow:0 0 5px 1px #ffd48a,inset 0 0 8px 3px #ff9a30,inset 0 0 22px 6px rgba(255,125,30,.65);pointer-events:none}
-.o svg{stroke:#ffcf8a}.o b{color:#ffe6c0}
-#strip .o.on,.tall #strip .o.on{background:radial-gradient(circle at 50% 42%,#fffaf0 0,#ffe9b4 40%,#ffc766 78%,#ffae3c 100%);box-shadow:0 0 20px 8px rgba(255,240,205,.95),0 0 60px 24px rgba(255,205,120,.75)}
-#strip .o.on:before,.tall #strip .o.on:before{border-color:#fff;box-shadow:0 0 8px 3px #fff,inset 0 0 14px 4px rgba(255,255,255,.95)}
+.o svg{stroke:#ffb43c}.o b{color:#ffc559}
+#strip .o.on,.tall #strip .o.on{background:radial-gradient(circle at 50% 42%,#ffc94a 0,#ffae2b 45%,#ff8a14 80%,#f26c08 100%);box-shadow:0 0 22px 9px rgba(255,170,40,1),0 0 70px 28px rgba(255,130,20,.8)}
+#strip .o.on:before,.tall #strip .o.on:before{border-color:#ffd04f;box-shadow:0 0 8px 3px #ffc036,inset 0 0 12px 3px rgba(255,205,80,.9)}
 .o.on svg{stroke:#3a1604;stroke-width:2}.o.on b{color:#3a1604}.o.on em{color:#5a2608}
 #strip .o.gone,.tall #strip .o.gone{background:#24130b;box-shadow:0 8px 16px rgba(40,18,5,.5)}#strip .o.gone:before{border-color:#6b4a34;box-shadow:none}
 .o b{max-width:112px}.o svg{width:54px;height:54px}
+/* gold instead of cream or white, everywhere */
+#dial text,.w b,.w strong,.wd span,#ph,.ev,#tnow,.al b{color:#ffc24f;fill:#ffc24f}.wx .c path{fill:#ffc65a}
+#hh path{stroke:#ffb93f}#mh path{stroke:#ffc65a}.h{stroke:#ffb43c}#batt .z{fill:#ffc24f}
+#pt b,#pt span,#va,#vn,#vh{color:#ffc24f}
+/* small words sit on a dark plate, where gold is easy to read */
+#f-clock #home{width:auto;padding:26px 34px 30px;margin-left:-20px;border-radius:34px;background:linear-gradient(165deg,rgba(48,27,17,.95),rgba(30,15,9,.95));box-shadow:0 10px 26px rgba(30,12,2,.5),inset 0 1px 0 rgba(255,200,120,.16)}
+#home #date,#home #next,#home .p,#home .p i,#ptable .pr,#ptable .pr b{text-shadow:none}#f-clock #next{margin-bottom:16px}
+#list .p.on,.pr.on{background:#5a2c0e;box-shadow:0 0 0 2px #ff9d3a}
+#ptable{padding:14px 18px 18px;border-radius:34px;background:linear-gradient(165deg,rgba(48,27,17,.95),rgba(30,15,9,.95));box-shadow:0 10px 26px rgba(30,12,2,.5)}
+#f-prayer{padding-top:44px}#f-prayer h1{margin-bottom:20px}#pfoot{margin-top:14px}.pr{height:122px}.pr.h{height:52px}
+#wnow{width:max-content;max-width:100%;margin:0 auto;padding:0 60px;border-radius:44px;background:linear-gradient(165deg,rgba(48,27,17,.95),rgba(30,15,9,.95));box-shadow:0 10px 26px rgba(30,12,2,.5)}#wnow .deg,#wnow span,#wnow b{text-shadow:none}
+#swt{left:40px;top:28px;padding:10px 26px 16px;border-radius:30px;background:rgba(36,18,10,.93)}#swt b,#swt span{text-shadow:none}#swt b{font-size:110px;line-height:112px}#swt span{margin-top:2px;font-size:32px}
+#batt{padding:3px 14px;right:30px;top:12px;border-radius:24px;background:rgba(36,18,10,.93);text-shadow:none!important}
+.tall #wnow{padding:10px 60px 28px}
