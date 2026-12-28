@@ -126,7 +126,7 @@ final class Feed implements Runnable {
   private boolean cutting; // it has video but keeps refusing us
   private Map<String, String> number;
   private void cut(Rtsp r, String what) {
-    if (lastFrame > 0) { wrote(what + " after the video"); end = Look.noVideo; wait = 1; return; }
+    if (lastFrame > 0) { ended(what); return; }
     end = Look.noVideo;
     BUSY.put(box(), new long[] {id, now() + 3000}); // the other cameras hold still, the box can only talk to a few
     if (r.asking().equals("OPTIONS") || r.asking().equals("DESCRIBE")) { /* it does not like how we begin */
@@ -147,6 +147,14 @@ final class Feed implements Runnable {
     else if (cuts % 3 == 2) GOOD.remove(box());
     wait = ++cuts % 9 == 0 ? 3 : .3;
   }
+  /** The video is over. When the box ends it early, ask in the other way next time: with the sound, or the picture alone. */
+  private void ended(String what) {
+    long s = (lastFrame - videoBegan + 500) / 1000;
+    wrote(what + " after " + s + " s of video (" + Rtsp.name(kind) + ")");
+    if (s < 8 && kind != Rtsp.PACKETS) GOOD.put(box(), kind == Rtsp.SOUND ? Rtsp.ALONE : Rtsp.SOUND);
+    end = Look.noVideo; wait = .3;
+  }
+  private long videoBegan;
   private String box() { return url.replaceFirst("(rtsp://[^/]*).*", "$1"); }
 
   private void talk() throws Exception {
@@ -210,7 +218,7 @@ final class Feed implements Runnable {
           }
           if (own != null && r.playing && s.getInputStream().available() == 0) { /* only packets now */ } else {
           int n = s.getInputStream().read(b);
-          if (n < 0) { if (r.playing && lastFrame == 0 && r.packets > 0) wrote("no whole picture in " + r.pieces()); if (!r.playing) { cut(r, "it hung up"); return; } wrote("it closed the connection after " + r.said); end = Look.noVideo; wait = 1; return; }
+          if (n < 0) { if (r.playing && lastFrame == 0 && r.packets > 0) wrote("no whole picture in " + r.pieces()); if (!r.playing) { cut(r, "it hung up"); return; } if (lastFrame > 0) { ended("it ended the connection"); return; } wrote("it closed the connection after " + r.said); end = Look.noVideo; wait = 1; return; }
           r.take(b, n);
           }
         } catch (SocketTimeoutException e) { /* nothing for a moment */ }
@@ -266,7 +274,7 @@ final class Feed implements Runnable {
   private void learn(boolean on) { always = on; guess = new Rtsp.MotionGuess(); watcher.remember(this, on); }
 
   private void got(Rtsp.Frame f) {
-    if (lastFrame == 0) { wrote("video came"); GOOD.put(box(), kind); cuts = 0; }
+    if (lastFrame == 0) { videoBegan = now(); wrote("video came"); GOOD.put(box(), kind); cuts = 0; }
     lastFrame = lastEver = now();
     seen = System.currentTimeMillis();
     /* video that was already running at the first connection is not taken for motion */

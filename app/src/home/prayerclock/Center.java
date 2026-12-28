@@ -4,7 +4,11 @@ import java.util.*;
 
 /** All the cameras, and which of them should fill the screen now. Used from one thread only. */
 final class Center {
-  interface Stage { void shown(List<Feed> feeds, Feed opened); }
+  interface Stage { void shown(List<Feed> feeds, Feed opened); void later(long ms); }
+
+  static long STAY = 30_000; // a camera stays on the screen at least this long, also when its video is shorter
+  static final long EMPTY = 8_000; // but not when no picture came at all
+  private final Map<Integer, Long> since = new HashMap<>(); // when each camera on the screen last began to see something
 
   final List<Feed> feeds = new ArrayList<>();
   private final Set<Integer> closed = new HashSet<>(); // closed by hand while still moving
@@ -22,23 +26,36 @@ final class Center {
     this.pop = pop;
     sort();
   }
-  void clear() { for (Feed f : feeds) f.stop(); feeds.clear(); closed.clear(); opened = null; sort(); }
+  void clear() { for (Feed f : feeds) f.stop(); feeds.clear(); closed.clear(); since.clear(); opened = null; sort(); }
+  /** Time has passed. */
+  void tick() { sort(); }
   void pop(String p) { pop = p; sort(); }
   void night(boolean on) { night = on; sort(); }
   void covered(boolean on) { covered = on; sort(); }
   void open(int id) { for (Feed f : feeds) if (f.id == id) opened = f; sort(); }
-  void close() { for (Feed f : feeds) if (f.look == Feed.Look.moving) closed.add(f.id); opened = null; sort(); }
-  void changed(Feed f) { if (f.look != Feed.Look.moving) closed.remove(f.id); sort(); }
-  void run(boolean on) { if (!on) opened = null; for (Feed f : feeds) if (on) f.start(); else f.stop(); sort(); }
+  void close() { for (Feed f : feeds) if (f.look == Feed.Look.moving) closed.add(f.id); since.clear(); opened = null; sort(); }
+  void changed(Feed f) { if (f.look != Feed.Look.moving) closed.remove(f.id); else if (!closed.contains(f.id)) since.put(f.id, System.currentTimeMillis()); sort(); }
+  void run(boolean on) { if (!on) { opened = null; since.clear(); } for (Feed f : feeds) if (on) f.start(); else f.stop(); sort(); }
 
   private void sort() {
     List<Feed> want = new ArrayList<>();
+    long now = System.currentTimeMillis(), next = Long.MAX_VALUE;
     if (opened != null) want.add(opened);
     else if (!covered && (pop.equals("always") || pop.equals("day") && !night))
-      for (Feed f : feeds) if (f.look == Feed.Look.moving && !closed.contains(f.id)) want.add(f);
+      for (Feed f : feeds) if (stays(f, now)) { want.add(f); if (f.look != Feed.Look.moving) next = Math.min(next, since.get(f.id) + (f.seen >= since.get(f.id) ? STAY : EMPTY) - now); }
+    if (next != Long.MAX_VALUE) stage.later(Math.max(50, next + 20));
     boolean same = want.equals(shown);
     shown = want;
     if (!same || opened != null) stage.shown(want, opened);
+  }
+
+  private boolean stays(Feed f, long now) {
+    if (closed.contains(f.id)) return false;
+    if (f.look == Feed.Look.moving) return true;
+    Long s = since.get(f.id);
+    if (s != null && now - s < (f.seen >= s ? STAY : EMPTY)) return true;
+    since.remove(f.id);
+    return false;
   }
 
   /** Only cameras on the home network. */

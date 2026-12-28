@@ -65,7 +65,11 @@ public class MainActivity extends Activity {
     store = new Store(this);
     updater = new Updater(this);
     library = new Library(this);
-    center = new Center(this::stage);
+    center = new Center(new Center.Stage() {
+      private final Runnable tick = () -> center.tick();
+      public void shown(List<Feed> feeds, Feed opened) { stage(feeds, opened); }
+      public void later(long ms) { ui.removeCallbacks(tick); ui.postDelayed(tick, ms); }
+    });
     code = new Code(this);
     athan = new Athan(this, this::run, this::mayHear);
     voice = new Voice(this, this::run);
@@ -496,6 +500,7 @@ public class MainActivity extends Activity {
       for (Feed f : want) {
         FrameLayout pane = new FrameLayout(this);
         Picture p = new Picture(this, f);
+        p.loops = open == null;
         pictures.put(f, p);
         pane.addView(p, full());
         TextView words = text("", 20);
@@ -505,7 +510,9 @@ public class MainActivity extends Activity {
         pane.addView(words, new FrameLayout.LayoutParams(-1, -2, Gravity.CENTER));
         FrameLayout.LayoutParams n = new FrameLayout.LayoutParams(-2, -2, Gravity.TOP | Gravity.START);
         n.setMargins(dp(20), dp(20), 0, 0);
-        pane.addView(text(f.name, 18), n);
+        TextView name = text(f.name, 18);
+        name.setTag("name");
+        pane.addView(name, n);
         column.addView(pane, column.getOrientation() == LinearLayout.HORIZONTAL ? new LinearLayout.LayoutParams(0, -1, 1) : new LinearLayout.LayoutParams(-1, 0, 1));
       }
       cameras.addView(column, full());
@@ -536,6 +543,13 @@ public class MainActivity extends Activity {
       TextView t = ((View) pictures.get(f).getParent()).findViewWithTag("words");
       String s = f.look == Feed.Look.live || f.look == Feed.Look.moving ? (f.pictured() ? "" : "Motion. The picture is on its way.") : (f.look == Feed.Look.signIn ? "The camera did not accept the user name or password.\nCheck them in Settings, Camera links."
           : f.look == Feed.Look.offline ? "The camera is not answering.\nCheck that this tablet is on the same Wi-Fi." : f.look == Feed.Look.connecting ? "Connecting…" : "Waiting for video.\nThis camera may only send it when it sees something move.") + "\n\n" + f.about();
+      Picture p = pictures.get(f);
+      if (opened == null) { /* it came up by itself */
+        s = p.any ? "" : "Motion. The picture is on its way.";
+        TextView name = ((View) p.getParent()).findViewWithTag("name");
+        String called = f.name + (p.again ? "  \u00b7  Replay" : p.any ? "  \u00b7  Live" : "");
+        if (!called.contentEquals(name.getText())) name.setText(called);
+      }
       if (!s.contentEquals(t.getText())) t.setText(s);
     }
     if (!onStage.isEmpty()) ui.postDelayed(again, opened != null ? 1500 : 250);

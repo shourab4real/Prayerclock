@@ -22,6 +22,7 @@ final class Rtsp {
   /** One picture of video, as the camera sent it. */
   static final class Frame {
     boolean hevc, key;
+    long stamp; // the camera's own clock, 90000 a second
     /** SPS and PPS, with VPS first for HEVC */
     List<byte[]> sets = new ArrayList<>();
     List<byte[]> nals = new ArrayList<>();
@@ -418,6 +419,7 @@ final class Rtsp {
 
     private void finish(Events out) {
       Frame f = now;
+      f.stamp = time;
       now = new Frame();
       time = -1;
       if (f.nals.isEmpty()) return;

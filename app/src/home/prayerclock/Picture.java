@@ -18,6 +18,12 @@ final class Picture extends ViewGroup implements Feed.Screen, TextureView.Surfac
   private final LinkedBlockingQueue<Rtsp.Frame> queue = new LinkedBlockingQueue<>();
   private volatile Thread thread;
   private volatile int w = 16, h = 9;
+  /* a clip is often over in a few seconds: it is shown again and again until the camera leaves the screen or new video comes */
+  boolean loops;
+  volatile boolean again, any;
+  private final java.util.ArrayList<Rtsp.Frame> clip = new java.util.ArrayList<>();
+  private long clipBytes;
+  private static final long QUIET = 1500;
   static volatile int drawn; // for the test build
 
   Picture(Context c, Feed f) {
@@ -49,15 +55,31 @@ final class Picture extends ViewGroup implements Feed.Screen, TextureView.Surfac
 
   void end() { feed.show(null); Thread t = thread; thread = null; if (t != null) t.interrupt(); }
 
+  private static long now() { return System.nanoTime() / 1_000_000; }
+
   private void decode(Surface surface) {
     Thread me = Thread.currentThread();
     MediaCodec codec = null;
     byte[] setup = {};
-    long stamp = 0;
+    long stamp = 0, heard = now(), due = 0;
+    int at = 0;
     MediaCodec.BufferInfo info = new MediaCodec.BufferInfo();
     try {
       while (thread == me) {
         Rtsp.Frame f = queue.poll(15, TimeUnit.MILLISECONDS);
+        if (f != null) {
+          if (again && !f.key) f = null; // new video begins with a whole picture
+          else { again = false; heard = now(); any = true; if (loops && clip.size() < 1200 && clipBytes < 40_000_000) { clip.add(f); clipBytes += f.bytes(); } }
+        }
+        if (f == null && loops && clip.size() > 10 && now() - heard > QUIET) {
+          if (!again) { again = true; at = 0; due = 0; }
+          if (now() >= due) {
+            f = clip.get(at);
+            long gap = at + 1 < clip.size() ? (clip.get(at + 1).stamp - f.stamp & 0xffffffffL) / 90 : 1000; // a moment of rest at the end
+            due = Math.max(due, now() - 100) + (at + 1 < clip.size() && (gap < 5 || gap > 500) ? 66 : gap);
+            at = (at + 1) % clip.size();
+          }
+        }
         try {
           if (f != null) {
             byte[] sets = Rtsp.Frame.joined(f.sets);
