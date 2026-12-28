@@ -119,6 +119,7 @@ final class Feed implements Runnable {
   private static final Map<String, long[]> BUSY = new java.util.concurrent.ConcurrentHashMap<>(); // a box that is being asked for a clip: by whom, until when
   private int manner;
   private int gone;
+  private boolean polite;
   private boolean cutting; // it has video but keeps refusing us
   private Map<String, String> number;
   private void cut(Rtsp r, String what) {
@@ -170,12 +171,14 @@ final class Feed implements Runnable {
           if (p == Rtsp.Problem.CALL_BACK) { number = mine[0].number(); end = look; wait = .05; return; }
           number = null;
           /* it asked who we are, so there was video a moment ago: ask again at once, a few times */
-          if (p == Rtsp.Problem.NO_VIDEO && mine[0].asked && ++gone < 20) {
+          boolean askedUs = mine[0].asked || manner == Rtsp.AT_ONCE && gone > 0; // told at once who we are, it has no need to ask
+          if (p == Rtsp.Problem.NO_VIDEO && askedUs && !polite && ++gone < 20) {
             if (!mine[0].offered.isEmpty() && told.add(mine[0].offered)) wrote("it offers this sign-in: " + mine[0].offered);
             refused("hello " + (manner + 1) + ": it took the sign-in and then said nothing is here (404)");
             if (!LIKED.containsKey(box())) manner = (manner + 1) % Rtsp.MANNERS;
             end = Look.noVideo; wait = .2; return;
           }
+          if (p == Rtsp.Problem.NO_VIDEO) polite = askedUs; // this one asks who we are even with nothing to show
           gone = 0;
           if (p == Rtsp.Problem.NO_VIDEO) { manner = 0; cutting = false; told.clear(); }
           /* a box that hangs up on some and refuses others has not said that the password is wrong: go on with the next way */
