@@ -319,7 +319,7 @@ final class Voice implements RecognitionListener {
     ears = job;
     me[0] = mic = new Ear(job, job == Ear.NAME ? called : null, new Ear.Heard() {
       @Override public void speech(ParcelFileDescriptor p) { ui.post(() -> Voice.this.speech(me[0], p)); }
-      @Override public void name() { ui.post(() -> { if (mic == me[0]) page.run("Voice.woke()"); }); }
+      @Override public void name(boolean trusted, boolean noisy) { ui.post(() -> { if (mic == me[0]) page.run("Voice.woke(" + trusted + "," + noisy + ")"); }); }
       @Override public void silent() { ui.post(() -> { if (mic == me[0]) page.run("Voice.silent()"); }); }
       @Override public void pause(boolean spoke) { ui.post(() -> { if (mic == me[0]) page.run("Voice.pause(" + spoke + ")"); }); }
       @Override public void clip(short[] x) { ui.post(() -> { if (mic == me[0]) Voice.this.clip(x); }); }

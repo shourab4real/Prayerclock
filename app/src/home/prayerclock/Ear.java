@@ -16,7 +16,8 @@ import java.util.concurrent.LinkedBlockingQueue;
 final class Ear extends Thread {
   interface Heard {
     void speech(ParcelFileDescriptor sound);
-    void name();
+    /** trusted: it stood out from everything heard in the last minute, so it was not the TV. noisy: something keeps talking in the room. */
+    void name(boolean trusted, boolean noisy);
     void silent();
     /** Its caller stopped for a moment after saying the name. spoke: something else was said after the name first. */
     void pause(boolean spoke);
@@ -44,7 +45,26 @@ final class Ear extends Thread {
   private double line;
   private int low, spoke = -1;
   private boolean known; // it was called by this listening
-  private double near() { return mode == ASK ? System.nanoTime() - callerAt < 25_000_000_000L ? caller * .16 : 0 : known ? caller * .25 : 0; }
+  /* the loudest moment of each of the last 60 seconds: how loud the TV, or people talking, usually are here */
+  private static final double[] minute = new double[60];
+  private static int seconds;
+  private final double[] wait = {-1, -1, -1};
+  private double most;
+  private void room(int at) {
+    most = Math.max(most, smooth(at));
+    if (at % 50 != 0) return;
+    if (wait[2] >= 0) minute[seconds++ % 60] = wait[2]; // two seconds late, so that a call does not count as the room
+    wait[2] = wait[1]; wait[1] = wait[0]; wait[0] = most;
+    most = 0;
+  }
+  private static double usual(double part) {
+    int n = Math.min(seconds, 60);
+    if (n < 4) return 0;
+    double[] s = java.util.Arrays.copyOf(minute, n);
+    java.util.Arrays.sort(s);
+    return s[(int) ((n - 1) * part)];
+  }
+  private double near() { return mode == ASK ? System.nanoTime() - callerAt < 25_000_000_000L ? Math.max(caller * .16, Math.min(caller * .5, usual(.85) * 1.1)) : 0 : known ? caller * .25 : 0; }
   private void calledNow(int at) {
     int n = Math.min(at, levels.length), old = Math.max(0, n - 55);
     double[] now = new double[Math.min(n, 50)], was = new double[old];
@@ -119,6 +139,7 @@ final class Ear extends Thread {
         boolean talk = ear.talk && level > near();
         levels[at % levels.length] = level;
         at++;
+        if (mode == NAME) room(at);
         if (spoke >= 0) {
           if (smooth(at) < line) low++; else { low = 0; spoke++; }
           if (low >= 26) { heard.pause(spoke > 15); spoke = -1; }
@@ -149,7 +170,7 @@ final class Ear extends Thread {
         double like = called.feed(four);
         if (like < Called.MAYBE) continue;
         if (out == null) { open(before, 100); length = quiet = 0; }
-        if (like >= Called.SURE && rest == 0) { rest = 75; length = quiet = 0; heard.name(); calledNow(at); }
+        if (like >= Called.SURE && rest == 0) { rest = 75; length = quiet = 0; calledNow(at); java.util.Arrays.fill(wait, -1); most = 0; double u = usual(.85); heard.name(caller > u * 1.4, usual(.5) > caller * .12); }
       }
     } catch (Exception e) { failed = true; android.util.Log.w("PrayerClock", "ear", e); } finally {
       if (out != null) out.add(END);
