@@ -42,6 +42,7 @@ final class Voice implements RecognitionListener {
     TextToSpeech.OnInitListener ready = ok -> ui.post(() -> {
       if (ok != TextToSpeech.SUCCESS || mouth == null) { later.clear(); if (talking) done(); return; }
       speaks = true;
+      mouth.setAudioAttributes(new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ASSISTANT).setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build());
       mouth.setLanguage(Locale.US);
       pick();
       List<String> l = new ArrayList<>(later);
@@ -53,7 +54,8 @@ final class Voice implements RecognitionListener {
     mouth = google ? new TextToSpeech(a, ready, GOOGLE) : new TextToSpeech(a, ready);
     mouth.setSpeechRate(1.06f);
     mouth.setOnUtteranceProgressListener(new UtteranceProgressListener() {
-      @Override public void onStart(String id) { }
+      @Override public void onStart(String id) { if (id.startsWith("live")) ui.post(() -> { if (id.equals(live)) { ui.removeCallbacks(slow); log("voice starts"); } }); }
+      @Override public void onStop(String id, boolean cut) { ui.post(() -> { if (!id.startsWith("live")) made(id, false); }); }
       @Override public void onDone(String id) { ui.post(() -> made(id, true)); }
       @Override public void onError(String id) { ui.post(() -> made(id, false)); }
     });
@@ -76,22 +78,24 @@ final class Voice implements RecognitionListener {
     for (android.speech.tts.Voice v : l) { if (best == null || v.getName().equals(voice)) best = v; if (local == null && !v.isNetworkConnectionRequired()) local = v; }
     if (best != null && best.isNetworkConnectionRequired() && !online() && local != null) best = local;
     if (best != null) mouth.setVoice(best);
+    chosen = best == null ? "" : best.getName();
+    local = false;
     JSONArray n = new JSONArray();
     for (android.speech.tts.Voice v : l) n.put(v.getName());
     page.run("Voice.voices(" + n + "," + org.json.JSONObject.quote(best == null ? "" : best.getName()) + ")");
   }
   void use(String name) { voice = name == null ? "" : name; mouth(); if (speaks) pick(); }
   private File file(String s) {
-    android.speech.tts.Voice v = null;
-    try { v = mouth.getVoice(); } catch (Exception e) { /* default */ }
     File d = new File(a.getCacheDir(), "said");
     d.mkdirs();
-    return new File(d, Integer.toHexString((s + (v == null ? "" : v.getName())).hashCode()) + "-" + s.length() + ".wav");
+    return new File(d, Integer.toHexString((s + chosen).hashCode()) + "-" + s.length() + ".wav");
   }
   /** Ahead of time, for what it says all the time. */
   void ready(JSONArray l) { mouth(); for (int i = 0; l != null && i < l.length(); i++) if (speaks) make(l.optString(i)); else later.add(l.optString(i)); }
   private final Map<String, String> making = new HashMap<>();
+  private String chosen = ""; // the voice everything kept was said with
   private void make(String s) {
+    if (local) pick();
     File f = file(s);
     if (f.length() > 100) { if (s.equals(wanted)) play(f); return; }
     if (making.containsValue(s)) return;
@@ -100,13 +104,13 @@ final class Voice implements RecognitionListener {
     if (mouth.synthesizeToFile(s, new Bundle(), new File(f.getPath() + id), id) != TextToSpeech.SUCCESS) made(id, false);
   }
   private void made(String id, boolean ok) {
-    if (id.equals("live")) { if (talking) done(); return; }
+    if (id.startsWith("live")) { if (id.equals(live) && talking) { if (ok || local) done(); else live(saying, true); } return; }
     String s = making.remove(id);
     if (s == null || mouth == null) return;
     File f = file(s), t = new File(f.getPath() + id);
     if (ok) { trim(t); ok = t.renameTo(f); }
     if (!s.equals(wanted)) return;
-    if (ok) play(f); else live(s);
+    if (ok) play(f); else live(s, true);
   }
   /** Takes the silence off both ends, so it answers and listens sooner. */
   private static void trim(File f) {
@@ -128,13 +132,34 @@ final class Voice implements RecognitionListener {
     } catch (Exception e) { /* played as it is */ }
   }
   /** The voice needs the internet and it is slow or gone: use one that is on the tablet. */
-  private void live(String s) {
+  private void live(String s, boolean inside) {
+    ui.removeCallbacks(slow);
     wanted = null;
-    for (android.speech.tts.Voice v : voices()) if (!v.isNetworkConnectionRequired()) { mouth.setVoice(v); break; }
-    if (mouth.speak(s, TextToSpeech.QUEUE_FLUSH, null, "live") != TextToSpeech.SUCCESS) done();
-    ui.postDelayed(() -> { if (speaks && !talking) pick(); }, 15_000);
+    saying = s;
+    if (s == null) { done(); return; }
+    if (inside && !local) { local = true; for (android.speech.tts.Voice v : voices()) if (!v.isNetworkConnectionRequired()) { mouth.setVoice(v); break; } ui.postDelayed(better, 60_000); }
+    live = "live" + ++turn;
+    if (mouth.speak(s, TextToSpeech.QUEUE_FLUSH, null, live) != TextToSpeech.SUCCESS) { done(); return; }
+    if (!local) ui.postDelayed(slow, 1300);
   }
+  private String live = "", saying; // what is being said while it is made
+  private final List<String> after = new ArrayList<>();
+  /** The rest of an answer, right behind what is being said now. */
+  void more(JSONArray l) {
+    for (int i = 0; l != null && i < l.length(); i++) {
+      String s = l.optString(i);
+      if (s.isEmpty()) continue;
+      if (!talking) say(s);
+      else if (saying == null || !after.isEmpty()) after.add(s);
+      else { live = "live" + ++turn; saying = s; if (mouth.speak(s, TextToSpeech.QUEUE_ADD, null, live) != TextToSpeech.SUCCESS) { done(); return; } }
+    }
+  }
+  private boolean local; // the internet was slow: for a minute the voice inside the tablet is used
+  private final Runnable better = this::better;
+  private void better() { if (!speaks || !local) return; if (talking) ui.postDelayed(better, 5000); else pick(); }
+  private static void log(String s) { android.util.Log.i("PrayerClock", s); }
   private void play(File f) {
+    log("voice starts");
     wanted = null;
     ui.removeCallbacks(slow);
     quiet();
@@ -150,16 +175,28 @@ final class Voice implements RecognitionListener {
     } catch (Exception e) { android.util.Log.w("PrayerClock", "play", e); f.delete(); done(); }
   }
   private void quiet() { if (player != null) { player.release(); player = null; } }
-  private final Runnable slow = () -> { if (wanted != null && speaks) live(wanted); };
-  private void done() { talking = false; wanted = null; quiet(); page.run("Voice.spoken()"); tend(); }
+  private final Runnable slow = () -> { if (speaks && (wanted != null || saying != null)) live(wanted != null ? wanted : saying, true); };
+  private void done() {
+    String s = saying;
+    talking = false;
+    wanted = saying = null;
+    ui.removeCallbacks(slow);
+    quiet();
+    if (!after.isEmpty()) { say(after.remove(0)); return; }
+    page.run("Voice.spoken()");
+    tend();
+    if (s != null && !local && speaks && s.length() < 60 && !s.matches(".*\\d.*")) make(s); // it may say this one again
+  }
   void say(String s) {
     talking = true;
     wanted = s;
+    saying = null;
     tend();
     mouth();
     ui.removeCallbacks(slow);
-    ui.postDelayed(slow, 2200 + Math.min(1800, s.length() * 12L)); // a long sentence takes longer to make
-    if (speaks) make(s); else later.add(s);
+    /* what was made before starts at once; anything new is said while it is being made */
+    if (!speaks) { ui.postDelayed(slow, 2200); later.add(s); }
+    else { File f = file(s); if (f.length() > 100) play(f); else if (making.containsValue(s)) ui.postDelayed(slow, 900); else { quiet(); live(s, false); } }
     tidy();
   }
   private void tidy() {
@@ -246,7 +283,8 @@ final class Voice implements RecognitionListener {
   void listen(JSONArray hints) {
     if (mute) return;
     quiet();
-    wanted = null;
+    after.clear();
+    wanted = saying = null;
     talking = false;
     asking = true;
     if (hints != null && names == null) names = hints;
@@ -283,6 +321,7 @@ final class Voice implements RecognitionListener {
       @Override public void speech(ParcelFileDescriptor p) { ui.post(() -> Voice.this.speech(me[0], p)); }
       @Override public void name() { ui.post(() -> { if (mic == me[0]) page.run("Voice.woke()"); }); }
       @Override public void silent() { ui.post(() -> { if (mic == me[0]) page.run("Voice.silent()"); }); }
+      @Override public void pause(boolean spoke) { ui.post(() -> { if (mic == me[0]) page.run("Voice.pause(" + spoke + ")"); }); }
       @Override public void clip(short[] x) { ui.post(() -> { if (mic == me[0]) Voice.this.clip(x); }); }
     });
     mic.start();
@@ -315,6 +354,8 @@ final class Voice implements RecognitionListener {
   private JSONArray last; // the best words so far of this piece
   private boolean told;
   private final Runnable settle = this::finish;
+  /** The page has heard enough: do not wait for the room to be quiet. */
+  void enough() { if (!asking) return; if (inside) { if (last != null) finish(); } else if (ear != null) ear.stopListening(); }
   /** The recognizer gives its last words as "partial" ones, and its result is then empty: take the last words. */
   private void finish() {
     ui.removeCallbacks(settle);
@@ -355,7 +396,9 @@ final class Voice implements RecognitionListener {
 
   void hush() {
     later.clear();
-    wanted = null;
+    after.clear();
+    ui.removeCallbacks(slow);
+    wanted = saying = null;
     talking = asking = false;
     quiet();
     if (mouth != null && speaks) mouth.stop();

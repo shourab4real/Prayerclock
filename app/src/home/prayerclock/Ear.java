@@ -18,11 +18,14 @@ final class Ear extends Thread {
     void speech(ParcelFileDescriptor sound);
     void name();
     void silent();
+    /** Its caller stopped for a moment after saying the name. spoke: something else was said after the name first. */
+    void pause(boolean spoke);
     void clip(short[] said);
   }
   static final int RATE = 16000, STEP = 320; // 20 ms
   static final int NAME = 0, ASK = 1, TEACH = 2;
   private static InputStream playing;
+  private static int steps;
   static File pretend; // only in the test build: sound to use instead of the microphone
   private static final byte[] END = new byte[0];
   private final Heard heard;
@@ -33,6 +36,30 @@ final class Ear extends Thread {
 
   Ear(int mode, Called called, Heard h) { super("ear"); this.mode = mode; this.called = called; heard = h; if (called != null) called.forget(); }
   void end() { on = false; }
+
+  /* how loud the one who called it is: a TV or a fan in the room is softer than that, and does not count as going on talking */
+  private static double caller;
+  private static long callerAt;
+  private final double[] levels = new double[110];
+  private double line;
+  private int low, spoke = -1;
+  private boolean known; // it was called by this listening
+  private double near() { return mode == ASK ? System.nanoTime() - callerAt < 25_000_000_000L ? caller * .16 : 0 : known ? caller * .25 : 0; }
+  private void calledNow(int at) {
+    int n = Math.min(at, levels.length), old = Math.max(0, n - 55);
+    double[] now = new double[Math.min(n, 50)], was = new double[old];
+    for (int i = 0; i < now.length; i++) now[i] = levels[(at - 1 - i) % levels.length];
+    for (int i = 0; i < old; i++) was[i] = levels[(at - 56 - i) % levels.length];
+    java.util.Arrays.sort(now);
+    java.util.Arrays.sort(was);
+    caller = now[now.length * 4 / 5];
+    callerAt = System.nanoTime();
+    known = true;
+    line = Math.min(caller * .6, Math.max(caller * .3, old > 10 ? was[old / 2] * 1.4 : 0));
+    spoke = low = 0;
+    while (low < now.length - 1 && smooth(at - low) < line) low++;
+  }
+  private double smooth(int at) { return (levels[(at - 1) % levels.length] + levels[(at + levels.length - 2) % levels.length] + levels[(at + levels.length - 3) % levels.length]) / 3; }
 
   private LinkedBlockingQueue<byte[]> out;
   private final Level ear = new Level();
@@ -80,6 +107,7 @@ final class Ear extends Thread {
           if (w > 0) Thread.sleep(w); else if (w < -2000) next = System.nanoTime();
           byte[] b = new byte[STEP * 2];
           int n = file.read(b);
+          if (++steps % 5 == 0) android.util.Log.i("PrayerClock", "POS " + steps);
           for (int i = 0; i < n / 2; i++) x[i] = (short) (b[2 * i] & 255 | b[2 * i + 1] << 8);
         }
         double sum = 0, mean = 0;
@@ -88,8 +116,13 @@ final class Ear extends Thread {
         for (short v : x) sum += (v - mean) * (v - mean);
         double level = Math.sqrt(sum / STEP);
         ear.feed(level, out != null || clip != null, mode != NAME);
-        boolean talk = ear.talk;
+        boolean talk = ear.talk && level > near();
+        levels[at % levels.length] = level;
         at++;
+        if (spoke >= 0) {
+          if (smooth(at) < line) low++; else { low = 0; spoke++; }
+          if (low >= 20) { heard.pause(spoke > 15); spoke = -1; }
+        }
         loud = talk ? loud + 1 : Math.max(0, loud - 1);
         quiet = talk ? 0 : quiet + 1;
         before.add(x);
@@ -108,15 +141,15 @@ final class Ear extends Thread {
         if (out != null) {
           out.add(louder(x));
           length++;
-          if (quiet > 28 || length > 400) { out.add(END); out = null; loud = 0; heard.silent(); }
+          if (quiet > 25 || length > 400) { out.add(END); out = null; loud = 0; heard.silent(); }
         } else if ((mode == ASK || called == null) && loud >= 8) { open(before, 45); length = quiet = 0; }
         if (mode != NAME || called == null) continue;
         System.arraycopy(x, 0, four, (at - 1) % 4 * STEP, STEP);
         if (at % 4 != 0) continue;
         double like = called.feed(four);
         if (like < Called.MAYBE) continue;
-        if (out == null) { open(before, 100); length = 0; }
-        if (like >= Called.SURE && rest == 0) { rest = 75; heard.name(); }
+        if (out == null) { open(before, 100); length = quiet = 0; }
+        if (like >= Called.SURE && rest == 0) { rest = 75; length = quiet = 0; heard.name(); calledNow(at); }
       }
     } catch (Exception e) { failed = true; android.util.Log.w("PrayerClock", "ear", e); } finally {
       if (out != null) out.add(END);

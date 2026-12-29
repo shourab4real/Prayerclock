@@ -64,6 +64,7 @@ if [ -f tools/onlytv ]; then
   sudo pkill -f tools/tv.py; sleep 2; ask "turn off the tv" 20; js '"at the end "+JSON.stringify(TV.get())'
   grep -E "TV\.|SAYS|ROW|key in page|after a restart|at the end|tv " "$L" | cut -c1-420 >> $O/results.txt; cat $O/tv.txt >> $O/results.txt
   note "crashes: $(grep -c 'FATAL EXCEPTION' "$L")"; exit 0; fi
+if [ -f tools/onlyquick ]; then . tools/quick.sh; exit 0; fi
 if [ -f tools/onlybrain ]; then
   python3 tools/brain.py > "$O/brain.txt" 2>&1 & sleep 1; adb shell pm grant home.prayerclock android.permission.RECORD_AUDIO; adb shell am force-stop home.prayerclock; sleep 1
   adb shell am start -W -n home.prayerclock/.MainActivity --es set "$SET" --es from http://10.0.2.2:8000/ --es brain http://10.0.2.2:8778/models/; sleep 14

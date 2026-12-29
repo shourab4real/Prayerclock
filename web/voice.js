@@ -16,7 +16,7 @@ var Voice = (function () {
   /* a conversation: after it did something it asks if there is more, after an answer it just keeps listening for a moment */
   var more = false, follow = false, turnNo = 0, MORE = ['Anything else?', 'What else?', 'Need anything else?'];
   /* --- its brain: Google's AI, with the owner's own key, for everything the clock cannot answer itself --- */
-  var past = [], pastAt = 0, asked = 0, deep = false, queue = [];
+  var past = [], pastAt = 0, asked = 0, deep = false;
   var LOCAL = /\b(weather|temperature|rain|raining|snow|snowing|forecast|umbrella|battery|alarms?|timer|calendar|appointments?|brightness|volume|iqama\w*|prayer times?|next prayer|time is it|whats the time|day is it|(date|day) (is )?today|on|off|your name|my name|you ?tube|night mode|cameras?|settings?)\b/;
   /* the TV, unless a switch has that name, like TV light */
   var tvAt = 0; /* after the TV was meant, "it" is the TV for a while */
@@ -27,7 +27,7 @@ var Voice = (function () {
     var end = m.do === 'open' ? TV.title(m.app) + ' is on the TV.' : m.do === 'keep' ? m.on ? 'I will keep the clock on the TV.' : 'I will leave the TV alone.' : m.say;
     tvAt = Date.now(); var mine = turn = {}, long = m.do === 'on' || m.do === 'open' && !S.on;
     /* a TV takes a while to start: it says so only once that is true */
-    if (long) { first = more = follow = deep = false; queue = []; hearing(false); pending = null; show(h, 'Turning on the TV…'); clearTimeout(gone); slow = true; speak('One moment.'); gone = setTimeout(close, 75000); }
+    if (long) { first = more = follow = deep = false; hearing(false); pending = null; show(h, 'Turning on the TV…'); clearTimeout(gone); slow = true; speak('One moment.'); gone = setTimeout(close, 75000); }
     else did(h, m.do === 'key' || m.do === 'keep' ? end : 'One moment…');
     TV.ask(m, function (bad) { var here = turn === mine && B.classList.contains('talk') && !busy; if (long && slow && turn === mine) { slow = false; return answer(h, bad || end); } if (bad) { if (here) answer(h, bad); else { env.say(bad); if (!busy) speak(bad); } } else if (here) show(h, end); });
     return true;
@@ -50,22 +50,37 @@ var Voice = (function () {
       (L.length ? 'The switches are: ' + L.join(', ') + '.' : 'There are no switches.');
   }
   function think(h, text) {
-    if (Date.now() - pastAt > 300000) past = []; pastAt = Date.now(); first = follow = more = false; queue = []; hearing(false); pending = null; show(h, 'Thinking…'); var id = ++asked;
+    if (Date.now() - pastAt > 300000) past = []; pastAt = Date.now(); first = follow = more = false; st = null; hearing(false); pending = null; show(h, 'Thinking…'); var id = ++asked;
     past.push({ role: 'user', parts: [{ text: String(text).slice(0, 600) }] }); while (past.length > 13) past.splice(0, 2);
     PAD.send({ act: 'think', id: id, body: { systemInstruction: { parts: [{ text: manner() }] }, contents: past, generationConfig: { maxOutputTokens: 220, temperature: .8 } } });
     think.h = h; think.t = clean(text); clearTimeout(gone); gone = setTimeout(function () { thought(id, { err: 'net' }); }, 20000); return true;
   }
   var MAY = /^ ((turn|switch) (on|off) .+|set (a |an )?(timer|alarm) .+|play .+ on you ?tube|open the quran|turn the tv (up|down)|mute the tv|open (youtube|netflix|the clock) on the tv|whats? (is )?the weather( tomorrow)?|when is \w+) $/;
   function thought(id, r) {
-    if (id !== asked || !B.classList.contains('talk') || busy) return; asked++; var h = think.h, a = String(r && r.text || ''), m = /(?:^|\n)\s*DO:\s*([^\n]{3,80})/.exec(a);
+    if (id !== asked || !B.classList.contains('talk') || busy) return; asked++; var h = think.h, a = String(r && r.text || ''); if (st) { var s0 = st; st = null; return rest(h, a, s0); } var m = /(?:^|\n)\s*DO:\s*([^\n]{3,80})/.exec(a);
     if (!a) { past.pop(); miss = ''; if (r && r.err === 'key') return answer(h, 'My Google key is not working. Check it in Settings.'); var c = chat(think.t); if (c) return answer(h, c);
       return answer(h, r && r.err === 'busy' ? 'I have used up my free questions for now. I can still do the switches and the prayer times.' : r && r.err === 'net' ? 'I cannot reach the internet right now.' : 'I do not have an answer for that one.'); }
     past.push({ role: 'model', parts: [{ text: a }] });
     if (m) { var t = clean(m[1]); if (MAY.test(t) && act(h, t, m[1]) !== false) return; a = a.replace(m[0], '').trim() || 'Sorry, I could not do that one.'; }
-    a = a.replace(/DO:.*/g, '').replace(/[*_#`]+/g, '').replace(/\p{Extended_Pictographic}\uFE0F?/gu, '').replace(/\s+/g, ' ').trim();
+    a = tidy(a);
     /* said one sentence at a time: the first starts at once, while the next is being made */
-    var S = a.match(/[^.!?]+(?:[.!?]+(?=\s|$)|[.!?](?=\S)[^.!?]*|$)+/g) || [a], P = []; S.forEach(function (x) { x = x.trim(); if (!x) return; if (P.length && (P[P.length - 1].length < 25 || x.length < 12)) P[P.length - 1] += ' ' + x; else P.push(x); });
-    answer(h, a, null, P[0]); deep = true; queue = P.slice(1); if (queue.length) PAD.send({ act: 'sayings', list: queue.map(human) }); clearTimeout(gone); gone = setTimeout(close, 60000);
+    var P = pieces(a);
+    answer(h, a, null, P[0]); deep = true; if (P.length > 1) PAD.send({ act: 'more', list: P.slice(1).map(human) }); clearTimeout(gone); gone = setTimeout(close, 60000);
+  }
+  /* the answer comes in pieces: the first whole sentence is said while the rest is still being written */
+  var st = null;
+  function tidy(a) { return a.replace(/DO:.*/g, '').replace(/[*_#`]+/g, '').replace(/\p{Extended_Pictographic}\uFE0F?/gu, '').replace(/\s+/g, ' ').trim(); }
+  function bit(id, text) {
+    if (id !== asked || st || !B.classList.contains('talk') || busy || /DO/.test(text.slice(0, 12)) || /DO:/.test(text)) return;
+    var m = /^.{22,}?[.!?](?=\s\S)/.exec(tidy(text)); if (!m) return; answer(think.h, m[0]); more = false; st = { said: m[0], idle: false }; clearTimeout(gone); gone = setTimeout(close, 60000);
+  }
+  function pieces(a) {
+    var S = a.match(/[^.!?]+(?:[.!?]+(?=\s|$)|[.!?](?=\S)[^.!?]*|$)+/g) || [a], P = []; S.forEach(function (x) { x = x.trim(); if (!x) return; if (P.length && (P[P.length - 1].length < 25 || x.length < 12)) P[P.length - 1] += ' ' + x; else P.push(x); }); return P;
+  }
+  function rest(h, a, s) {
+    past.push({ role: 'model', parts: [{ text: a || s.said }] }); a = tidy(a); if (a.indexOf(s.said) !== 0) a = s.said;
+    show(h, a); var P = pieces(a.slice(s.said.length)); more = who.on && !PAD.mute; deep = true; clearTimeout(gone); gone = setTimeout(close, 60000);
+    if (P.length) PAD.send({ act: 'more', list: P.map(human) }); else if (s.idle) spoken();
   }
   function brain(on, why) {
     if (on !== null) PAD.brain = on; var W = $('bwhy'); $('boff').hidden = !PAD.brain;
@@ -77,10 +92,18 @@ var Voice = (function () {
   $('brainform').onsubmit = function (e) { e.preventDefault(); $('bkey').blur(); PAD.send({ act: 'brainKey', key: $('bkey').value }); };
   $('brainset').querySelector('.done').onclick = function () { $('bkey').value = ''; $('bkey').blur(); $('brainset').hidden = true; env.closed(); };
   function another() { if (!who.on || PAD.mute) return ''; more = true; return ' ' + MORE[turnNo++ % MORE.length]; }
-  function close() { slow = false; more = follow = deep = false; queue = []; asked++; clearTimeout(gone); if (busy || B.classList.contains('talk')) PAD.send({ act: 'hush' }); hearing(false); pending = null; tail = null; tone = false; clearTimeout(still); B.classList.remove('talk'); }
-  function listen() { slow = doubt = false; clearTimeout(gone); if (!pending) first = true; Watch.up(); hearing(true); show('', pending ? pending.ask : follow ? deep ? '' : 'Anything else?' : name() + ' is listening…'); PAD.send({ act: 'listen', hints: hints() }); clearTimeout(gone); var ms = follow ? 8000 : who.on ? WAIT : 25000; until = Date.now() + ms; gone = setTimeout(close, ms); }
+  function close() { slow = false; st = null; clearTimeout(enough); more = follow = deep = false; asked++; clearTimeout(gone); if (busy || B.classList.contains('talk')) PAD.send({ act: 'hush' }); hearing(false); pending = null; tail = null; tone = false; clearTimeout(still); B.classList.remove('talk'); }
+  var enough, soFar = '';
+  /* one request after it said yes: when the words stop changing, that was it */
+  function part(L) {
+    clearTimeout(gone); gone = setTimeout(close, 9000); if (!busy || !L[0]) return; show('“' + L[0] + '”', ''); if (L[0] === soFar) return; soFar = L[0]; clearTimeout(enough);
+    var t = clean(L[0]); enough = setTimeout(function () { if (busy) PAD.send({ act: 'enough' }); }, whole(t) ? 320 : hanging(t) ? 1500 : 700);
+  }
+  function hanging(t) { return /\b(and|or|the|a|an|to|for|at|in|on the|of|my|with|then|is|turn|set|what|whats|can you|please) $/.test(t); }
+  function warm() { if (PAD.brain) PAD.send({ act: 'warm' }); }
+  function listen() { soFar = ''; clearTimeout(enough); warm(); slow = doubt = false; clearTimeout(gone); if (!pending) first = true; Watch.up(); hearing(true); show('', pending ? pending.ask : follow ? deep ? '' : 'Anything else?' : name() + ' is listening…'); PAD.send({ act: 'listen', hints: hints() }); clearTimeout(gone); var ms = follow ? 8000 : who.on ? WAIT : 25000; until = Date.now() + ms; gone = setTimeout(close, ms); }
   /* it did what was asked: say a short OK at once, and show the rest */
-  function did(h, a, extra, last) { slow = false; first = more = follow = deep = false; queue = []; hearing(false); pending = null; show(h, a); clearTimeout(gone); speak(ok().trim() + (extra ? ' ' + extra : '') + (last ? '' : another())); gone = setTimeout(close, 9000); return true; }
+  function did(h, a, extra, last) { slow = false; st = null; first = more = follow = deep = false; hearing(false); pending = null; show(h, a); clearTimeout(gone); speak(ok().trim() + (extra ? ' ' + extra : '') + (last ? '' : another())); gone = setTimeout(close, 9000); return true; }
   /* the same, when it opens something that covers the screen: then the talk is over */
   function leave(h, a) { return did(h, a, '', true); }
   function speak(a) { PAD.send({ act: 'speak', text: human(a) }); }
@@ -91,8 +114,8 @@ var Voice = (function () {
   function sayings() { PAD.send({ act: 'sayings', list: [yes_(), ok().trim(), 'Sorry, I didn\'t get that.'].concat(MORE.map(function (m) { return ok().trim() + ' ' + m; })).map(human) }); }
   function yes_() { return 'Yes' + (who.me ? ', ' + who.me : '') + '?'; }
   function answer(h, a, ask, plain, last) {
-    first = follow = deep = false; queue = []; more = !ask && !last && who.on && !PAD.mute;
-    slow = false; hearing(false); pending = ask || null; if (ask) ask.ask = a; show(h, a); clearTimeout(gone);
+    first = follow = deep = false; more = !ask && !last && who.on && !PAD.mute;
+    slow = false; st = null; hearing(false); pending = ask || null; if (ask) ask.ask = a; show(h, a); clearTimeout(gone);
     speak(plain || a); gone = setTimeout(close, 15000);
   }
   function hints() { return env.tiles().map(function (d) { return d.name; }).concat(P.map(function (p) { return p[0]; }), ['Iqamah', 'Adhan'], TV.get().ready ? ['TV', 'Netflix'] : []); }
@@ -214,6 +237,8 @@ var Voice = (function () {
     if (/^ (bye|goodbye|good bye|see you|see ya|talk to you later)\b/.test(t)) return 'Bye' + me + '. Talk to you later.';
     return '';
   }
+  /* it finished a sentence */
+  function spoken() { if (!B.classList.contains('talk') || busy || slow) return; if (st) { st.idle = true; return; } if (pending && !PAD.mute) { listen(); return; } if (more && !PAD.mute) { more = false; follow = true; listen(); return; } clearTimeout(gone); gone = setTimeout(close, 2600); }
   function capital(s) { return s.replace(/^./, function (c) { return c.toUpperCase(); }); }
   /* returns false when it was not understood */
   function act(h, t, raw) {
@@ -282,7 +307,7 @@ var Voice = (function () {
     return false;
   }
   function hear(L) {
-    if (!B.classList.contains('talk')) return; L = (L || []).filter(Boolean); hearing(false); var p = pending, f = follow, d = deep; pending = null; deep = false; follow = false; miss = '';
+    if (!B.classList.contains('talk')) return; L = (L || []).filter(Boolean); clearTimeout(enough); hearing(false); var p = pending, f = follow, d = deep; pending = null; deep = false; follow = false; miss = '';
     if (f) {
       if (!L.length) return close(); var c = clean(L[0]);
       /* its name again, out of habit */
@@ -335,7 +360,7 @@ var Voice = (function () {
   }
   /* does it already say what to do, with nothing left hanging? */
   function whole(t) {
-    if (/\b(and|or|the|a|to|for|at|in|on the|of|my|with|then) $/.test(t)) return false;
+    if (hanging(t)) return false;
     if (/\b(turn|switch) (on|off) (the |my )?tv( please)? $/.test(t)) return true;
     if (/\b(on|off)\b/.test(t) && /\b(turn|switch|shut|put)\b/.test(t)) { var f = find(' ' + clean(t).replace(/\b(turn|switch|shut|put|on|off|the|please|my)\b/g, ' ').replace(/\s+/g, ' ')); return !!(f.L && f.L.length); }
     return /\b(when|whats|what is|what time|how long)\b/.test(t) && prayerIn(t) >= 0 || /\b(open|play) (the )?(quran|you ?tube|athan|adhan) $/.test(t) || /\bwhat time is it $|\bhow are you $|\bweather( today| tomorrow)? $/.test(t);
@@ -344,9 +369,14 @@ var Voice = (function () {
   function likely(text) { var W = clean(text).trim().split(' '); for (var n = 3; n > 1; n--) if (W.length >= n && near(W.slice(0, n).join(' '))) return ' ' + W.slice(n).join(' ') + ' '; return null; }
   function woke() {
     if (teach || busy || !$('agent').hidden || PAD.mute) return; if (B.classList.contains('talk')) { clearTimeout(gone); pending = null; }
-    if (tail !== null) return; tone = true; doubt = true; said = ''; tail = ''; calledAt = 0; clearTimeout(gone); clearTimeout(still); Watch.up(); hearing(true); show('', name() + ' is listening…'); still = setTimeout(commit, 6000);
+    if (tail !== null) return; tone = true; doubt = true; said = ''; tail = ''; calledAt = 0; clearTimeout(gone); clearTimeout(still); Watch.up(); hearing(true); show('', name() + ' is listening…'); warm(); still = setTimeout(commit, 2600);
   }
-  function silent() { if (tone && tail !== null && !tail.trim()) { clearTimeout(still); still = setTimeout(commit, said ? 300 : 500); } }
+  /* its caller stopped: after only the name it answers at once, whatever else the room sounds like */
+  function pause(spoke) {
+    if (!tone || tail === null) return; clearTimeout(still); if (!spoke && !tail.trim()) return commit();
+    still = setTimeout(commit, !tail.trim() ? 1300 : whole(tail) ? 120 : 420);
+  }
+  function silent() { if (tone && tail !== null && !tail.trim()) { clearTimeout(still); still = setTimeout(commit, said ? 200 : 350); } }
   function heard(L, end) {
     if (teach || !$('agent').hidden || busy && tail === null) return; L = (L || []).filter(Boolean);
     /* already acted on this sentence before it was finished */
@@ -357,7 +387,7 @@ var Voice = (function () {
     if (t === null) { if (tail !== null && end) commit(true); return; } /* not its name: forgotten at once */
     if (tail === null) { doubt = false; clearTimeout(gone); Watch.up(); hearing(true); }
     said = L[0] || said; var changed = tail === null || t !== tail; tail = t; show(t.trim() ? '“' + t.trim() + '”' : '', t.trim() ? '' : name() + ' is listening…');
-    if (end) return commit(true); if (changed) { clearTimeout(still); still = setTimeout(commit, !t.trim() ? 1200 : whole(t) ? 420 : 850); }
+    if (end) return commit(true); if (changed) { clearTimeout(still); still = setTimeout(commit, !t.trim() ? 900 : whole(t) ? 300 : hanging(t) ? 1300 : 650); }
   }
   /* --- choosing the names, and saying "Hey ..." five times so it knows the sound --- */
   function open() { teach = null; $('agent').hidden = false; $('agform').hidden = false; $('teach').hidden = true; $('aname').value = who.name; $('ame').value = who.me; $('awhy').textContent = ''; }
@@ -398,7 +428,7 @@ var Voice = (function () {
   $('nmic').onclick = function () { if (PAD.mute) return env.say('Muted. Tap the red button to unmute.'); if (busy) return close(); pending = null; if (!PAD.mic) return PAD.send({ act: 'listen', hints: [] }); /* the tablet asks first */ listen(); };
   $('voice').onclick = close;
   return { start: function (e) { env = e; PAD.send({ act: 'voice', name: who.voice }); sayings(); if (who.on) { waitName(false); if (!PAD.taught) setTimeout(function () { env.say('New: open Settings and tap “Teach it your voice”, so ' + name() + ' hears you every time.'); }, 6000); } }, voices: function (L, u) { voices = L; using = u; if (!$('settings').hidden) env.closed(); }, hear: hear, heard: heard, woke: woke, silent: silent, got: got, learned: learned, trouble: trouble, rows: rows, open: open, called: called, face: face, allowed: function () { PAD.mic = true; setTimeout(listen, 400); }, close: close, clean: clean,
-    ready: function () { if (busy && !pending) show('', name() + ' is listening…'); }, part: function (L) { clearTimeout(gone); gone = setTimeout(close, 9000); if (busy && L[0]) show('“' + L[0] + '”', ''); },
+    ready: function () { if (busy && !pending) show('', name() + ' is listening…'); }, part: part, pause: pause, bit: bit,
     thought: thought, brain: brain,
-    spoken: function () { if (!B.classList.contains('talk') || busy || slow) return; if (queue.length) { speak(queue.shift()); return; } if (pending && !PAD.mute) { listen(); return; } if (more && !PAD.mute) { more = false; follow = true; listen(); return; } clearTimeout(gone); gone = setTimeout(close, 2600); } };
+    spoken: spoken };
 })();

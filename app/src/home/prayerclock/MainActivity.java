@@ -229,9 +229,11 @@ public class MainActivity extends Activity {
         int id = m.getInt("id");
         JSONObject body = m.getJSONObject("body");
         String key = store.hidden("brain");
-        if (!key.isEmpty()) thoughts.execute(() -> { JSONObject r = Brain.ask(key, body); ui.post(() -> run("Voice.thought(" + id + "," + r + ")")); });
+        if (!key.isEmpty()) thoughts.execute(() -> { JSONObject r = Brain.ask(key, body, t -> ui.post(() -> run("Voice.bit(" + id + "," + q(t) + ")"))); ui.post(() -> run("Voice.thought(" + id + "," + r + ")")); });
         break;
       }
+      case "warm": { String key = store.hidden("brain"); if (!key.isEmpty()) thoughts.execute(() -> Brain.warm(key)); break; }
+      case "enough": voice.enough(); break;
       case "brainKey": brain(m.optString("key").trim()); break;
       case "brainPaste": {
         android.content.ClipData d = getSystemService(android.content.ClipboardManager.class).getPrimaryClip();
@@ -243,6 +245,7 @@ public class MainActivity extends Activity {
         if (pinned() && !owner()) { say("Unpin the clock first, then tap it again."); break; }
         leave(() -> { try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("https://aistudio.google.com/apikey"))); } catch (Exception e) { say("This tablet has no web browser."); } });
         break;
+      case "more": voice.more(m.optJSONArray("list")); break;
       case "speak": voice.say(m.getString("text")); break;
       case "hush": voice.hush(); break;
       case "teach": voice.teach(m.optString("step")); break;
