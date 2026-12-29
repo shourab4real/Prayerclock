@@ -40,7 +40,7 @@
   function drop(n) { n.remove(); if (n.glow) n.glow.remove(); }
   function drawRemote(from) {
     var see = beside && !!from; far.hidden = !see; [$('batt'), $('gear')].forEach(function (x) { var to = see ? $('rb') : document.body; if (x.parentNode !== to) to.appendChild(x); });
-    if (see) ['power', 'vol', 'youtube'].forEach(function (k) { var n = $('r-' + k); n.key = 'tv:' + k; n.className = 'rk ' + k + (k === 'power' && tvLit ? ' on' : '') + (n === down ? ' press' : ''); });
+    if (see) ['power', 'pad', 'back', 'youtube', 'vol'].forEach(function (k) { var n = $('r-' + k); n.key = 'tv:' + k; n.className = 'rk ' + k + (k === 'power' && tvLit ? ' on' : '') + (n === down ? ' press' : ''); });
   }
   function drawTv(from) {
     tvLit = tvSoon !== null ? tvSoon : !!(TV.get().ready && TV.get().on); drawRemote(from); var here = onWall();
@@ -61,9 +61,16 @@
       if (S.ready && S.on) power(false); return draw();
     }
     if (TV.busy()) return say('Look at your TV and press Allow with its remote.'); if (!TV.get().ready) return TV.look();
+    if (k === 'back') return TV.ask({ do: 'key', key: 'RETURN', n: 1 }, oops);
     if (k === 'power') return power(!tvLit);
     if (k === 'vol') return TV.ask({ do: 'key', key: low ? 'VOLDOWN' : 'VOLUP', n: 2 }, oops);
     if (k === 'youtube') { if (!TV.get().on) { tvSoon = true; say('Turning on the TV…'); } draw(); TV.ask({ do: 'open', app: 'youtube' }, function (e) { tvSoon = null; oops(e); draw(); }); }
+  }
+  /* the round pad: the middle is OK, and an arrow that is held keeps moving */
+  function pad(n, e) {
+    var b = n.getBoundingClientRect(), x = (e.clientX - b.left) / b.width - .5, y = (e.clientY - b.top) / b.height - .5, k = Math.sqrt(x * x + y * y) < .25 ? 'ENTER' : Math.abs(x) > Math.abs(y) ? (x < 0 ? 'LEFT' : 'RIGHT') : y < 0 ? 'UP' : 'DOWN', times = 0;
+    n.setAttribute('data-k', k); if (TV.busy() || !TV.get().ready) return tvTap('pad'); var mine = {}; n.turn = mine;
+    (function go() { TV.ask({ do: 'key', key: k, n: 1 }, function (e) { if (e) return oops(e); if (k !== 'ENTER' && down === n && n.turn === mine && times < 60) hold = setTimeout(function () { if (down === n && n.turn === mine) go(); }, times++ ? 130 : 420); }); })();
   }
   function oops(e) { if (e) say(e); }
   function power(on) { if (tvSoon !== null) return; tvSoon = on; draw(); if (on) say('Turning on the TV…'); TV.ask({ do: on ? 'on' : 'off' }, function (e) { tvSoon = null; if (e && !/already/.test(e)) say(e); draw(); }); }
@@ -156,7 +163,7 @@
     if (!e.isPrimary || drag || !(e.target === document.body || e.target === document.documentElement || wall.contains(e.target) || far.contains(e.target) && !e.target.closest('#gear'))) return;
     cancel(); from = [e.clientX, e.clientY];
     var n = e.target.closest('.p,.s>span,.rk'); n = n && n.closest('.s,.rk');
-    if (n && /^tv:/.test(n.key)) { down = n; press(n, true); }
+    if (n && /^tv:/.test(n.key)) { down = n; press(n, true); if (n.key === 'tv:pad') pad(n, e); }
     else if (n) { down = n; press(n, true); hold = setTimeout(function () { lift(n); }, 480); }
     else hold = setTimeout(function () { from = null; settings(); }, 900);
   });
@@ -194,7 +201,7 @@
   function byName(k) { var d = byKey(k); return d ? d.name : 'Switch'; }
   document.addEventListener('pointerup', function (e) {
     if (!e.isPrimary) return; if (drag) return end(true);
-    var n = down; cancel(); if (!n) return; if (/^tv:/.test(n.key)) { var b = (n.querySelector('.k') || n).getBoundingClientRect(); return tvTap(n.key.slice(3), e.clientY > b.top + b.height / 2); } flip(byKey(n.key));
+    var n = down; cancel(); if (!n || n.key === 'tv:pad') return; if (/^tv:/.test(n.key)) { var b = (n.querySelector('.k') || n).getBoundingClientRect(); return tvTap(n.key.slice(3), n.id === 'r-vol' ? e.clientX < b.left + b.width / 2 : e.clientY > b.top + b.height / 2); } flip(byKey(n.key));
   });
   document.addEventListener('pointercancel', function (e) { if (!e.isPrimary) return; if (drag) end(false); cancel(); });
   document.addEventListener('contextmenu', function (e) { if (e.target.tagName !== 'INPUT') e.preventDefault(); });
