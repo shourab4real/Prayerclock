@@ -95,7 +95,7 @@ var Voice = (function () {
   function close() { slow = false; st = null; clearTimeout(enough); more = follow = deep = false; asked++; clearTimeout(gone); if (busy || B.classList.contains('talk')) PAD.send({ act: 'hush' }); hearing(false); pending = null; tail = null; tone = false; clearTimeout(still); B.classList.remove('talk'); }
   var enough, soFar = '';
   /* one request after it said yes: when the words stop changing, that was it */
-  function part(L) {
+  function partly(L) {
     clearTimeout(gone); gone = setTimeout(close, 9000); if (!busy || !L[0]) return; show('“' + L[0] + '”', ''); if (L[0] === soFar) return; soFar = L[0]; clearTimeout(enough);
     var t = clean(L[0]); enough = setTimeout(function () { if (busy) PAD.send({ act: 'enough' }); }, whole(t) ? 320 : hanging(t) ? 1500 : 700);
   }
@@ -319,6 +319,9 @@ var Voice = (function () {
       if (d ? /^ (no (thanks?|thank you|im (good|done))|nothing( else)?|thats (it|all)( .*)?|(im|i am) (done|all set)|bye|good ?bye|stop|never ?mind|thank you|thanks) $/.test(c) : /^ (no|nope|nah|not (now|really)|nothing|thats (it|all)|(im|i am|were) (good|fine|ok|okay|done|all set)|all (good|set)|never ?mind)( |$)/.test(c) && c.trim().split(' ').length < 7) { answer('“' + L[0] + '”', ok().trim(), null, null, true); return; }
       if (!d && /^ (yes|yeah|yep|sure|actually)( please)? $/.test(c)) { answer('“' + L[0] + '”', 'What is it?', { go: function () { return false; } }); return; }
     } if (!L.length) return trouble('quiet');
+    /* only the name of a switch: its first words were missed */
+    var bare = clean(L[0]).replace(/\b(the|my|please)\b/g, ' ').trim().split(/ +/).map(part).join(''), one = switches().filter(function (x) { return parts(x.name).join('') === bare; })[0];
+    if (one) return answer('“' + L[0] + '”', one.name + ', on or off?', { go: function (h2, t2) { if (/\boff\b/.test(t2)) { flip(h2, [one], false); return true; } if (/\b(on|own)\b/.test(t2)) return sure(h2, [one], true); return false; } });
     if (PAD.brain && !p && L[0] && (!f || d)) { var c0 = clean(L[0]); if (L[0].split(' ').length < 40 && (general(c0, d) || !doubt && chat(c0))) return think('“' + L[0] + '”', L[0]); }
     /* the tablet gives a few guesses at what was said; use the first one that makes sense */
     for (var i = 0; i < L.length; i++) { var t = clean(L[i]), h = '“' + L[i] + '”'; if (p && p.go(h, t) !== false) return; if (act(h, t, L[i]) !== false) return; }
@@ -432,7 +435,7 @@ var Voice = (function () {
   $('nmic').onclick = function () { if (PAD.mute) return env.say('Muted. Tap the red button to unmute.'); if (busy) return close(); pending = null; if (!PAD.mic) return PAD.send({ act: 'listen', hints: [] }); /* the tablet asks first */ listen(); };
   $('voice').onclick = close;
   return { start: function (e) { env = e; setTimeout(prepare, 15000); setInterval(prepare, 1200000); PAD.send({ act: 'voice', name: who.voice }); sayings(); if (who.on) { waitName(false); if (!PAD.taught) setTimeout(function () { env.say('New: open Settings and tap “Teach it your voice”, so ' + name() + ' hears you every time.'); }, 6000); } }, voices: function (L, u) { voices = L; using = u; if (!$('settings').hidden) env.closed(); }, hear: hear, heard: heard, woke: woke, silent: silent, got: got, learned: learned, trouble: trouble, rows: rows, open: open, called: called, face: face, allowed: function () { PAD.mic = true; setTimeout(listen, 400); }, close: close, clean: clean,
-    ready: function () { if (busy && !pending) show('', name() + ' is listening…'); }, part: part, pause: pause, bit: bit,
+    ready: function () { if (busy && !pending) show('', name() + ' is listening…'); }, part: partly, pause: pause, bit: bit,
     thought: thought, brain: brain,
     spoken: spoken };
 })();
