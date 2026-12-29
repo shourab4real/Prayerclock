@@ -192,8 +192,8 @@ var Voice = (function () {
     var L = switches(), W = t.trim().split(' ').map(part), flat = W.join(''), ex = /\b(except|but not|besides|other than)\b(.*)/.exec(t), skip = [];
     if (ex) { skip = named(L, ex[2]); t = t.slice(0, ex.index); }
     function named(L, t) {
-      var W = t.trim().split(' ').map(part), flat = W.join('');
-      var M = L.filter(function (d) { var p = parts(d.name); return p.length && (p.every(function (x) { return W.indexOf(x) >= 0; }) || flat.indexOf(p.join('')) >= 0); });
+      var W = t.trim().split(' ').map(part);
+      var M = L.filter(function (d) { var p = parts(d.name); return p.length && (p.every(function (x) { return W.indexOf(x) >= 0; }) || W.some(function (x, i) { return W.slice(i).join('').indexOf(p.join('')) === 0; })); }); /* a name written as one word counts from the start of a word only: the bathroom light is not the room light */
       return M.filter(function (d) { var p = parts(d.name); return !M.some(function (o) { var q = parts(o.name); return o !== d && q.length > p.length && p.every(function (x) { return q.indexOf(x) >= 0; }); }); });
     }
     function rest(M) { return M.filter(function (d) { return skip.indexOf(d) < 0; }); }
