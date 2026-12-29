@@ -8,9 +8,20 @@
   function say(s) { $('msg').textContent = s; $('msg').style.opacity = 1; clearTimeout(clearing); clearing = setTimeout(function () { $('msg').style.opacity = 0; }, 5000); }
 
   /* --- the switches, each in its own spot --- */
-  var spots = load('spots', []);
-  function svc(d) { return d.dreo ? Dreo : Kasa; }
-  function all() { return Kasa.list().concat(Dreo.list()); }
+  var spots = load('spots', []), cfg = load('two', { rest: 60, light: null });
+  function svc(d) { return d.group ? Pair : d.dreo ? Dreo : Kasa; }
+  /* two LED strips work as one switch: on when either is on, and one tap changes both */
+  var Pair = { hidden: function () { return false; }, hide: function (d) { d.group.forEach(function (x) { if (!svc(x).hidden(x)) svc(x).hide(x); }); }, set: function (d, on, done) {
+    var left = d.group.length, bad = null; d.group.forEach(function (x) { x.busy = true; svc(x).set(x, on, function (e) { x.busy = false; if (e) bad = e; if (!--left) done(bad); }, true); });
+  } }, led = null;
+  function isLed(d) { return /^\s*leds?\b/i.test(d.name); }
+  function all() {
+    var L = Kasa.list().concat(Dreo.list()), G = L.filter(isLed); if (cfg.apart || G.length < 2) return L;
+    led = led || { key: 'group:led', name: 'LEDs' }; led.group = G; led.on = G.some(function (d) { return d.on && !d.off; }); led.off = G.every(function (d) { return d.off; });
+    /* it takes the spot of the first of them */
+    if (spots.indexOf(led.key) < 0) { var i = spots.length; G.forEach(function (d) { var k = spots.indexOf(d.key); if (k >= 0 && k < i) i = k; }); if (i < spots.length) { spots.splice(i, 0, led.key); keep('spots', spots); } }
+    return L.map(function (d) { return d === G[0] ? led : d; }).filter(function (d) { return G.indexOf(d) < 0; });
+  }
   /* a new switch gets the next free spot; one that is hidden or gone for a while keeps its own */
   function mine() {
     var L = all(), n = spots.length;
@@ -21,15 +32,56 @@
   function byKey(k) { return all().filter(function (d) { return d.key === k; })[0]; }
   function trade(a, b) { var i = spots.indexOf(a), j = spots.indexOf(b); if (i < 0 || j < 0) return; spots[i] = b; spots[j] = a; keep('spots', spots); }
 
+  /* the TV: switches like the others, in the last row */
+  var TVS = [['power', 'TV'], ['vol', 'Volume'], ['youtube', 'YouTube'], ['off', 'All off']], tvOn = true, tvLit = false, tvSoon = null, ICON = { mute: '<path class="f" d="M3 9.500v5h3.500L11 18.500v-13L6.500 9.500z"/><path d="M15.500 9.500l5 5M20.500 9.500l-5 5"/>', youtube: '<rect x="2" y="5" width="20" height="14" rx="4"/><path class="f" d="M10 9v6l5-3z"/>', off: '<path d="M20 14.500A8.500 8.500 0 1 1 9.500 4a7 7 0 0 0 10.500 10.500z"/>', clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.500 2"/>' }, tvs = {};
+  function drawTv(from) {
+    tvLit = tvSoon !== null ? tvSoon : !!(TV.get().ready && TV.get().on);
+    TVS.forEach(function (t, i) {
+      var n = tvs[t[0]]; if (!tvOn || !from) { if (n) { n.remove(); delete tvs[t[0]]; } return; }
+      if (!n) { n = tvs[t[0]] = make({ key: 'tv:' + t[0] }); delete tiles[n.key]; n.lastChild.textContent = t[1]; n.querySelector('b').innerHTML = t[0] === 'power' ? '' : t[0] === 'vol' ? '<em>+</em><em>\u2212</em>' : '<svg viewBox="0 0 24 24">' + ICON[t[0]] + '</svg>'; }
+      n.className = 's tv ' + (t[0] === 'off' ? 'alloff' : t[0]) + ' w' + (from + i) % 3 + (t[0] === 'power' && tvLit ? ' on' : '') + (n === down ? ' press' : ''); if (t[0] === 'power') n.querySelector('b').textContent = tvLit ? 'On' : 'Off';
+      var p = at[from + i], room = p[2] - 24; n.lastChild.style.width = room + 'px'; fit(n.lastChild, room); put(n, p);
+    });
+  }
+  var offAt = 0;
+  function tvTap(k, low) {
+    if (k === 'off') {
+      if (Date.now() - offAt > 6000) { offAt = Date.now(); return say('Tap again to turn off the lights, the sound system and the TV.'); } offAt = 0;
+      var L = all().filter(function (d) { return !d.off && d.on && !d.busy && !/always\s*on/i.test(d.name) && /light|lamp|bulb|\bleds?\b|chandelier|sound|speaker|music|stereo/i.test(d.name); }), S = TV.get();
+      say('Good night.'); L.forEach(function (d) { d.busy = true; want[d.key] = false; svc(d).set(d, false, function (e) { d.busy = false; delete want[d.key]; if (e) say(trouble(e)); draw(); }, true); });
+      if (S.ready && S.on) power(false); return draw();
+    }
+    if (TV.busy()) return say('Look at your TV and press Allow with its remote.'); if (!TV.get().ready) return TV.look();
+    if (k === 'power') return power(!tvLit);
+    if (k === 'vol') return TV.ask({ do: 'key', key: low ? 'VOLDOWN' : 'VOLUP', n: 2 }, oops);
+    if (k === 'youtube') { if (!TV.get().on) { tvSoon = true; say('Turning on the TV…'); } draw(); TV.ask({ do: 'open', app: 'youtube' }, function (e) { tvSoon = null; oops(e); draw(); }); }
+  }
+  function oops(e) { if (e) say(e); }
+  function power(on) { if (tvSoon !== null) return; tvSoon = on; draw(); if (on) say('Turning on the TV…'); TV.ask({ do: on ? 'on' : 'off' }, function (e) { tvSoon = null; if (e && !/already/.test(e)) say(e); draw(); }); }
   var level = -1, CW = 308, CH = 520, EDGE = 12, z = 1, W = 0, H = 0, at = [], tiles = {}, want = {}, order = [];
   /* they fill the whole screen: the best number of columns, then every spot is stretched to its share; a shorter last row gets wider ones */
+  /* the gear and the battery sit on the last switch's wood, above the strip that Android keeps for its own swipes */
+  function corners() {
+    var p = at[at.length - 1], b = $('batt').style, g = $('gear').style; wall.style.zoom = z; wall.style.setProperty('--h', (CH - 70).toFixed(1) + 'px');
+    g.bottom = 62 * z + 10 + 'px'; g.right = W - (p[0] + p[2]) * z + 10 * z + 6 + 'px'; b.bottom = 62 * z + (z < .64 ? 11 : 16) + 'px'; b.transform = z < .64 ? 'scale(.8)' : ''; b.left = (p[0] + 19) * z + 6 + 'px';
+  }
+  function even(n, last, tall) {
+    /* three full rows whenever that comes out even; otherwise the TV has its own row */
+    var R = [], i, k, all = n + last, side = tall ? 3 : all / 3, cols = tall ? 3 : 6; if (all % 3 === 0 && all > 8 && all < 22) { cols = side; for (i = all; i > 0; i -= cols) R.push(cols); n = last = 0; }
+    for (i = n; i > 0; i -= cols) R.push(Math.min(cols, i)); for (i = last; i > 0; i -= cols) R.push(Math.min(cols, i));
+    z = Math.min(W / (cols * 308), H / (R.length * 440)); var full = W / z - 2 * EDGE; CW = full / cols; CH = (H / z - EDGE) / R.length;
+    R.forEach(function (m, r) { for (k = 0; k < m; k++) at.push([EDGE + (full - m * CW) / 2 + k * CW, EDGE + r * CH, CW]); }); corners();
+  }
   function place(n) {
     W = window.innerWidth; H = window.innerHeight; at = []; $('gear').hidden = !n; $('batt').hidden = !n || level < 0; if (!n) return;
-    var best = 0, cols = 1;
+    var best = 0, cols = 1, tall = W < H;
+    var last = tvOn ? TVS.length : 0;
+    /* with the TV's row every switch has the same size, and a shorter row stands in the middle */
+    if (last) return even(n, last, tall);
     for (var c = 1; c <= n; c++) { var r = Math.ceil(n / c), k = Math.min(W / (c * 308), H / (r * 520)); if (k > best + 1e-6) { best = k; cols = c; } }
     z = best; var rows = Math.ceil(n / cols), full = W / z - 2 * EDGE; CH = (H / z - EDGE) / rows;
     for (var i = 0; i < n; i++) { var row = Math.floor(i / cols), many = row === rows - 1 ? n - row * cols : cols; CW = full / many; at.push([EDGE + (i - row * cols) * CW, EDGE + row * CH, CW]); }
-    CW = full / cols; wall.style.zoom = z; /* the gear sits on the last switch's wood, above the strip that Android keeps for its own swipes */ $('gear').style.bottom = 62 * z + 10 + 'px'; $('gear').style.right = (EDGE + 10) * z + 6 + 'px'; $('batt').style.bottom = 62 * z + 16 + 'px'; $('batt').style.left = (at[n - 1][0] + 19) * z + 6 + 'px'; wall.style.setProperty('--h', (CH - 70).toFixed(1) + 'px');
+    CW = full / cols; corners();
   }
   function put(n, p, up) { n.style.width = p[2].toFixed(1) + 'px'; n.style.transform = 'translate(' + p[0].toFixed(1) + 'px,' + p[1].toFixed(1) + 'px)' + (up ? ' scale(1.05)' : ''); }
   function fit(s, room) { room = room || s.room; if (!room) return; s.room = room; s.style.fontSize = ''; var w = s.scrollWidth; if (w > room) s.style.fontSize = Math.max(22, 38 * (room - 2) / w) + 'px'; }
@@ -50,6 +102,7 @@
       var room = at[i][2] - 24; if (s.textContent !== d.name || s.room !== room) { s.textContent = d.name; n.setAttribute('aria-label', d.name); s.style.width = room + 'px'; fit(s, room); }
       if (fresh) { n.style.transition = 'none'; put(n, at[i]); n.offsetWidth; n.style.transition = ''; } else put(n, at[i]);
     });
+    drawTv(L.length);
     for (var k in tiles) if (!keys[k]) { tiles[k].remove(); delete tiles[k]; }
     $('empty').hidden = !!L.length || Kasa.ready() || Dreo.ready();
     /* a sign-in that ended by itself: say so, and where to tap */
@@ -80,7 +133,8 @@
     if (!e.isPrimary || drag || !(e.target === document.body || e.target === document.documentElement || wall.contains(e.target))) return;
     cancel(); from = [e.clientX, e.clientY];
     var n = e.target.closest('.p,.s>span'); n = n && n.closest('.s');
-    if (n) { down = n; press(n, true); hold = setTimeout(function () { lift(n); }, 480); }
+    if (n && /^tv:/.test(n.key)) { down = n; press(n, true); }
+    else if (n) { down = n; press(n, true); hold = setTimeout(function () { lift(n); }, 480); }
     else hold = setTimeout(function () { from = null; settings(); }, 900);
   });
   function lift(n) {
@@ -98,7 +152,7 @@
     if (Math.abs(x) + Math.abs(y) > 14) drag.far = true;
     var p = at[drag.i], me = [p[0] + x / z, p[1] + y / z, p[2]], best = 1e9, to = drag.i;
     put(drag.n, me, true);
-    at.forEach(function (q, i) { var a = Math.abs(q[0] - me[0]) / CW, b = Math.abs(q[1] - me[1]) / CH, m = Math.max(a, b); if (m < best) { best = m; to = i; } });
+    at.forEach(function (q, i) { if (i >= order.length) return; var a = Math.abs(q[0] - me[0]) / CW, b = Math.abs(q[1] - me[1]) / CH, m = Math.max(a, b); if (m < best) { best = m; to = i; } });
     if (best > .62) to = drag.i;
     if (to === drag.to) return;
     /* the one in that spot steps over to the empty one; any other goes back home */
@@ -117,7 +171,7 @@
   function byName(k) { var d = byKey(k); return d ? d.name : 'Switch'; }
   document.addEventListener('pointerup', function (e) {
     if (!e.isPrimary) return; if (drag) return end(true);
-    var n = down; cancel(); if (n) flip(byKey(n.key));
+    var n = down; cancel(); if (!n) return; if (/^tv:/.test(n.key)) { var b = n.querySelector('.k').getBoundingClientRect(); return tvTap(n.key.slice(3), e.clientY > b.top + b.height / 2); } flip(byKey(n.key));
   });
   document.addEventListener('pointercancel', function (e) { if (!e.isPrimary) return; if (drag) end(false); cancel(); });
   document.addEventListener('contextmenu', function (e) { if (e.target.tagName !== 'INPUT') e.preventDefault(); });
@@ -189,7 +243,7 @@
   }
 
   /* --- settings: tap the words on the right to change a line --- */
-  var open = false, cfg = load('two', { rest: 60, light: null }), RESTS = [[60, 'After 1 minute'], [300, 'After 5 minutes'], [0, 'Never']], LIGHTS = [[null, "Tablet's own"], [.25, '25%'], [.5, '50%'], [.75, '75%'], [1, '100%']];
+  var open = false, RESTS = [[60, 'After 1 minute'], [300, 'After 5 minutes'], [0, 'Never']], LIGHTS = [[null, "Tablet's own"], [.25, '25%'], [.5, '50%'], [.75, '75%'], [1, '100%']];
   function light() { PAD.send({ act: 'light', v: cfg.light, rest: cfg.rest * 1000 }); }
   function next(L, v) { var i = 0; L.forEach(function (x, n) { if (x[0] === v) i = n; }); return L[(i + 1) % L.length][0]; }
   function word(L, v) { return (L.filter(function (x) { return x[0] === v; })[0] || L[0])[1]; }
@@ -201,6 +255,8 @@
     if (Dreo.ready()) Dreo.all().forEach(shows);
     if (Kasa.ready()) R.push(['New Kasa switches', 'Look for them', function () { say('Looking…'); Kasa.find(function (e) { if (!e) Kasa.rescan(function () { draw(); if (open) rows(); }); say(e ? trouble(e) : Kasa.all().length + ' found in your Kasa account.'); }); }]);
     R.push(['Spots', 'Put in A to Z order', function () { var N = {}; Kasa.all().concat(Dreo.all()).forEach(function (d) { N[d.key] = d.name.toLowerCase(); }); spots.sort(function (a, b) { return (N[a] || '~') < (N[b] || '~') ? -1 : 1; }); keep('spots', spots); draw(); say('Your switches are in A to Z order.'); }]);
+    if (Kasa.all().concat(Dreo.all()).filter(isLed).length > 1) R.push(['Both LEDs on one switch', cfg.apart ? 'No' : 'Yes', function () { cfg.apart = !cfg.apart; keep('two', cfg); known = null; draw(); }]);
+    R.push(['TV']); TV.rows(esc).forEach(function (x) { R.push(x); });
     R.push(['Accounts']);
     R.push(Kasa.ready() ? ['Kasa', 'Sign out', out('Kasa', Kasa)] : ['Kasa', 'Sign in', function () { openLogin('kasa'); }], Dreo.ready() ? ['Dreo', 'Sign out', out('Dreo', Dreo)] : ['Dreo', 'Sign in', function () { openLogin('dreo'); }]);
     R.push(['Screen']);
@@ -231,5 +287,6 @@
     $('low').hidden = plug || n > 15; $('low').textContent = 'Battery ' + n + '%. Plug it in.'; };
   PAD.awake = function () { draw(); quick(true); };
   document.addEventListener('visibilitychange', function () { if (!document.hidden) PAD.awake(); });
+  TV.start({ say: say, look: function () { draw(); if (open) rows(); } });
   draw(); light(); PAD.send({ act: 'ready' }); quick(true); setTimeout(keepUp, 4000);
 })();

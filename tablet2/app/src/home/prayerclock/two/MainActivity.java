@@ -34,6 +34,7 @@ public class MainActivity extends Activity {
   private Store store;
   private Updater updater;
   private Code code;
+  private Tv tv;
   private long owner; // the PIN was just typed: Settings may be used until then
   private boolean toldPinned, ready, front, checking, resting, typing;
   private int running, tries, calm;
@@ -49,9 +50,13 @@ public class MainActivity extends Activity {
     store = new Store(this);
     updater = new Updater(this);
     code = new Code(this);
+    tv = new Tv(new Tv.Safe() {
+      public String get() { return store.hidden("tv"); }
+      public void put(String v) { store.put("_tv", v); }
+    }, js -> ui.post(() -> run(js)));
     if (debug()) testing();
     root = new FrameLayout(this);
-    root.setBackgroundColor(0xff3d2415);
+    root.setBackgroundColor(Color.BLACK);
     setContentView(root);
     /* make room for the keyboard */
     root.setOnApplyWindowInsetsListener((v, i) -> { typing = i.isVisible(WindowInsets.Type.ime()); v.setPadding(0, 0, 0, i.getInsets(WindowInsets.Type.ime()).bottom); return i; });
@@ -78,7 +83,7 @@ public class MainActivity extends Activity {
     ready = false;
     if (web != null) { root.removeView(web); web.destroy(); }
     web = new WebView(this);
-    web.setBackgroundColor(0xff3d2415);
+    web.setBackgroundColor(Color.BLACK);
     web.setOverScrollMode(View.OVER_SCROLL_NEVER);
     web.setVerticalScrollBarEnabled(false);
     web.setHorizontalScrollBarEnabled(false);
@@ -117,7 +122,7 @@ public class MainActivity extends Activity {
 
   private final class Port {
     @JavascriptInterface public String start() {
-      try { return new JSONObject().put("ip", Net.address()).put("saved", store.all()).put("version", updater.appVersion + "." + running).put("pinned", pinned()).put("code", code.set()).toString(); } catch (Exception e) { return "{\"saved\":{}}"; }
+      try { return new JSONObject().put("ip", Net.address()).put("saved", store.all()).put("version", updater.appVersion + "." + running).put("pinned", pinned()).put("code", code.set()).put("tv", tv.state()).toString(); } catch (Exception e) { return "{\"saved\":{}}"; }
     }
     @JavascriptInterface public void post(String text) {
       try {
@@ -135,6 +140,7 @@ public class MainActivity extends Activity {
       case "ready": { ready = true; battery = ""; int v = running; work.execute(() -> updater.worked(v)); break; }
       case "broken": if (!ready) wrong(m.optString("msg")); break;
       case "code": code(m); break;
+      case "tv": tv.ask(m); break;
       case "ownerDone": owner = 0; break;
       case "light": light = m.isNull("v") ? -1 : (float) Math.min(1, Math.max(.05, m.getDouble("v"))); restAfter = m.optLong("rest", 60_000); touched = System.currentTimeMillis(); rest(false); break;
       case "pin":
@@ -307,7 +313,7 @@ public class MainActivity extends Activity {
     if (c != null) { c.setSystemBarsBehavior(pinned() ? WindowInsetsController.BEHAVIOR_SHOW_BARS_BY_SWIPE : WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE); c.hide(WindowInsets.Type.systemBars()); }
   }
   @Override protected void onStart() {
-    super.onStart();
+    super.onStart(); tv.front(true);
     front = true; touched = System.currentTimeMillis(); battery = "";
     rest(false);
     registerReceiver(power, new android.content.IntentFilter(Intent.ACTION_BATTERY_CHANGED));
@@ -316,7 +322,7 @@ public class MainActivity extends Activity {
     ui.removeCallbacks(every); ui.postDelayed(every, 5000);
     ui.removeCallbacks(watchPin); ui.postDelayed(watchPin, 800);
   }
-  @Override protected void onStop() { super.onStop(); front = false; try { unregisterReceiver(power); } catch (Exception e) { /* was not on */ } owner = 0; store.flush(); if (web != null) web.onPause(); }
+  @Override protected void onStop() { super.onStop(); tv.front(false); front = false; try { unregisterReceiver(power); } catch (Exception e) { /* was not on */ } owner = 0; store.flush(); if (web != null) web.onPause(); }
   @Override protected void onResume() { super.onResume(); allowed(); }
   @Override protected void onDestroy() { super.onDestroy(); if (web != null) { web.destroy(); web = null; } }
   @Override @SuppressWarnings("deprecation") public void onBackPressed() { run("window.PAD&&PAD.back&&PAD.back()"); }
