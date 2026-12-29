@@ -63,7 +63,8 @@
   /* the gear and the battery sit on the last switch's wood, above the strip that Android keeps for its own swipes */
   function corners() {
     var p = at[at.length - 1], b = $('batt').style, g = $('gear').style; wall.style.zoom = z; wall.style.setProperty('--h', (CH - 70).toFixed(1) + 'px');
-    g.bottom = 62 * z + 10 + 'px'; g.right = W - (p[0] + p[2]) * z + 10 * z + 6 + 'px'; b.bottom = 62 * z + (z < .64 ? 11 : 16) + 'px'; b.transform = z < .64 ? 'scale(.8)' : ''; b.left = (p[0] + 19) * z + 6 + 'px';
+/* beside the last switch, where its plate leaves room */ var side = Math.max(0, (p[2] - (CH - 70) * .7) / 2 * z), foot = 62 * z + 8;
+    g.bottom = foot + 'px'; g.right = W - (p[0] + p[2]) * z + Math.max(0, side - 48) / 2 + 'px'; b.bottom = foot + 4 + 'px'; b.transform = ''; b.left = p[0] * z + Math.max(0, side - 54) / 2 + 'px';
   }
   function even(n, last, tall) {
     /* three full rows whenever that comes out even; otherwise the TV has its own row */

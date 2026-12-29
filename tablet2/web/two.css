@@ -78,7 +78,7 @@ button{background:#3a2015;border-color:#8a5a33}#signin,#ek,#ed,#keep,#again{back
 .g{left:-70px;right:-70px;top:-70px;width:auto;height:calc(100% + 110px)}
 .s>span{margin:0 auto;white-space:nowrap;text-overflow:ellipsis;max-height:52px}.s:last-child>span{margin:0 auto}
 #spot{width:300px;height:calc(var(--h) + 10px)}
-#gear{position:absolute;right:20px;bottom:60px;width:48px;height:48px;z-index:4;padding:11px}#gear svg{display:block;width:26px;height:26px;fill:none;stroke:#1a0b04;stroke-width:1.900;stroke-linejoin:round;filter:drop-shadow(0 1px 0 rgba(255,220,170,.35))}
+#gear{position:absolute;right:20px;bottom:60px;width:48px;height:48px;z-index:4;padding:11px}#gear svg{display:block;width:26px;height:26px;fill:none;stroke:#c98a45;stroke-width:1.700;stroke-linejoin:round;filter:drop-shadow(0 1px 0 rgba(255,220,170,.35))}
 .moving #gear{opacity:0}
 .s:last-child .l{margin-left:-55px}
 /* the tablet's battery, in the other corner of the same wood */
@@ -141,3 +141,19 @@ button{background:#3a2015;border-color:#8a5a33}#signin,#ek,#ed,#keep,#again{back
 .tv:not(.power) .dle{transform:none;background:linear-gradient(180deg,rgba(255,196,110,.30) 0,rgba(255,180,90,.10) 44%,rgba(0,0,0,0) 46%),linear-gradient(180deg,#4a2c1a,#26150c 50%,#120804);box-shadow:inset 0 3px 2px rgba(255,214,140,.7),inset 0 -3px 3px rgba(0,0,0,.8),0 7px 10px rgba(0,0,0,.9)}
 .tv:not(.power).press .dle{transform:scale(.95);filter:brightness(1.3)}
 .tv .dle b{top:0;bottom:0;display:flex;flex-direction:column;align-items:center;justify-content:center}.tv.power .dle b{top:15%;bottom:auto}.tv.vol .dle b{justify-content:space-around}.tv.vol .dle:after{content:"";position:absolute;left:14%;right:14%;top:50%;height:3px;margin-top:-1px;background:#080301;box-shadow:0 1px 0 rgba(255,190,110,.35)}
+/* --- the shape of a real one: tall plates with room between them, natural wood, and the light only where the LED is --- */
+.p,.on .p{width:calc(var(--h)*.70);margin:0 auto 10px;padding:4px;border-radius:26px}
+.p{background:linear-gradient(150deg,#6b452a,#2a170c 25%,#120904 60%,#3a2213);box-shadow:0 14px 22px rgba(0,0,0,.8)}
+.on .p{background:linear-gradient(150deg,#8a5a34,#3a2010 25%,#1a0d06 60%,#5a351c);box-shadow:0 0 34px 4px rgba(255,140,40,.35),0 14px 22px rgba(0,0,0,.8)}
+.i,.on .i{border-radius:22px;background:linear-gradient(155deg,rgba(255,215,160,.16),rgba(0,0,0,0) 38%,rgba(20,8,2,.38)),url(wood.jpg);background-size:auto,420% 100%;background-position:0 0,0 0;box-shadow:inset 0 0 0 1px #140a05,inset 0 2px 2px rgba(255,215,150,.35),inset 0 -8px 16px rgba(10,3,0,.5)}
+.s.w1 .i{background-position:0 0,50% 0}.s.w2 .i{background-position:0 0,100% 0}
+.i:after{background:linear-gradient(115deg,rgba(255,205,130,.20) 0,rgba(255,196,120,.06) 22%,rgba(255,220,160,0) 22.600%)}
+.k,.on .k{left:24%;right:24%;top:40px;height:calc(100% - 80px);border-radius:16px;perspective:900px}
+.k{box-shadow:0 0 0 4px #ffb443,0 0 8px 4px rgba(255,160,50,.95),0 0 26px 9px rgba(255,125,30,.55),inset 0 0 12px 5px #000}
+.on .k{box-shadow:0 0 0 4px #ffd05c,0 0 12px 6px rgba(255,176,60,1),0 0 48px 18px rgba(255,140,30,.75),inset 0 0 12px 5px #3a1503}
+.dle{inset:5px;border-radius:11px;transform:rotateX(-9deg)}
+.dle{background:linear-gradient(180deg,rgba(255,196,110,.22) 0,rgba(255,180,90,.09) 26%,rgba(255,170,80,.03) 49%,rgba(0,0,0,0) 50%),linear-gradient(180deg,#432a1b 0,#33201a 30%,#291710 49%,#1a0e08 51%,#0e0603 100%)}
+.on .dle{transform:rotateX(9deg)}
+.dle b,.tv.power .dle b{font-size:36px}
+.i u{width:16px;height:16px;margin-left:-8px}.i u:first-of-type{top:10px}.i u:last-of-type{bottom:10px}
+.tv .dle svg{width:70px;height:70px}.tv em{font-size:64px}
