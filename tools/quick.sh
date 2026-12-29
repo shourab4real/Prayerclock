@@ -9,14 +9,14 @@ d=json.loads(base64.b64decode(sys.argv[1]));d['agent']=json.dumps({'name':'Noor'
 P
 )
 put() { adb push /tmp/$1.pcm /data/local/tmp/$1.pcm; adb shell "run-as home.prayerclock sh -c 'cat > files/$1.pcm' < /data/local/tmp/$1.pcm"; }
-put q0; put q1; put q2; put q3
+put q0; put q1; put q2; put q3; put q4
 go() { adb shell am force-stop home.prayerclock; sleep 2; adb shell am start -W -n home.prayerclock/.MainActivity --es set "$S2" --es from http://10.0.2.2:8000/ --es brain http://10.0.2.2:8778/models/ --es pcm $1.pcm; }
 go q0; sleep 12
 js 'PAD.send({act:"waitName",on:true,ask:true,names:["Hey Noor"]});1' 20; for i in $(seq 14); do taptext 'Download' && break; sleep 3; done; sleep 90; shot q-downloaded
-hook='["heard","hear","trouble","woke","silent","pause","part","bit","thought","spoken","got","learned"].forEach(function(k){var f=Voice[k];Voice[k]=function(a,b){console.log("IN "+k+" "+JSON.stringify(a||null).slice(0,150)+" "+(b===undefined?"":JSON.stringify(b).slice(0,160)));return f(a,b)}});var s=PAD.send;PAD.send=function(m){if(/speak|more|think|enough|listen/.test(m.act))console.log("SEND "+m.act+" "+JSON.stringify(m.text||m.list||"").slice(0,200));s(m)};var K=["Shelf light","LED","Bathroom Light"].map(function(n){return{key:n,name:n,on:false,off:false}});Kasa.list=function(){return K};Kasa.ready=function(){return true};Kasa.near=Kasa.far=Kasa.sync=function(){};Kasa.set=function(d,on,done){console.log("SWITCH "+d.name+" "+on);d.on=on;setTimeout(function(){done(null)},200)};PAD.mic=true;1'
+hook='["heard","hear","trouble","woke","silent","pause","part","bit","thought","spoken","got","learned","clap","looked"].forEach(function(k){var f=Voice[k];Voice[k]=function(a,b){console.log("IN "+k+" "+JSON.stringify(a||null).slice(0,150)+" "+(b===undefined?"":JSON.stringify(b).slice(0,160)));return f(a,b)}});var s=PAD.send;PAD.send=function(m){if(/speak|more|think|enough|listen|lookup/.test(m.act))console.log("SEND "+m.act+" "+JSON.stringify(m.text||m.list||"").slice(0,200));s(m)};var K=["Shelf light","LED","Bathroom Light","Room light"].map(function(n){return{key:n,name:n,on:false,off:false}});Kasa.list=function(){return K};Kasa.ready=function(){return true};Kasa.near=Kasa.far=Kasa.sync=function(){};Kasa.set=function(d,on,done){console.log("SWITCH "+d.name+" "+on);d.on=on;setTimeout(function(){done(null)},200)};PAD.mic=true;1'
 go q0; sleep 12; js "$hook"; js 'Voice.rows(String).filter(function(r){return/Teach/.test(r[0])})[0][2]();1' 60
 for i in $(seq 40); do grep -q "IN learned true" "$L" && break; sleep 4; done; shot q-learned; sleep 6
-for n in 1 2 3; do go q$n; sleep 9; js "$hook" 1; note "MARK $n"; adb logcat -d | tail -1; sleep $(python3 tools/quick.py long $n); done
+for n in 1 2 3 4; do go q$n; sleep 9; js "$hook" 1; note "MARK $n"; adb logcat -d | tail -1; sleep $(python3 tools/quick.py long $n); done
 python3 tools/quick.py read "$L" >> $O/results.txt; cat $O/brain.txt >> $O/results.txt
 grep -vE "POS " "$L" | cut -c1-330 > $O/short.txt
 note "crashes: $(grep -c 'FATAL EXCEPTION' "$L")"

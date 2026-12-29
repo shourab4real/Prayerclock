@@ -54,6 +54,42 @@ final class Brain {
     try { return new JSONObject().put("err", err); } catch (Exception e) { return new JSONObject(); }
   }
 
+  /** Looks something up on the web. Google lets its free plan do that with these models only. {"text", "q"} or {"err"}. */
+  static JSONObject look(String key, String q, String how) {
+    String err = "no";
+    try {
+      JSONObject body = new JSONObject().put("systemInstruction", new JSONObject("{\"parts\":[{}]}")).put("contents", new JSONArray().put(new JSONObject().put("role", "user").put("parts", new JSONArray().put(new JSONObject().put("text", q)))))
+          .put("tools", new JSONArray().put(new JSONObject().put("google_search", new JSONObject()))).put("generationConfig", new JSONObject().put("maxOutputTokens", 400));
+      body.getJSONObject("systemInstruction").getJSONArray("parts").getJSONObject(0).put("text", how);
+      for (String m : new String[] {"gemini-2.5-flash-lite", "gemini-2.5-flash"}) {
+        HttpURLConnection c = (HttpURLConnection) new URL(from + m + ":generateContent").openConnection();
+        try {
+          c.setConnectTimeout(4000);
+          c.setReadTimeout(15000);
+          c.setInstanceFollowRedirects(false);
+          c.setRequestMethod("POST");
+          c.setRequestProperty("Content-Type", "application/json");
+          c.setRequestProperty("x-goog-api-key", key);
+          c.setDoOutput(true);
+          byte[] b = body.toString().getBytes(StandardCharsets.UTF_8);
+          c.setFixedLengthStreamingMode(b.length);
+          try (OutputStream o = c.getOutputStream()) { o.write(b); }
+          int s = c.getResponseCode();
+          if (s != 200) { android.util.Log.w("PrayerClock", "look answered " + s); err = s == 429 ? "busy" : "no"; continue; }
+          JSONObject a = new JSONObject(new String(Net.all(c.getInputStream(), 2_000_000), StandardCharsets.UTF_8)).getJSONArray("candidates").getJSONObject(0);
+          StringBuilder t = new StringBuilder();
+          JSONArray p = a.getJSONObject("content").getJSONArray("parts");
+          for (int i = 0; i < p.length(); i++) if (!p.getJSONObject(i).optBoolean("thought")) t.append(p.getJSONObject(i).optString("text"));
+          JSONObject g = a.optJSONObject("groundingMetadata");
+          JSONArray w = g == null ? null : g.optJSONArray("webSearchQueries");
+          if (t.toString().trim().isEmpty()) continue;
+          return new JSONObject().put("text", t.toString().trim()).put("q", w == null || w.length() == 0 ? q : w.optString(0));
+        } finally { c.disconnect(); }
+      }
+    } catch (IOException e) { err = "net"; } catch (Exception e) { android.util.Log.w("PrayerClock", "look " + e.getClass().getSimpleName()); }
+    try { return new JSONObject().put("err", err); } catch (Exception e) { return new JSONObject(); }
+  }
+
   private static JSONObject one(String key, String model, JSONObject body, Bit so) throws Exception {
     boolean fine = false;
     HttpURLConnection c = (HttpURLConnection) new URL(from + model + ":streamGenerateContent?alt=sse").openConnection();

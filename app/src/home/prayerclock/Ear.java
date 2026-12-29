@@ -22,6 +22,7 @@ final class Ear extends Thread {
     /** Its caller stopped for a moment after saying the name. spoke: something else was said after the name first. */
     void pause(boolean spoke);
     void clip(short[] said);
+    void claps();
   }
   static final int RATE = 16000, STEP = 320; // 20 ms
   static final int NAME = 0, ASK = 1, TEACH = 2;
@@ -35,6 +36,9 @@ final class Ear extends Thread {
   private volatile boolean on = true;
   volatile boolean failed;
 
+  Clap clap; // when claps are wanted
+  Whose whose; // when only the owner may call it
+  Sound.Numbers numbers;
   Ear(int mode, Called called, Heard h) { super("ear"); this.mode = mode; this.called = called; heard = h; if (called != null) called.forget(); }
   void end() { on = false; }
 
@@ -86,6 +90,16 @@ final class Ear extends Thread {
     java.util.Arrays.sort(now);
     double c = now[now.length * 4 / 5];
     return c > usual(.85) * 1.8 && usual(.5) > c * .12;
+  }
+  /** Somebody else said its name. With a TV on it cannot tell, and then loudness decides. */
+  private boolean stranger(ArrayDeque<short[]> before) {
+    if (whose == null) return false;
+    int n = Math.min(before.size(), 88), skip = before.size() - n, k = 0;
+    short[] y = new short[n * STEP];
+    for (short[] b : before) if (skip-- <= 0) System.arraycopy(b, 0, y, STEP * k++, STEP);
+    double o = whose.other(numbers, y);
+    android.util.Log.i("PrayerClock", String.format(java.util.Locale.ROOT, "whose %.2f", o));
+    return o > 1;
   }
   private double smooth(int at) { return (levels[(at - 1) % levels.length] + levels[(at + levels.length - 2) % levels.length] + levels[(at + levels.length - 3) % levels.length]) / 3; }
 
@@ -148,6 +162,7 @@ final class Ear extends Thread {
         levels[at % levels.length] = level;
         at++;
         if (mode == NAME) room(at);
+        if (clap != null && mode == NAME && clap.hear(x, usual(.6))) heard.claps();
         if (spoke >= 0) {
           if (smooth(at) < line) low++; else { low = 0; spoke++; }
           if (low >= 26) { heard.pause(spoke > 15); spoke = -1; }
@@ -178,7 +193,7 @@ final class Ear extends Thread {
         double like = called.feed(four);
         if (like < Called.MAYBE) continue;
         if (out == null) { open(before, 100); length = quiet = 0; }
-        if ((like >= Called.SURE || like >= 1.8 && over(at)) && rest == 0) { rest = 75; length = quiet = 0; calledNow(at); java.util.Arrays.fill(wait, -1); most = 0; double u = usual(.85); heard.name(caller > u * 1.4, usual(.5) > caller * .12); }
+        if ((like >= Called.SURE || like >= 1.8 && over(at)) && rest == 0) { rest = 75; length = quiet = 0; calledNow(at); java.util.Arrays.fill(wait, -1); most = 0; double u = usual(.85); boolean noisy = usual(.5) > caller * .12; if (noisy || !stranger(before)) heard.name(caller > u * 1.4, noisy); else { spoke = -1; android.util.Log.i("PrayerClock", "another voice"); } }
       }
     } catch (Exception e) { failed = true; android.util.Log.w("PrayerClock", "ear", e); } finally {
       if (out != null) out.add(END);

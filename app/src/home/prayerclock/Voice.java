@@ -24,7 +24,7 @@ final class Voice implements RecognitionListener {
   private final Page page;
   private final Handler ui = new Handler(Looper.getMainLooper());
 
-  Voice(Activity a, Page p) { this.a = a; page = p; mute = a.getSharedPreferences("clock-voice", 0).getBoolean("mute", false); }
+  Voice(Activity a, Page p) { this.a = a; page = p; mute = a.getSharedPreferences("clock-voice", 0).getBoolean("mute", false); only = a.getSharedPreferences("clock-voice", 0).getBoolean("only", true); }
 
   // --- speaking: answers are made into sound once and kept, so the short ones start at once ---
 
@@ -224,6 +224,13 @@ final class Voice implements RecognitionListener {
   private long hold;
 
   private File mine() { return new File(a.getFilesDir(), "name.bin"); }
+  private File whoseFile() { return new File(a.getFilesDir(), "voice.bin"); }
+  private Whose whose;
+  private boolean only = true, claps;
+  boolean knows() { return whoseFile().exists(); }
+  boolean only() { return only; }
+  void only(boolean on) { only = on; a.getSharedPreferences("clock-voice", 0).edit().putBoolean("only", on).apply(); stopMic(); tend(); }
+  void claps(boolean on) { if (claps == on) return; claps = on; stopMic(); tend(); }
   boolean taught() { return mine().exists(); }
   private synchronized Sound.Numbers numbers() throws java.io.IOException { if (numbers == null) numbers = new Sound.Numbers(a.getAssets().open("ear.bin")); return numbers; }
   private void load() {
@@ -231,7 +238,7 @@ final class Voice implements RecognitionListener {
     loading = true;
     new Thread(() -> {
       Called c = null;
-      try { c = Called.kept(numbers(), mine()); } catch (Exception e) { android.util.Log.w("PrayerClock", "name", e); }
+      try { c = Called.kept(numbers(), mine()); whose = Whose.kept(whoseFile()); } catch (Exception e) { android.util.Log.w("PrayerClock", "name", e); }
       Called d = c;
       ui.post(() -> { loading = false; called = d; if (d != null) { stopMic(); tend(); } });
     }, "load").start();
@@ -250,13 +257,13 @@ final class Voice implements RecognitionListener {
     talk3.clear();
     new Thread(() -> {
       Called c = null;
-      try { c = Called.learn(numbers(), n, t); if (c != null) c.keep(mine()); android.util.Log.i("PrayerClock", "learned in " + Called.took); } catch (Exception e) { c = null; android.util.Log.w("PrayerClock", "learn", e); }
+      try { c = Called.learn(numbers(), n, t); if (c != null) c.keep(mine()); Whose w = Whose.learn(numbers(), n); whose = w; if (w != null) w.keep(whoseFile()); else whoseFile().delete(); android.util.Log.i("PrayerClock", "learned in " + Called.took); } catch (Exception e) { c = null; android.util.Log.w("PrayerClock", "learn", e); }
       Called d = c;
-      ui.post(() -> { loading = false; if (d != null) called = d; stopMic(); tend(); page.run("Voice.learned(" + (d != null) + ")"); });
+      ui.post(() -> { loading = false; if (d != null) called = d; stopMic(); tend(); page.run("PAD.mine=" + knows() + ";Voice.learned(" + (d != null) + ")"); });
     }, "learn").start();
   }
   /** Another name: what was learned about the old one goes. */
-  void unlearn() { mine().delete(); called = null; stopMic(); tend(); }
+  void unlearn() { mine().delete(); whoseFile().delete(); whose = null; called = null; stopMic(); tend(); }
   private void clip(short[] x) {
     if (!teaching) return;
     int[] w = Called.words(x);
@@ -322,8 +329,11 @@ final class Voice implements RecognitionListener {
       @Override public void name(boolean trusted, boolean noisy) { ui.post(() -> { if (mic == me[0]) page.run("Voice.woke(" + trusted + "," + noisy + ")"); }); }
       @Override public void silent() { ui.post(() -> { if (mic == me[0]) page.run("Voice.silent()"); }); }
       @Override public void pause(boolean spoke) { ui.post(() -> { if (mic == me[0]) page.run("Voice.pause(" + spoke + ")"); }); }
+      @Override public void claps() { ui.post(() -> { if (mic == me[0]) page.run("Voice.clap()"); }); }
       @Override public void clip(short[] x) { ui.post(() -> { if (mic == me[0]) Voice.this.clip(x); }); }
     });
+    if (job == Ear.NAME && claps) mic.clap = new Clap();
+    if (job == Ear.NAME && only && called != null) { mic.whose = whose; mic.numbers = numbers; }
     mic.start();
     ui.postDelayed(() -> { if (mic == me[0] && mic.failed) { mic = null; hold = System.currentTimeMillis() + 5000; tend(); } }, 1500);
   }

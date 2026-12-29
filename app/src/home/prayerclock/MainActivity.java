@@ -178,7 +178,7 @@ public class MainActivity extends Activity {
 
   private final class Port {
     @JavascriptInterface public String start() {
-      try { return new JSONObject().put("ip", Net.address()).put("saved", store.all()).put("version", updater.appVersion + "." + running).put("pinned", pinned()).put("code", code.set()).put("tv", tv.state()).put("mute", voice.muted()).put("taught", voice.taught()).put("brain", !store.hidden("brain").isEmpty()).put("mic", checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) == android.content.pm.PackageManager.PERMISSION_GRANTED).toString(); } catch (Exception e) { return "{\"saved\":{}}"; }
+      try { return new JSONObject().put("ip", Net.address()).put("saved", store.all()).put("version", updater.appVersion + "." + running).put("pinned", pinned()).put("code", code.set()).put("tv", tv.state()).put("mute", voice.muted()).put("taught", voice.taught()).put("mine", voice.knows()).put("only", voice.only()).put("brain", !store.hidden("brain").isEmpty()).put("mic", checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) == android.content.pm.PackageManager.PERMISSION_GRANTED).toString(); } catch (Exception e) { return "{\"saved\":{}}"; }
     }
     @JavascriptInterface public void post(String text) {
       try {
@@ -233,6 +233,9 @@ public class MainActivity extends Activity {
         break;
       }
       case "warm": { String key = store.hidden("brain"); if (!key.isEmpty()) thoughts.execute(() -> Brain.warm(key)); break; }
+      case "only": voice.only(m.optBoolean("on")); break;
+      case "claps": voice.claps(m.optBoolean("on")); break;
+      case "lookup": { int id = m.getInt("id"); String key = store.hidden("brain"), s = m.getString("q"), how = m.optString("how"); thoughts.execute(() -> { JSONObject r = Brain.look(key, s, how); ui.post(() -> run("Voice.looked(" + id + "," + r + ")")); }); break; }
       case "enough": voice.enough(); break;
       case "brainKey": brain(m.optString("key").trim()); break;
       case "brainPaste": {

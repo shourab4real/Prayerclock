@@ -64,6 +64,9 @@ final class Sound {
     return out;
   }
 
+  /** The loudness of each band at one moment of a recording. */
+  float[] at(short[] x, int p) { for (int i = 0; i < WIN; i++) rest[i] = x[p + i]; top = -100; return moment(0); }
+
   private float[] moment(int p) {
     for (int i = 0; i < WIN; i++) { re[i] = rest[p + i] * n.window[i]; im[i] = 0; }
     for (int i = 1, j = 0; i < WIN; i++) { int b = WIN >> 1; for (; (j & b) != 0; b >>= 1) j ^= b; j ^= b; if (i < j) { double t = re[i]; re[i] = re[j]; re[j] = t; } }

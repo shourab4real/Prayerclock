@@ -10,7 +10,8 @@ class H(http.server.BaseHTTPRequestHandler):
         print(m,'key ok' if k.startswith('GOOD') else 'key wrong','turns',len(b['contents']),'system' if 'systemInstruction' in b else '-',t,'line',s.client_address[1],flush=True)
         if not k.startswith('GOOD'):return s.out(400,{'error':{'code':400,'message':'API key not valid. Please pass a valid API key.','details':[{'reason':'API_KEY_INVALID'}]}})
         if '3.5' in m and 'moon' in t:return s.out(429,{'error':{'code':429}})
-        P=['DO: turn',' on Shelf light'] if 'dark' in t else ['You said ',t+'. That','\'s a really good one, my friend. I like',' it a lot. What made you',' think of it?']
+        if 'tools' in b:return s.out(200,{'candidates':[{'content':{'parts':[{'text':'The Lions won 24 to 17 on Sunday. [1] They play again on January 3.'}]},'groundingMetadata':{'webSearchQueries':['Detroit Lions score']}}]})
+        P=['DO: look up',' Detroit Lions latest score'] if 'lion' in t.lower() else ['DO: turn',' on Shelf light'] if 'dark' in t else ['You said ',t+'. That','\'s a really good one, my friend. I like',' it a lot. What made you',' think of it?']
         s.send_response(200);s.send_header('Content-Type','text/event-stream');s.send_header('Transfer-Encoding','chunked');s.end_headers()
         def bit(x):
             d=('data: '+json.dumps(x)+'\r\n\r\n').encode();s.wfile.write(b'%x\r\n'%len(d)+d+b'\r\n');s.wfile.flush()
