@@ -51,31 +51,93 @@ input:focus{border-color:#ffe0a0}
 #msg{position:absolute;z-index:30;left:50%;top:22px;transform:translateX(-50%);max-width:88%;padding:12px 24px;border-radius:16px;background:#1d0d05;border:2px solid #ffb347;font-weight:700;text-align:center;opacity:0;transition:opacity .2s;pointer-events:none}
 #low{position:absolute;right:16px;top:12px;font-weight:700;color:#ffb347;z-index:3;text-shadow:0 1px 4px #000;pointer-events:none}
 #again{position:absolute;z-index:4;left:50%;bottom:18px;transform:translateX(-50%);max-width:92%;background:#ffb347;border-color:#ffe0a0;color:#2b1206}
+/* --- the owner's own headboard: walnut grain, espresso trim, on a black wall. Lights are soft. --- */
+html,body{background:#000}
+.s,.on{color:#e3c096}.off{color:#8f7759}
+.p{padding:9px;background:linear-gradient(160deg,#54382a,#251510 30%,#120a07 70%,#38241a);box-shadow:inset 0 1px 1px rgba(255,220,180,.3)}
+.i,.on .i{border-radius:25px;background:linear-gradient(155deg,rgba(255,215,160,.10),rgba(0,0,0,0) 40%,rgba(20,8,2,.35)),url(wood.jpg) 0 0/300% 100%;box-shadow:inset 0 0 0 2px #1a0e08,inset 0 3px 10px rgba(10,4,1,.6)}
+.s.w1 .i{background-position:0 0,50% 0}.s.w2 .i{background-position:0 0,100% 0}
+.k,.on .k{left:48px;top:31px}.l,.on .l{left:66px;bottom:20px}
+.k{background:linear-gradient(180deg,#3a251b,#2a1912 48%,#160c08 51%,#0d0705);box-shadow:0 0 0 5px #0f0704,0 0 0 6px rgba(214,150,90,.35),inset 0 2px 2px rgba(255,220,180,.22),inset 0 -16px 20px rgba(0,0,0,.6)}
+.k b{color:#c9a47a}
+.l{background:#2a1006;box-shadow:inset 0 1px 2px rgba(0,0,0,.7)}
+.g{background:radial-gradient(closest-side,rgba(214,120,40,.42),rgba(190,95,25,.15) 60%,rgba(180,85,20,0))}
+.on .p{background:linear-gradient(160deg,#a86f3e,#4d2a16 30%,#2a150b 70%,#80502b);box-shadow:0 0 22px 3px rgba(205,115,40,.38),inset 0 1px 1px rgba(255,220,180,.4)}
+.on .i{background-image:radial-gradient(85% 60% at 50% 60%,rgba(255,165,70,.34),rgba(255,140,40,0)),url(wood.jpg)}
+.on .k{background:radial-gradient(80% 42% at 50% 86%,rgba(255,214,140,.75),rgba(255,190,100,0)),linear-gradient(180deg,#3d1c0b,#5e2b10 47%,#b8661f 52%,#d18a38);box-shadow:0 0 0 5px #160a04,0 0 0 6px rgba(226,150,75,.7),0 0 20px 5px rgba(215,120,40,.4),inset 0 8px 12px rgba(20,6,0,.5)}
+.on .k b{color:#f0d0a0;text-shadow:none}
+.on .l{background:linear-gradient(90deg,#c27a2c,#f3cf92 50%,#c27a2c);box-shadow:0 0 10px 2px rgba(225,140,55,.55)}
+.off .p{filter:grayscale(.7) brightness(.55)}
+.moving .s.up .p{box-shadow:0 0 0 5px #d9a468}#spot{border-color:#d9a468}
 .sheet{background:#0b0604}.r{border-color:#3a251b}.box{background:#1d110b;border-color:#8a5a33}#kp b{background:#3a251b}
 button{background:#3a2015;border-color:#8a5a33}#signin,#ek,#ed,#keep,#again{background:#b8722f;border-color:#dca064;color:#1a0b04}
-/* --- glass: every switch is one thick piece of clear glass on the wood, with the light inside it. Its shine is warm, never white. --- */
-html,body{background:#000}#back{position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,.30),rgba(0,0,0,.12) 45%,rgba(0,0,0,.5)),url(back.jpg) 50% 50%/cover}
-.s{height:auto}
-.p,.on .p{width:auto;height:calc(var(--h) + 42px);margin:0 15px;padding:0;border-radius:44px;background:linear-gradient(158deg,rgba(255,190,100,.24) 0,rgba(60,28,10,.42) 26%,rgba(12,5,2,.66) 62%,rgba(50,22,7,.58) 100%);
- box-shadow:0 22px 34px rgba(0,0,0,.65),0 5px 10px rgba(0,0,0,.5),0 0 16px 4px rgba(255,150,45,.85),0 0 52px 14px rgba(255,120,25,.55),inset 0 0 0 4px rgba(255,190,88,.95),inset 0 0 0 7px rgba(255,150,60,.10),inset 0 0 0 8px rgba(20,8,2,.35),inset 0 0 46px 12px rgba(255,125,28,.62),inset 0 3px 4px rgba(255,226,160,.75),inset 0 -4px 6px rgba(255,150,60,.55)}
-.k,.on .k{position:absolute;left:15px;right:15px;top:0;bottom:auto;width:auto;height:calc(var(--h) + 42px);border-radius:44px;background:none;box-shadow:none;overflow:hidden}
-.k:before,.on .k:before{content:"";position:absolute;inset:auto;left:-12%;right:-12%;top:-34%;height:84%;border:0;border-radius:50%;background:radial-gradient(60% 62% at 42% 40%,rgba(255,206,130,.40),rgba(255,190,100,.15) 62%,rgba(255,180,90,.055) 99%,rgba(255,180,90,0));box-shadow:none}
-.k:after,.on .k:after{content:"";position:absolute;left:-20%;top:-30%;right:auto;width:46%;height:170%;border-radius:0;transform:rotate(24deg);background:linear-gradient(90deg,rgba(255,214,140,0),rgba(255,214,140,.13) 45%,rgba(255,214,140,.02) 100%)}
-.k i{position:absolute;left:0;right:0;top:19%;text-align:center;z-index:2;font-style:normal}.k svg{width:150px;height:150px;fill:none;stroke:#ffc24f;stroke-width:1.500;stroke-linecap:round;stroke-linejoin:round;filter:drop-shadow(0 0 9px rgba(255,150,40,.8)) drop-shadow(0 2px 2px rgba(0,0,0,.6))}
-.k b{display:none}.off .k b{display:block;position:absolute;left:0;right:0;top:auto;bottom:86px;font-size:26px;line-height:30px;color:#a98256}
-.s>span,.s:last-child>span{position:absolute;left:0;right:0;bottom:44px;margin:0 auto;white-space:nowrap;text-overflow:ellipsis;max-height:52px;z-index:3;color:#ffc24f;text-shadow:0 2px 4px #0a0301}
-/* on: the glass fills with light and throws it on the wood */
-.on .p{background:radial-gradient(90% 80% at 50% 42%,rgba(255,206,92,.98),rgba(255,166,40,.94) 48%,rgba(255,120,14,.92) 84%,rgba(240,98,8,.95));box-shadow:0 0 60px 20px rgba(255,150,40,.85),0 0 150px 56px rgba(255,120,20,.55),inset 0 0 0 2px #ffdf8a,inset 0 0 0 8px rgba(255,214,110,.35),inset 0 0 34px 8px rgba(255,226,120,.75),inset 0 4px 5px rgba(255,238,170,.95),inset 0 -5px 8px rgba(200,70,0,.7)}
-.on .k svg{stroke:#3a1604;filter:drop-shadow(0 1px 0 rgba(255,230,150,.7))}.on>span,.on:last-child>span{color:#3a1604;text-shadow:0 1px 0 rgba(255,230,150,.6)}
-.off .p{filter:grayscale(.6) brightness(.6)}.off .k svg{opacity:.5}
-.press .k{transform:none}.press .p{transform:scale(.97);filter:brightness(1.18)}
-.tv.vol .k i{top:0;bottom:70px;display:flex;flex-direction:column;justify-content:space-evenly}.tv em{font-style:normal;font-size:120px;line-height:96px;font-weight:500;color:#ffc24f;text-shadow:0 0 14px rgba(255,150,40,.8)}
-#spot{width:300px;height:calc(var(--h) + 50px)}.moving .s.up .p{box-shadow:0 0 0 5px #ffc24f,0 40px 60px rgba(0,0,0,.7)}
-#gear{position:absolute;right:20px;bottom:60px;width:48px;height:48px;z-index:4;padding:11px}#gear svg{display:block;width:26px;height:26px;fill:none;stroke:#f0a94a;stroke-width:1.700;stroke-linejoin:round;filter:drop-shadow(0 1px 2px #000)}
+/* --- they fill the screen --- */
+.s{height:auto}.p{width:auto;height:var(--h);margin:0 10px 8px}
+.k,.on .k{left:21%;right:21%;width:auto;top:26px;height:calc(100% - 92px)}.k b{top:16%}
+.l,.on .l{left:50%;margin-left:-55px;width:110px;bottom:24px}
+.g{left:-70px;right:-70px;top:-70px;width:auto;height:calc(100% + 110px)}
+.s>span{margin:0 auto;white-space:nowrap;text-overflow:ellipsis;max-height:52px}.s:last-child>span{margin:0 auto}
+#spot{width:300px;height:calc(var(--h) + 10px)}
+#gear{position:absolute;right:20px;bottom:60px;width:48px;height:48px;z-index:4;padding:11px}#gear svg{display:block;width:26px;height:26px;fill:none;stroke:#1a0b04;stroke-width:1.900;stroke-linejoin:round;filter:drop-shadow(0 1px 0 rgba(255,220,170,.35))}
 .moving #gear{opacity:0}
+.s:last-child .l{margin-left:-55px}
 /* the tablet's battery, in the other corner of the same wood */
 #batt{position:absolute;z-index:4;width:54px;height:40px;display:flex;flex-direction:column-reverse;align-items:center;justify-content:center;gap:1px;pointer-events:none;color:#f0bd74;font-size:21px;line-height:1;text-shadow:0 1px 3px #0a0301}
 #batt svg{width:30px;height:16px;fill:none;stroke:currentColor;stroke-width:1.800;stroke-linecap:round;filter:drop-shadow(0 1px 2px #0a0301)}
 #batt .f{fill:currentColor;stroke:none}#batt .z{display:none;fill:#ffd58a;stroke:#1a0b04;stroke-width:1.200}
 #batt.plug .z{display:block}#batt.low{color:#ff7a2e}.moving #batt{opacity:0}
+/* the TV's switches */
+.tv svg{width:92px;height:92px;fill:none;stroke:#c9a47a;stroke-width:1.700;stroke-linecap:round;stroke-linejoin:round}.tv .f{fill:#c9a47a}
+.tv .k b{top:0;bottom:0;display:flex;flex-direction:column;align-items:center;justify-content:center}.tv.power .k b{top:16%;bottom:auto}
+.tv.vol .k b{justify-content:space-around}.tv em{font-style:normal;font-size:76px;line-height:80px;font-weight:500}
+.tv.mute .l,.tv.youtube .l,.tv.clock .l,.tv.vol .l{opacity:.55}
 #batt{transform-origin:0 100%}
+
+/* --- they glow like Tablet 1's: a bright LED ring around every switch; one that is on fills with light --- */
+.s,.on{color:#ffc24f}.k b,.on .k b{color:#ffc24f;text-shadow:none}.on .k b{color:#3a1604}
+.k{border-radius:30px;background:radial-gradient(90% 90% at 50% 50%,#1d0f08 0,#24130b 55%,#5a2c10 82%,#8a4312 100%);box-shadow:0 0 14px 5px rgba(255,140,40,.95),0 0 38px 14px rgba(255,120,25,.6)}
+.k:before{content:"";position:absolute;inset:0;border-radius:30px;border:8px solid #ffb84f;box-shadow:0 0 6px 1px #ffd48a,inset 0 0 9px 3px #ff9a30,inset 0 0 26px 7px rgba(255,125,30,.65);pointer-events:none}
+.on .k{background:radial-gradient(90% 70% at 50% 42%,#ffc94a 0,#ffae2b 45%,#ff8a14 80%,#f26c08 100%);box-shadow:0 0 24px 10px rgba(255,170,40,1),0 0 76px 30px rgba(255,130,20,.8)}
+.on .k:before{border-color:#ffd04f;box-shadow:0 0 9px 3px #ffc036,inset 0 0 14px 4px rgba(255,205,80,.9)}
+.off .k{background:#24130b;box-shadow:none}.off .k:before{border-color:#6b4a34;box-shadow:none}
+.l,.g{display:none}.k,.on .k{top:32px;height:calc(100% - 64px)}
+.tv svg{stroke:#ffc24f}.tv .f{fill:#ffc24f}.on .p{box-shadow:inset 0 1px 1px rgba(255,220,180,.4)}
+/* --- gloss: polished black glass in lacquered wood, and more light around it. The shine is warm, never white. --- */
+.p{padding:7px;background:linear-gradient(150deg,#8a5a34,#2a150b 22%,#0d0603 55%,#3a2012 82%,#a06a3c);box-shadow:0 14px 26px rgba(0,0,0,.8),inset 0 1px 1px rgba(255,220,160,.55)}
+.on .p{background:linear-gradient(150deg,#e0a05a,#5a2c12 24%,#2a1207 55%,#7a431f 82%,#f0b46a);box-shadow:0 0 46px 10px rgba(255,130,30,.55),inset 0 1px 1px rgba(255,230,180,.7)}
+.i,.on .i{overflow:hidden;background:radial-gradient(75% 62% at 50% 50%,rgba(255,130,30,.5),rgba(255,110,20,.10) 60%,rgba(255,100,10,0)),linear-gradient(155deg,rgba(255,215,160,.12),rgba(0,0,0,0) 40%,rgba(20,8,2,.45)),url(wood.jpg);background-size:auto,auto,300% 100%;background-position:0 0,0 0,0 0;box-shadow:inset 0 0 0 1px #140a05,inset 0 2px 3px rgba(255,215,150,.4),inset 0 -10px 22px rgba(10,3,0,.65)}
+.s.w1 .i{background-position:0 0,0 0,50% 0}.s.w2 .i{background-position:0 0,0 0,100% 0}
+.on .i{background-image:radial-gradient(85% 75% at 50% 50%,rgba(255,160,40,.9),rgba(255,125,20,.42) 60%,rgba(255,110,10,.08)),linear-gradient(155deg,rgba(255,215,160,.12),rgba(0,0,0,0) 40%,rgba(20,8,2,.3)),url(wood.jpg)}
+/* the lacquer: one soft reflection sliding over the wood */
+.i:after{content:"";position:absolute;inset:0;border-radius:inherit;background:linear-gradient(112deg,rgba(255,205,130,.30) 0,rgba(255,196,120,.11) 17%,rgba(255,220,160,0) 17.600%,rgba(255,220,160,0) 74%,rgba(255,214,150,.10) 74.600%,rgba(255,214,150,.02) 90%);pointer-events:none}
+.k{z-index:1;overflow:visible;background:linear-gradient(180deg,#3a2013 0,#1a0c06 34%,#080302 58%,#1f0e06 84%,#6a330f 100%);box-shadow:0 0 0 3px #0a0402,0 0 22px 9px rgba(255,145,40,1),0 0 64px 24px rgba(255,120,25,.85)}
+.k:before{border-width:7px;box-shadow:0 0 9px 3px #ffc873,inset 0 0 12px 4px #ff9a30,inset 0 0 34px 8px rgba(255,125,30,.6)}
+/* the glass: a curved shine on the top half and a thin one along the bottom edge */
+.k:after{content:"";position:absolute;left:12px;right:12px;top:11px;height:46%;border-radius:20px 20px 50% 50%/20px 20px 26px 26px;background:linear-gradient(180deg,rgba(255,196,110,.5),rgba(255,170,80,.17) 45%,rgba(255,150,60,.03));pointer-events:none}
+.on .k{background:linear-gradient(180deg,#ffcb52 0,#ffb42e 30%,#ff9518 62%,#ff7a0a 82%,#ffb038 100%);box-shadow:0 0 0 3px #7a3a08,0 0 36px 15px rgba(255,175,50,1),0 0 100px 44px rgba(255,135,20,.95)}
+.on .k:before{border-color:#ffd968;box-shadow:0 0 14px 5px #ffcb4a,inset 0 0 14px 4px rgba(255,220,110,.95)}
+.on .k:after{background:linear-gradient(180deg,rgba(255,226,130,.75),rgba(255,214,100,.3) 50%,rgba(255,200,80,.04))}
+.k b,.tv svg{z-index:2}.k b{text-shadow:0 0 14px rgba(255,150,40,.75)}.on .k b{text-shadow:none}
+.off .k:after{opacity:.35}.off .i{background-image:none,linear-gradient(155deg,rgba(255,215,160,.12),rgba(0,0,0,0) 40%),url(wood.jpg)}
+
+/* --- actual wall switches: a paddle that tips in its frame, on a lacquered plate with two screws, lit all around --- */
+.i:before{display:none}
+.i u{z-index:2;position:absolute;left:50%;width:19px;height:19px;margin-left:-10px;border-radius:50%;background:linear-gradient(35deg,transparent 42%,#1c0d05 43%,#1c0d05 57%,transparent 58%),radial-gradient(circle at 35% 28%,#ffd08a,#b87434 50%,#4a240e);box-shadow:0 1px 2px rgba(0,0,0,.8),0 0 0 1px rgba(20,8,2,.6)}.i u:first-of-type{top:1px}.i u:last-of-type{bottom:1px}
+.k,.on .k{top:34px;height:calc(100% - 68px);border-radius:20px;background:#050201;box-shadow:0 0 0 5px #ffb443,0 0 12px 7px rgba(255,160,50,1),0 0 50px 22px rgba(255,120,25,.75),inset 0 0 16px 6px #000;perspective:620px}
+.k:before,.k:after,.on .k:before,.on .k:after{display:none}
+.on .k{box-shadow:0 0 0 5px #ffd668,0 0 22px 14px rgba(255,180,60,1),0 0 96px 44px rgba(255,135,20,.95),inset 0 0 16px 6px #3a1503}
+/* off: the top stands out and the bottom is pushed in */
+.dle{position:absolute;inset:7px;border-radius:14px;transform-origin:50% 50%;transform:rotateX(-13deg);transition:transform .13s cubic-bezier(.3,.7,.3,1.3);
+ background:linear-gradient(180deg,rgba(255,196,110,.0) 0,rgba(255,196,110,.34) 7%,rgba(255,180,90,.13) 26%,rgba(255,170,80,.05) 47%,rgba(0,0,0,0) 49%),linear-gradient(180deg,#5a3823 0,#4a2c1a 6%,#342013 46%,#1a0d07 52%,#0c0502 100%);
+ box-shadow:inset 0 3px 2px rgba(255,214,140,.8),inset 0 -2px 3px rgba(0,0,0,.9),inset 3px 0 3px rgba(255,190,110,.18),inset -3px 0 3px rgba(0,0,0,.4),0 -5px 0 0 #1c0f08,0 9px 12px rgba(0,0,0,.9)}
+.dle b{position:absolute;left:0;right:0;top:15%;bottom:auto;font-size:42px;line-height:52px;color:#ffc24f;text-align:center;text-shadow:0 0 12px rgba(255,150,40,.7),0 -1px 0 #000}
+/* on: it tips the other way, and lights up from inside */
+.on .dle{transform:rotateX(13deg);background:linear-gradient(180deg,rgba(90,30,0,.55) 0,rgba(110,40,0,.18) 20%,rgba(0,0,0,0) 46%,rgba(255,236,150,.55) 53%,rgba(255,226,120,.20) 76%,rgba(255,220,110,0) 96%),linear-gradient(180deg,#e06c08 0,#ff8f14 36%,#ffa626 49%,#ffb93a 53%,#ffc64c 100%);
+ box-shadow:inset 0 3px 5px rgba(80,24,0,.8),inset 0 -4px 2px rgba(255,238,160,.95),0 6px 0 0 #9c4a08,0 14px 16px rgba(0,0,0,.6)}
+.on .k .dle b{color:#3a1604;text-shadow:0 1px 0 rgba(255,220,120,.5)}
+.press .k{transform:none}.press .dle{transform:rotateX(0)}
+.off .k{box-shadow:0 0 0 4px #6b4a34,inset 0 0 16px 6px #000}.off .dle b{font-size:28px}
+/* push buttons and the volume lie flat */
+.tv:not(.power) .dle{transform:none;background:linear-gradient(180deg,rgba(255,196,110,.30) 0,rgba(255,180,90,.10) 44%,rgba(0,0,0,0) 46%),linear-gradient(180deg,#4a2c1a,#26150c 50%,#120804);box-shadow:inset 0 3px 2px rgba(255,214,140,.7),inset 0 -3px 3px rgba(0,0,0,.8),0 7px 10px rgba(0,0,0,.9)}
+.tv:not(.power).press .dle{transform:scale(.95);filter:brightness(1.3)}
+.tv .dle b{top:0;bottom:0;display:flex;flex-direction:column;align-items:center;justify-content:center}.tv.power .dle b{top:15%;bottom:auto}.tv.vol .dle b{justify-content:space-around}.tv.vol .dle:after{content:"";position:absolute;left:14%;right:14%;top:50%;height:3px;margin-top:-1px;background:#080301;box-shadow:0 1px 0 rgba(255,190,110,.35)}
