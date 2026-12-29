@@ -338,6 +338,9 @@ var Voice = (function () {
   function note(h, t, raw) {
     var m = /\b(?:remember|don'?t forget|make a note)(?: that| of)?:? (.+)$/i.exec(String(raw || t).trim());
     if (/^ (please |can you |hey )?(remember|dont forget|make a note)\b/.test(t) && m && !/^ (please )?remember (when|me|last|the time)\b/.test(t)) { var x = m[1].replace(/[.\s]+$/, '').slice(0, 200); notes = notes.filter(function (n) { return n.toLowerCase() !== x.toLowerCase(); }); notes.push(x); if (notes.length > 40) notes.shift(); keepNotes(); did(h, 'I will remember: ' + x + '.', 'I will remember that.'); return true; }
+    /* its "Yes" can cover the first word of a sentence that goes right on */
+    if ((m = /^ that ((?:my|our|i|the) .+ (?:is|are|was|has|have|like|likes|need|needs)\b.*)$/.exec(t)) && !batch) return note(h, ' remember' + t, 'remember ' + String(raw || t).trim());
+    if (/^ (do )?you remember $/.test(t)) t = ' what do you remember ';
     if (/\b(what|whats|tell me)\b.*\b(you )?(remember|told you|asked you to remember)\b/.test(t) && !/\bremember (me|when)\b/.test(t)) { answer(h, notes.length ? 'You told me: ' + notes.slice(-6).join('. ') + '.' : 'You have not asked me to remember anything yet.'); return true; }
     if (/^ (please )?forget\b/.test(t)) {
       if (/\b(everything|all|it all)\b/.test(t)) { notes = []; keepNotes(); did(h, 'I forgot all of it.'); return true; }
