@@ -222,6 +222,8 @@ var Voice = (function () {
     if (!B.classList.contains('talk')) return; L = (L || []).filter(Boolean); hearing(false); var p = pending, f = follow; pending = null; follow = false; miss = '';
     if (f) {
       if (!L.length) return close(); var c = clean(L[0]);
+      /* its name again, out of habit */
+      if (called(L[0]) !== null && !called(L[0]).trim() || /^ (hey|hay|hei)( \w+){1,2} $/.test(c) && !DO.test(c.replace(/^ \w+/, ''))) { answer('', yes_(), { go: function () { return false; } }); return; }
       if (/^ (no|nope|nah|not (now|really)|nothing|thats (it|all)|(im|i am|were) (good|fine|ok|okay|done|all set)|all (good|set)|never ?mind)( |$)/.test(c) && c.trim().split(' ').length < 7) { answer('“' + L[0] + '”', ok().trim(), null, null, true); return; }
       if (/^ (yes|yeah|yep|sure|actually)( please)? $/.test(c)) { answer('“' + L[0] + '”', 'What is it?', { go: function () { return false; } }); return; }
     } if (!L.length) return trouble('quiet');
