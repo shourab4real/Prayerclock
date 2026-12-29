@@ -10,7 +10,7 @@ js() { adb shell "am start -n $A/.MainActivity --es js '$1'" > /dev/null; sleep 
 mkdir -p /tmp/up; (cd /tmp/up && python3 -m http.server 8000 > "$O/http.txt" 2>&1) &
 SET=$(python3 - <<'P'
 import json,base64
-N=['Bathroom Fan','Bathroom Light','Ceiling Fan','Ceiling Light','Closet light','LED','Room light','Shelf light','Shower light','Sound system','LED 2']
+N=['Bathroom Fan','Bathroom Light','Ceiling Fan','Ceiling Light','Closet light','LED','Room light','Shelf light','Shower light','Sound system','LED 2','Humidifier']
 k=[{'key':n,'dev':n,'name':n,'on':i%3==1,'off':False,'url':'https://use1-wap.tplinkcloud.com/'} for i,n in enumerate(N)]
 print(base64.b64encode(json.dumps({'kasa':json.dumps({'id':'i','token':'T','list':k})}).encode()).decode())
 P
@@ -21,13 +21,19 @@ adb shell am start -W -n $A/.MainActivity --es set "$SET" --es from http://10.0.
 sleep 12; js 'Kasa.near=Kasa.far=Kasa.sync=function(){};Kasa.set=function(d,on,f){setTimeout(function(){d.on=on;d.off=false;f(null)},300)};Kasa.all().forEach(function(d,i){d.off=false;d.on=i%3==1});Dreo.soon=function(){};PAD.awake();1'; sleep 2; shot 1-switches
 S=$(adb shell wm size | grep -o '[0-9]*x[0-9]*' | tail -1); W=${S%x*}; H=${S#*x}; [ "$W" -lt "$H" ] && { t=$W; W=$H; H=$t; }
 xy() { echo "$((W*$1/1000)) $((H*$2/1000))"; }
-hold() { adb shell input tap $(xy 973 902); sleep 4; js 'console.log("SHEET settings "+!settings.hidden+" pin "+!lock.hidden);1'; } # the gear
+hold() { adb shell input tap $(xy 973 912); sleep 4; js 'console.log("SHEET settings "+!settings.hidden+" pin "+!lock.hidden);1'; } # the gear
 if [ -f tools/onlygear ]; then
   js '["pointerdown","pointerup","pointercancel","touchstart","touchend","click"].forEach(function(t){document.addEventListener(t,function(e){console.log("EV "+t+" "+(e.target.id||e.target.tagName||e.target.nodeName)+" "+Math.round(e.clientX)+","+Math.round(e.clientY))},true)});var r=gear.getBoundingClientRect();"GEAR "+[r.left,r.top,r.width,r.height,innerWidth,innerHeight,devicePixelRatio,navigator.userAgent.match(/Chrome.[0-9]+/)].join(" ")'
-  adb shell input tap $(xy 973 902); sleep 2; js 'settings.hidden+" "+PAD.pinned+" "+PAD.code'; shot g1; sleep 3; shot g2; exit 0; fi
-a=$(xy 903 235); adb shell input tap $a; sleep 1; shot 2-tapped; js 'Kasa.all().filter(function(d){return d.on}).map(function(d){return d.key}).join()'
-b=$(xy 95 235); set -- $a $b
+  adb shell input tap $(xy 973 912); sleep 2; js 'settings.hidden+" "+PAD.pinned+" "+PAD.code'; shot g1; sleep 3; shot g2; exit 0; fi
+a=$(xy 895 150); adb shell input tap $a; sleep 1; shot 2-tapped; js 'Kasa.all().filter(function(d){return d.on}).map(function(d){return d.key}).join()'
+b=$(xy 104 150); set -- $a $b
 adb shell "input motionevent DOWN $1 $2; sleep 1; input motionevent MOVE $(($1-60)) $2; input motionevent MOVE $((($1+$3)/2)) $((($2+$4)/2)); input motionevent MOVE $3 $4; sleep 1"; shot 3-moving; adb shell input motionevent UP $3 $4; sleep 1; shot 4-traded; js '"SPOTS "+JSON.parse(localStorage.spots).join()'
+sudo python3 tools/tv.py > "$O/tv.txt" 2>&1 & sleep 3
+tvb() { adb shell input tap $(xy $1 $2); sleep ${3:-4}; js 'console.log("TVROW "+msg.textContent+" lit "+/ on/.test(document.querySelector(".tv.power").className)+" "+JSON.stringify(TV.get()));1'; }
+tvb 303 830 14; shot tv-1; tvb 500 760; tvb 500 860; tvb 697 810 8; tvb 303 830 9; shot tv-off; tvb 303 830 14; shot tv-on
+adb shell input tap $(xy 895 150); sleep 2; js 'console.log("LEDS "+Kasa.all().filter(function(d){return /LED/.test(d.name)}).map(function(d){return d.name+":"+d.on}).join());1'
+tvb 895 790 2; tvb 895 790 9; js 'console.log("AFTER ALL OFF on: "+Kasa.all().filter(function(d){return d.on}).map(function(d){return d.name}).join());1'; shot tv-alloff
+grep -oE "(TVROW|LEDS|AFTER ALL OFF) .*" "$L" >> $O/results.txt; cat $O/tv.txt >> $O/results.txt
 hold; shot 5-settings; js 'settings.querySelector(".done").click();1'
 js 'Lock.make(true);1'; adb shell true; for n in 1 2; do js '[1,2,3,4,"OK"].forEach(function(k){document.querySelector("#kp [data-k=\""+k+"\"]").click()});1' 3; done; sleep 3; shot 6-pin; adb shell input tap 1134 1146; sleep 3; note "pinned: $(adb shell dumpsys activity activities | grep -m1 -i mLockTaskModeState)"
 shot 7-pinned; adb shell input keyevent 3; sleep 2; note "after Home while pinned: $(adb shell dumpsys activity activities | grep -m1 -i ResumedActivity)"
