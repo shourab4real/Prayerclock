@@ -79,7 +79,7 @@ final class Voice implements RecognitionListener {
     if (best != null && best.isNetworkConnectionRequired() && !online() && local != null) best = local;
     if (best != null) mouth.setVoice(best);
     chosen = best == null ? "" : best.getName();
-    local = false;
+    this.local = false;
     JSONArray n = new JSONArray();
     for (android.speech.tts.Voice v : l) n.put(v.getName());
     page.run("Voice.voices(" + n + "," + org.json.JSONObject.quote(best == null ? "" : best.getName()) + ")");
