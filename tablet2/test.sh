@@ -41,5 +41,6 @@ cp /tmp/up4/* /tmp/up/; sleep 40; note "after an update signed by someone else: 
 cp /tmp/up1/* /tmp/up/; sleep 35; note "after Tablet 1's update put in its place: $(running)"
 adb shell appops set $A REQUEST_INSTALL_PACKAGES allow; adb shell appops set $A SYSTEM_ALERT_WINDOW allow; cp /tmp/up5/* /tmp/up/; sleep 2; js 'PAD.send({act:"update"})' 75; shot 10-app-update; adb logcat -d | grep -iE "background activity|BAL|Tablet2" | tail -8 >> $O/results.txt; note "app version now: $(adb shell dumpsys package $A | grep versionCode | tr -d '\r')"; note "on screen: $(adb shell dumpsys activity activities | grep -m1 -i ResumedActivity)"
 fi
+for v in "68 0" "68 1" "9 0"; do set -- $v; adb shell dumpsys battery set level $1; adb shell dumpsys battery set ac $2; adb shell dumpsys battery set usb 0; sleep 3; js 'console.log("BATT "+batt.innerText.trim()+" "+batt.className+" hidden "+batt.hidden+" low "+!low.hidden);1'; shot battery-$1-$2; done; grep -o 'BATT .*' "$L" >> $O/results.txt; adb shell dumpsys battery reset
 note "crashes: $(grep -c 'FATAL EXCEPTION' "$L")"
 exit 0

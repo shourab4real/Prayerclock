@@ -21,15 +21,15 @@
   function byKey(k) { return all().filter(function (d) { return d.key === k; })[0]; }
   function trade(a, b) { var i = spots.indexOf(a), j = spots.indexOf(b); if (i < 0 || j < 0) return; spots[i] = b; spots[j] = a; keep('spots', spots); }
 
-  var CW = 308, CH = 520, EDGE = 12, z = 1, W = 0, H = 0, at = [], tiles = {}, want = {}, order = [];
+  var level = -1, CW = 308, CH = 520, EDGE = 12, z = 1, W = 0, H = 0, at = [], tiles = {}, want = {}, order = [];
   /* they fill the whole screen: the best number of columns, then every spot is stretched to its share; a shorter last row gets wider ones */
   function place(n) {
-    W = window.innerWidth; H = window.innerHeight; at = []; $('gear').hidden = !n; if (!n) return;
+    W = window.innerWidth; H = window.innerHeight; at = []; $('gear').hidden = !n; $('batt').hidden = !n || level < 0; if (!n) return;
     var best = 0, cols = 1;
     for (var c = 1; c <= n; c++) { var r = Math.ceil(n / c), k = Math.min(W / (c * 308), H / (r * 520)); if (k > best + 1e-6) { best = k; cols = c; } }
     z = best; var rows = Math.ceil(n / cols), full = W / z - 2 * EDGE; CH = (H / z - EDGE) / rows;
     for (var i = 0; i < n; i++) { var row = Math.floor(i / cols), many = row === rows - 1 ? n - row * cols : cols; CW = full / many; at.push([EDGE + (i - row * cols) * CW, EDGE + row * CH, CW]); }
-    CW = full / cols; wall.style.zoom = z; /* the gear sits on the last switch's wood, above the strip that Android keeps for its own swipes */ $('gear').style.bottom = 62 * z + 10 + 'px'; $('gear').style.right = (EDGE + 10) * z + 6 + 'px'; wall.style.setProperty('--h', (CH - 70).toFixed(1) + 'px');
+    CW = full / cols; wall.style.zoom = z; /* the gear sits on the last switch's wood, above the strip that Android keeps for its own swipes */ $('gear').style.bottom = 62 * z + 10 + 'px'; $('gear').style.right = (EDGE + 10) * z + 6 + 'px'; $('batt').style.bottom = 62 * z + 16 + 'px'; $('batt').style.left = (at[n - 1][0] + 19) * z + 6 + 'px'; wall.style.setProperty('--h', (CH - 70).toFixed(1) + 'px');
   }
   function put(n, p, up) { n.style.width = p[2].toFixed(1) + 'px'; n.style.transform = 'translate(' + p[0].toFixed(1) + 'px,' + p[1].toFixed(1) + 'px)' + (up ? ' scale(1.05)' : ''); }
   function fit(s, room) { room = room || s.room; if (!room) return; s.room = room; s.style.fontSize = ''; var w = s.scrollWidth; if (w > room) s.style.fontSize = Math.max(22, 38 * (room - 2) / w) + 'px'; }
@@ -226,7 +226,9 @@
   PAD.back = function () { if (!$('lock').hidden) return $('kc').click(); if (!$('ask').hidden) return $('keep').click(); if (signing) return closeLogin(); if (open) shut(); };
   PAD.pin = function (on, code) { if (PAD.pinned === on && PAD.code === code) return; PAD.pinned = on; PAD.code = code; if (on && open && !Lock.fresh()) shut(); if (open) rows(); };
   PAD.rest = function (on) { resting = on; if (on) { if (open && !signing) shut(); } else quick(true); };
-  PAD.battery = function (n, plug) { $('low').hidden = plug || n > 15; $('low').textContent = 'Battery ' + n + '%. Plug it in.'; };
+  PAD.battery = function (n, plug) {
+    var b = $('batt'), first = level < 0; level = n; b.className = plug ? 'plug' : n <= 15 ? 'low' : ''; b.lastChild.textContent = n + '%'; b.querySelector('.f').setAttribute('width', (19 * n / 100).toFixed(1)); if (first) b.hidden = !order.length;
+    $('low').hidden = plug || n > 15; $('low').textContent = 'Battery ' + n + '%. Plug it in.'; };
   PAD.awake = function () { draw(); quick(true); };
   document.addEventListener('visibilitychange', function () { if (!document.hidden) PAD.awake(); });
   draw(); light(); PAD.send({ act: 'ready' }); quick(true); setTimeout(keepUp, 4000);

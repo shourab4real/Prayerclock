@@ -81,3 +81,8 @@ button{background:#3a2015;border-color:#8a5a33}#signin,#ek,#ed,#keep,#again{back
 #gear{position:absolute;right:20px;bottom:60px;width:48px;height:48px;z-index:4;padding:11px}#gear svg{display:block;width:26px;height:26px;fill:none;stroke:#1a0b04;stroke-width:1.900;stroke-linejoin:round;filter:drop-shadow(0 1px 0 rgba(255,220,170,.35))}
 .moving #gear{opacity:0}
 .s:last-child .l{margin-left:-55px}
+/* the tablet's battery, in the other corner of the same wood */
+#batt{position:absolute;z-index:4;width:54px;height:40px;display:flex;flex-direction:column-reverse;align-items:center;justify-content:center;gap:1px;pointer-events:none;color:#f0bd74;font-size:21px;line-height:1;text-shadow:0 1px 3px #0a0301}
+#batt svg{width:30px;height:16px;fill:none;stroke:currentColor;stroke-width:1.800;stroke-linecap:round;filter:drop-shadow(0 1px 2px #0a0301)}
+#batt .f{fill:currentColor;stroke:none}#batt .z{display:none;fill:#ffd58a;stroke:#1a0b04;stroke-width:1.200}
+#batt.plug .z{display:block}#batt.low{color:#ff7a2e}.moving #batt{opacity:0}
