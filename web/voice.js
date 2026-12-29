@@ -194,6 +194,7 @@ var Voice = (function () {
     function named(L, t) {
       var W = t.trim().split(' ').map(part);
       var M = L.filter(function (d) { var p = parts(d.name); return p.length && (p.every(function (x) { return W.indexOf(x) >= 0; }) || W.some(function (x, i) { return W.slice(i).join('').indexOf(p.join('')) === 0; })); }); /* a name written as one word counts from the start of a word only: the bathroom light is not the room light */
+      var F = W.join(''), J = function (d) { return parts(d.name).join(''); }; M = M.filter(function (d) { return !M.some(function (o) { return o !== d && J(o).length > J(d).length && J(o).slice(-J(d).length) === J(d) && F.split(J(d)).length < 3; }); }); /* "bath room light" */
       return M.filter(function (d) { var p = parts(d.name); return !M.some(function (o) { var q = parts(o.name); return o !== d && q.length > p.length && p.every(function (x) { return q.indexOf(x) >= 0; }); }); });
     }
     function rest(M) { return M.filter(function (d) { return skip.indexOf(d) < 0; }); }
