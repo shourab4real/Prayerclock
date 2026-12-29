@@ -112,6 +112,7 @@ public class MainActivity extends Activity {
       if (getIntent().getStringExtra("eufy") != null) { Eufy.TEST = getIntent().getStringExtra("eufy"); Eufy.SERVICE = getIntent().getStringExtra("half"); }
       if (getIntent().getStringExtra("tvfast") != null) Tv.MINUTE = 8_000;
       if (getIntent().getStringExtra("brain") != null) Brain.from = getIntent().getStringExtra("brain");
+      if (getIntent().getStringExtra("live") != null) Talk.from = getIntent().getStringExtra("live");
       if (set == null) return;
       JSONObject o = new JSONObject(new String(Base64.getDecoder().decode(set), "UTF-8"));
       for (Iterator<String> i = o.keys(); i.hasNext(); ) { String k = i.next(); store.put(k, o.getString(k)); }
@@ -180,7 +181,7 @@ public class MainActivity extends Activity {
 
   private final class Port {
     @JavascriptInterface public String start() {
-      try { return new JSONObject().put("ip", Net.address()).put("saved", store.all()).put("version", updater.appVersion + "." + running).put("pinned", pinned()).put("code", code.set()).put("tv", tv.state()).put("mute", voice.muted()).put("taught", voice.taught()).put("mine", voice.knows()).put("only", voice.only()).put("brain", !store.hidden("brain").isEmpty()).put("mic", checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) == android.content.pm.PackageManager.PERMISSION_GRANTED).toString(); } catch (Exception e) { return "{\"saved\":{}}"; }
+      try { return new JSONObject().put("ip", Net.address()).put("saved", store.all()).put("version", updater.appVersion + "." + running).put("pinned", pinned()).put("code", code.set()).put("tv", tv.state()).put("mute", voice.muted()).put("taught", voice.taught()).put("mine", voice.knows()).put("only", voice.only()).put("live", voice.live()).put("brain", !store.hidden("brain").isEmpty()).put("mic", checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) == android.content.pm.PackageManager.PERMISSION_GRANTED).toString(); } catch (Exception e) { return "{\"saved\":{}}"; }
     }
     @JavascriptInterface public void post(String text) {
       try {
@@ -203,13 +204,13 @@ public class MainActivity extends Activity {
       try { r = Brain.ask(key, new JSONObject("{\"contents\":[{\"role\":\"user\",\"parts\":[{\"text\":\"Say hi.\"}]}],\"generationConfig\":{\"maxOutputTokens\":20}}")); } catch (Exception e) { r = new JSONObject(); }
       boolean ok = r.has("text") || r.optString("err").equals("busy");
       String why = ok ? "" : r.optString("err", "no");
-      ui.post(() -> { if (ok) store.put("_brain", key); run("Voice.brain(" + (ok ? "true" : "null") + "," + q(why) + ")"); });
+      ui.post(() -> { if (ok) { store.put("_brain", key); voice.liveKey(key); } run("Voice.brain(" + (ok ? "true" : "null") + "," + q(why) + ")"); });
     });
   }
 
   private void handle(String act, JSONObject m) throws Exception {
     switch (act) {
-      case "ready": { ready = true; pushCameras(); tellBattery(); int v = running; work.execute(() -> updater.worked(v)); break; }
+      case "ready": { ready = true; voice.liveKey(store.hidden("brain")); pushCameras(); tellBattery(); int v = running; work.execute(() -> updater.worked(v)); break; }
       case "broken": if (!ready) wrong(m.optString("msg")); break;
       case "youtube":
         tube(true);
@@ -238,6 +239,10 @@ public class MainActivity extends Activity {
       case "only": voice.only(m.optBoolean("on")); break;
       case "claps": voice.claps(m.optBoolean("on")); break;
       case "lookup": { int id = m.getInt("id"); String key = store.hidden("brain"), s = m.getString("q"), how = m.optString("how"); thoughts.execute(() -> { JSONObject r = Brain.look(key, s, how); ui.post(() -> run("Voice.looked(" + id + "," + r + ")")); }); break; }
+      case "live": voice.talk(m.getJSONObject("setup"), m.optBoolean("tapped")); break;
+      case "liveOn": voice.live(m.optBoolean("on")); break;
+      case "liveDone": voice.talkDone(m.optString("id"), m.optString("name"), m.optString("result")); break;
+      case "liveSample": voice.sample(m.optString("voice"), m.optString("text")); break;
       case "enough": voice.enough(); break;
       case "brainKey": brain(m.optString("key").trim()); break;
       case "brainPaste": {
@@ -245,7 +250,7 @@ public class MainActivity extends Activity {
         brain(d == null || d.getItemCount() == 0 ? "" : String.valueOf(d.getItemAt(0).coerceToText(this)).trim());
         break;
       }
-      case "brainOff": store.put("_brain", ""); run("Voice.brain(false,'')"); break;
+      case "brainOff": store.put("_brain", ""); voice.liveKey(""); run("Voice.brain(false,'')"); break;
       case "brainGet":
         if (pinned() && !owner()) { say("Unpin the clock first, then tap it again."); break; }
         leave(() -> { try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("https://aistudio.google.com/apikey"))); } catch (Exception e) { say("This tablet has no web browser."); } });

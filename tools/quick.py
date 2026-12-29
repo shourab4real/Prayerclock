@@ -48,7 +48,7 @@ def read(f):
     pids=[]
     for a in L:
         if a[2].startswith('POS') and a[1] not in pids:pids.append(a[1])
-    for k,p in zip(('1','2','3','4'),pids[-4:]):
+    for k,p in zip(('1','2','3','4') if len(pids)>6 else ('1',),pids[2:6] if len(pids)>6 else pids[2:3]):
         R=[a for a in L if a[1]==p];print({'1':'--- quiet room','2':'--- with a TV playing','3':'--- only the TV: it should say nothing','4':'--- others, claps, several things, later, the web'}[k])
         if k=='3':
             for a in R:

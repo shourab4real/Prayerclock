@@ -9,6 +9,8 @@ import java.io.FileInputStream;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.concurrent.LinkedBlockingQueue;
 
 /** Listens to the room. Until its name is called nothing is turned into words: Called compares the sound itself. Then only
@@ -38,6 +40,10 @@ final class Ear extends Thread {
   private volatile boolean on = true;
   volatile boolean failed;
 
+  private volatile Talk guest; // a conversation that gets everything from now on
+  private boolean given, says;
+  private boolean tapped;
+  void to(Talk t, boolean tapped) { this.tapped = tapped; given = false; guest = t; }
   Clap clap; // when claps are wanted
   Whose whose; // when only the owner may call it
   Sound.Numbers numbers;
@@ -120,6 +126,15 @@ final class Ear extends Thread {
   }
   private double smooth(int at) { return (levels[(at - 1) % levels.length] + levels[(at + levels.length - 2) % levels.length] + levels[(at + levels.length - 3) % levels.length]) / 3; }
 
+  /* while it talks itself, the tablet takes its own voice out of what the microphone hears, if it can */
+  private android.media.audiofx.AcousticEchoCanceler less;
+  private void still(AudioRecord mic) {
+    try {
+      if (less != null) { less.release(); less = null; }
+      if (mic != null && android.media.audiofx.AcousticEchoCanceler.isAvailable()) { less = android.media.audiofx.AcousticEchoCanceler.create(mic.getAudioSessionId()); if (less != null) less.setEnabled(true); }
+    } catch (Exception e) { less = null; }
+  }
+
   private LinkedBlockingQueue<byte[]> out;
   private final Level ear = new Level();
   private void open(ArrayDeque<short[]> before, int most) throws java.io.IOException {
@@ -178,8 +193,9 @@ final class Ear extends Thread {
         boolean talk = ear.talk && level > near();
         levels[at % levels.length] = level;
         at++;
-        if (mode == NAME) room(at);
-        if (clap != null && mode == NAME && clap.hear(x, usual(.6))) heard.claps();
+        Talk now = guest;
+        if (mode == NAME && now == null) room(at); // a conversation is not the usual sound of the room
+        if (clap != null && mode == NAME && now == null && clap.hear(x, usual(.6))) heard.claps();
         if (spoke >= 0) {
           if (smooth(at) < line) low++; else { low = 0; spoke++; }
           if (low >= 26) { heard.pause(spoke > 15); spoke = -1; }
@@ -187,7 +203,7 @@ final class Ear extends Thread {
         loud = talk ? loud + 1 : Math.max(0, loud - 1);
         quiet = talk ? 0 : quiet + 1;
         before.add(x);
-        if (before.size() > 110) before.poll();
+        if (before.size() > 150) before.poll();
         if (rest > 0) rest--;
 
         if (mode == TEACH) {
@@ -203,7 +219,17 @@ final class Ear extends Thread {
           out.add(louder(x));
           length++;
           if (quiet > 25 || length > 400) { out.add(END); out = null; loud = 0; heard.silent(); }
-        } else if ((mode == ASK || called == null) && loud >= 8) { open(before, 45); length = quiet = 0; }
+        } else if (now == null && (mode == ASK || called == null) && loud >= 8) { open(before, 45); length = quiet = 0; }
+        if (now != null) {
+          if (now.over()) { still(null); guest = null; given = false; if (called != null) called.forget(); rest = 25; continue; }
+          boolean first = !given;
+          if (first) { given = true; still(mic); if (tapped) now.tapped(); else { List<byte[]> l = new ArrayList<>(); for (short[] y : before) l.add(louder(y)); now.called(l, usual(.5) > caller * .12); } }
+          /* what counts as the owner still talking: a part of how loud the name was called, and more than a TV has */
+          double need = tapped ? Math.max(24, usual(.85) * 1.1) : Math.max(caller * .2, Math.min(caller * .6, usual(.85) * 1.15));
+          if (!first || tapped) now.hear(louder(x), smooth(at), Math.max(need, ear.floor * 1.5), ear.talk);
+          if (called != null && now.speaking()) { if (!says) { says = true; called.forget(); } System.arraycopy(x, 0, four, (at - 1) % 4 * STEP, STEP); if (at % 4 == 0 && called.feed(four) >= 2.1) now.interrupt(); } else says = false;
+          continue;
+        }
         if (mode != NAME || called == null) continue;
         System.arraycopy(x, 0, four, (at - 1) % 4 * STEP, STEP);
         if (at % 4 != 0) continue;
@@ -215,6 +241,7 @@ final class Ear extends Thread {
         if (rest == 0) { rest = 75; peakAt = -1; boolean second = again(); length = quiet = 0; calledNow(at); java.util.Arrays.fill(wait, -1); most = 0; double u = usual(.85); boolean noisy = usual(.5) > caller * .12; if (noisy || second || !stranger(before)) { tried = caller > u * 1.4 ? 0 : System.nanoTime(); heard.name(caller > u * (second ? 1.1 : 1.4), noisy); } else { spoke = -1; missed("other"); android.util.Log.i("PrayerClock", "another voice"); } }
       }
     } catch (Exception e) { failed = true; android.util.Log.w("PrayerClock", "ear", e); } finally {
+      still(null);
       if (out != null) out.add(END);
       if (mic != null) try { mic.release(); } catch (Exception e) { /* gone */ }
     }

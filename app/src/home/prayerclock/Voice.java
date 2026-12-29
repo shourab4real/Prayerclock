@@ -206,6 +206,85 @@ final class Voice implements RecognitionListener {
     for (int i = 0; i < l.length - 80; i++) l[i].delete();
   }
 
+  // --- a real conversation ---
+
+  private Talk talk;
+  private int kind = -1, misses; // which of Google's live models works with this key
+  private long pause; // the free share is used up, or it did not work: the ordinary way until then
+  private boolean trying;
+  private String whyNot = "";
+  private String key = "";
+  private boolean liveOn = true;
+  /** For the page: may it be used now, and if not, why. */
+  org.json.JSONObject live() { try { return new org.json.JSONObject().put("on", liveOn).put("ok", liveOn && kind >= 0 && !key.isEmpty() && System.currentTimeMillis() > pause).put("why", whyNot); } catch (Exception e) { return new org.json.JSONObject(); } }
+  private void tellLive() { page.run("PAD.live=" + live() + ";Voice.liveIs&&Voice.liveIs()"); }
+  void live(boolean on) { liveOn = on; a.getSharedPreferences("clock-voice", 0).edit().putBoolean("live", on).apply(); if (!on) endTalk(); tellLive(); if (on) findLive(0); }
+  /** Finds out ahead of time which live model this key may use, so that a call never has to wait for that. */
+  void liveKey(String k) { if (k.equals(key)) return; key = k; if (k.isEmpty()) { endTalk(); tellLive(); return; } android.content.SharedPreferences p = a.getSharedPreferences("clock-voice", 0); liveOn = p.getBoolean("live", true); kind = p.getInt("kind", -1); if (kind >= Talk.KINDS) kind = -1; findLive(0); }
+  private void findLive(int from) {
+    if (trying || key.isEmpty() || !liveOn) return;
+    if (kind >= 0 && from == 0) { tellLive(); return; }
+    trying = true;
+    probe(from, "");
+  }
+  private void probe(int n, String why) {
+    if (n >= Talk.KINDS) { trying = false; whyNot = why; android.util.Log.w("PrayerClock", "no live voice: " + why); tellLive(); ui.postDelayed(() -> findLive(0), 20 * 60_000); return; }
+    try {
+      new Talk(key, sample(""), n, null, true, (what, d) -> ui.post(() -> {
+        if (what.equals("up")) { trying = false; kind = n; misses = 0; whyNot = ""; a.getSharedPreferences("clock-voice", 0).edit().putInt("kind", n).apply(); tellLive(); }
+        else if (what.equals("fail")) { String w = d.optString("why"); log("live kind " + n + ": " + w); if (w.equals("net")) { trying = false; whyNot = "net"; tellLive(); ui.postDelayed(() -> findLive(0), 60_000); } else probe(n + 1, w); }
+      })).start();
+    } catch (Exception e) { trying = false; }
+  }
+  private static org.json.JSONObject sample(String voice) throws org.json.JSONException {
+    org.json.JSONObject s = new org.json.JSONObject("{\"generationConfig\":{\"responseModalities\":[\"AUDIO\"]},\"tools\":[{\"functionDeclarations\":[{\"name\":\"home\",\"description\":\"Does things in the home.\",\"parameters\":{\"type\":\"OBJECT\",\"properties\":{\"commands\":{\"type\":\"ARRAY\",\"items\":{\"type\":\"STRING\"}}}}}]},{\"googleSearch\":{}}],\"realtimeInputConfig\":{\"automaticActivityDetection\":{\"disabled\":true}},\"inputAudioTranscription\":{},\"outputAudioTranscription\":{}}");
+    if (!voice.isEmpty()) s.getJSONObject("generationConfig").put("speechConfig", new org.json.JSONObject("{\"voiceConfig\":{\"prebuiltVoiceConfig\":{\"voiceName\":\"" + voice.replaceAll("[^A-Za-z]", "") + "\"}}}"));
+    return s;
+  }
+  /** Starts one: after its name (the last three seconds go along) or after a tap. */
+  void talk(org.json.JSONObject setup, boolean tapped) {
+    endTalk();
+    if (mute || kind < 0 || key.isEmpty()) { page.run("Voice.live('fail',{why:'off'})"); return; }
+    quiet(); after.clear(); wanted = saying = null; talking = asking = false;
+    if (mouth != null && speaks) mouth.stop();
+    if (tapped && !inside) drop();
+    if (mic != null && ears != Ear.NAME) stopMic();
+    Talk[] me = new Talk[1];
+    me[0] = talk = new Talk(key, setup, kind, null, false, (what, d) -> ui.post(() -> {
+      if (me[0] != talk) return;
+      if (what.equals("up")) misses = 0;
+      if (what.equals("fail")) { talk = null; String w = d.optString("why").toLowerCase(Locale.ROOT); broke(w); }
+      if (what.equals("end")) talk = null;
+      page.run("Voice.live(" + org.json.JSONObject.quote(what) + "," + d + ")");
+      if (talk == null) tend();
+    }));
+    tend();
+    if (mic == null) { talk = null; page.run("Voice.live('fail',{why:'mic'})"); return; }
+    mic.to(talk, tapped);
+    talk.start();
+  }
+  private void broke(String why) {
+    log("live broke: " + why);
+    boolean spent = why.contains("quota") || why.contains("exhaust") || why.contains("429") || why.contains("billing");
+    if (spent) { pause = System.currentTimeMillis() + 15 * 60_000; whyNot = "busy"; ui.postDelayed(this::tellLive, 15 * 60_000 + 500); }
+    else if (!why.equals("net") && !why.equals("off") && ++misses >= 2) { int k = kind; kind = -1; misses = 0; whyNot = why; if (!trying) { trying = true; probe((k + 1) % Talk.KINDS, why); } }
+    tellLive();
+  }
+  void talkDone(String id, String name, String what) { if (talk != null) talk.done(id, name, what); }
+  /** One sentence in a voice, to choose from. */
+  void sample(String voice, String text) {
+    endTalk();
+    if (kind < 0 || key.isEmpty()) return;
+    try {
+      Talk[] me = new Talk[1];
+      org.json.JSONObject s = sample(voice);
+      s.put("systemInstruction", new org.json.JSONObject().put("parts", new JSONArray().put(new org.json.JSONObject().put("text", "Say exactly what you are asked to say, warmly, and nothing else."))));
+      me[0] = talk = new Talk(key, s, kind, text, false, (what, d) -> ui.post(() -> { if (me[0] == talk && (what.equals("end") || what.equals("fail"))) talk = null; }));
+      talk.start();
+    } catch (Exception e) { talk = null; }
+  }
+  private void endTalk() { Talk t = talk; talk = null; if (t != null) t.end(); }
+
   // --- listening ---
 
   private SpeechRecognizer ear;
@@ -315,7 +394,7 @@ final class Voice implements RecognitionListener {
     ui.removeCallbacks(again);
     long now = System.currentTimeMillis();
     load();
-    boolean go = !mute && (teaching || !loading && (want || asking && !plain)) && may && !talking && !(asking && plain) && a.checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED;
+    boolean go = !mute && (teaching || !loading && (want || talk != null || asking && !plain)) && may && !talking && !(asking && plain) && a.checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED;
     if (go && now < hold) { ui.postDelayed(again, hold - now + 50); go = false; }
     if (!go) { stopMic(); return; }
     int job = teaching ? Ear.TEACH : asking ? Ear.ASK : Ear.NAME;
@@ -339,6 +418,7 @@ final class Voice implements RecognitionListener {
     ui.postDelayed(() -> { if (mic == me[0] && mic.failed) { mic = null; hold = System.currentTimeMillis() + 5000; tend(); } }, 1500);
   }
   private void stopMic() {
+    if (talk != null && mic != null) { endTalk(); page.run("Voice.live('end',{})"); }
     if (mic != null) { mic.end(); mic = null; }
     shut(next);
     next = null;
@@ -350,7 +430,7 @@ final class Voice implements RecognitionListener {
 
   /** Someone started talking. */
   private void speech(Ear from, ParcelFileDescriptor p) {
-    if (from != mic || Build.VERSION.SDK_INT < 33) { shut(p); return; }
+    if (from != mic || talk != null && ears != Ear.NAME || Build.VERSION.SDK_INT < 33) { shut(p); return; }
     if (busy) { shut(next); next = p; return; }
     if (ear == null || !inside) { drop(); ear = SpeechRecognizer.createOnDeviceSpeechRecognizer(a); ear.setRecognitionListener(this); inside = true; }
     sound = p;
@@ -406,6 +486,7 @@ final class Voice implements RecognitionListener {
   }
 
   void hush() {
+    endTalk();
     later.clear();
     after.clear();
     ui.removeCallbacks(slow);
@@ -416,7 +497,7 @@ final class Voice implements RecognitionListener {
     if (!inside && ear != null) drop();
     tend();
   }
-  void end() { want = false; hush(); stopMic(); drop(); if (mouth != null) mouth.shutdown(); mouth = null; speaks = false; ui.removeCallbacksAndMessages(null); }
+  void end() { want = false; key = ""; hush(); stopMic(); drop(); if (mouth != null) mouth.shutdown(); mouth = null; speaks = false; ui.removeCallbacksAndMessages(null); }
 
   private static JSONArray list(Bundle b) { ArrayList<String> l = b.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION); return new JSONArray(l == null ? new ArrayList<>() : l); }
   @Override public void onResults(Bundle b) {
