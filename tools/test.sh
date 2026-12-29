@@ -49,6 +49,18 @@ S=$(adb shell wm size | grep -o '[0-9]*x[0-9]*' | tail -1); W=${S%x*}; H=${S#*x}
 if [ "$W" -lt "$H" ]; then t=$W; W=$H; H=$t; fi
 sw() { adb shell input swipe $((W*$1/100)) $((H*$2/100)) $((W*$3/100)) $((H*$4/100)) ${5:-250}; sleep 3; }
 js() { adb shell "am start -n home.prayerclock/.MainActivity --es js '$1'" > /dev/null; sleep ${2:-2}; }
+if [ -f tools/onlybrain ]; then
+  python3 tools/brain.py > "$O/brain.txt" 2>&1 & sleep 1; adb shell pm grant home.prayerclock android.permission.RECORD_AUDIO; adb shell am force-stop home.prayerclock; sleep 1
+  adb shell am start -W -n home.prayerclock/.MainActivity --es set "$SET" --es from http://10.0.2.2:8000/ --es brain http://10.0.2.2:8778/models/; sleep 14
+  js 'console.log("BRAIN at first "+PAD.brain);["brain","thought"].forEach(function(k){var f=Voice[k];Voice[k]=function(a,b){console.log(k+" "+JSON.stringify(a)+" "+JSON.stringify(b));return f(a,b)}});var s=PAD.send;PAD.send=function(m){if(/speak|listen/.test(m.act))console.log("SEND "+JSON.stringify(m).slice(0,150));s(m)};Kasa.near=Kasa.far=Kasa.sync=function(){};Kasa.all().forEach(function(d){d.off=false;d.on=false});Kasa.set=function(d,on,f){console.log("SWITCH "+d.name+" "+on);d.on=on;f(null)};1'
+  js 'Faces.settings();[].filter.call(document.querySelectorAll(".r"),function(r){return /Its brain/.test(r.textContent)})[0].querySelector("b").click();1' 3; shot b1
+  js 'bkey.value="BAD-key-0123456789abcdef";bsave.click();1' 5; js 'bwhy.textContent'; js 'bkey.value="GOOD-key-0123456789abcdef";bsave.click();1' 5; js 'bwhy.textContent'; shot b2
+  js 'brainset.querySelector(".done").click();settings.querySelector(".done").click();localStorage.length+" key in page: "+/GOOD/.test(JSON.stringify(localStorage))'
+  ask() { js "Voice.close();nmic.click();setTimeout(function(){Voice.hear([\"$1\"])},300);1" ${2:-12}; }
+  ask "why is the sky blue"; shot b3; ask "who was the first man on the moon"; ask "its getting dark in here"
+  js 'PAD.send({act:"brainOff"});1' 3; js 'console.log("BRAIN after off "+PAD.brain);1'; js 'PAD.send({act:"brainKey",key:"GOOD-key-0123456789abcdef"});1' 4
+  adb shell am force-stop home.prayerclock; sleep 1; adb shell am start -W -n home.prayerclock/.MainActivity; sleep 12; js 'console.log("BRAIN after a restart "+PAD.brain);1'
+  note "crashes: $(grep -c 'FATAL EXCEPTION' "$L")"; exit 0; fi
 if [ -f tools/onlylook ]; then for f in clock dial mod prayer switch weather cal; do js "Faces.to(\"$f\");1" 4; shot 9-$f; done; js 'Faces.to("switch");1' 3; adb shell input tap $((W/2)) $((H/2)); sleep 2; shot 9-tapped; adb shell input swipe $((W/2)) $((H/2)) $((W*7/10)) $((H*6/10)) 900; sleep 1; shot 9-dragged; js 'Faces.settings();1' 2; shot 9-settings; note "crashes: $(grep -c 'FATAL EXCEPTION' "$L")"; note "errors: $(grep -ciE 'uncaught|broken' "$L")"; exit 0; fi
 F='document.body.dataset.face+" "+faces.style.transform+" "+innerWidth+"x"+innerHeight'
 sw 80 10 20 10 1500; js "$F"; sw 80 85 20 85 400; js "$F"; js 'fire.pause();document.body.classList.add("plain");1'; sw 80 10 20 10 1500; js "$F"; sw 80 85 20 85 300; js "$F"; js 'fire.play();document.body.classList.remove("plain");var t=[],q=performance.now();window.gaps=t;requestAnimationFrame(function f(x){t.push(Math.round(x-q));q=x;if(t.length<400)requestAnimationFrame(f)});1' 1; for i in 1 2 3; do adb shell input swipe $((W*80/100)) $((H/10)) $((W*20/100)) $((H/10)) 200; adb shell input swipe $((W*20/100)) $((H/10)) $((W*80/100)) $((H/10)) 200; done; js 'gaps.join(" ")'

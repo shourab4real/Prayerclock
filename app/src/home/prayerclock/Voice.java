@@ -158,7 +158,7 @@ final class Voice implements RecognitionListener {
     tend();
     mouth();
     ui.removeCallbacks(slow);
-    ui.postDelayed(slow, 2200);
+    ui.postDelayed(slow, 2200 + Math.min(1800, s.length() * 12L)); // a long sentence takes longer to make
     if (speaks) make(s); else later.add(s);
     tidy();
   }

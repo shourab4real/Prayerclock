@@ -62,7 +62,7 @@
   /* one drawing size, scaled to any tablet and either way up */
   function size() {
     var w = window.innerWidth, h = window.innerHeight, tall = h > w;
-    if (/^(mail|pass|c[nluw]\d|aname|ame)$/.test((document.activeElement || {}).id) && Math.abs(w - size.w) < 2) return; /* the keyboard is up */
+    if (/^(mail|pass|c[nluw]\d|aname|ame|bkey|email|epass|ecode)$/.test((document.activeElement || {}).id) && Math.abs(w - size.w) < 2) return; /* the keyboard is up */
     size.w = w; W = tall ? 1240 : 1920; var z = w / W; H = Math.round(h / z);
     document.body.classList.toggle('tall', tall);
     [].forEach.call(document.querySelectorAll('#stage,.sheet,#ask,#grid,.pane,#night,#lock,#voice'), function (n) { n.style.width = W + 'px'; n.style.height = H + 'px'; n.style.transform = 'scale(' + z + ')'; }); $('nav').style.transform = 'scale(' + z + ')'; $('nav').style.minWidth = W + 'px';
@@ -129,7 +129,7 @@
   $('strip').addEventListener('pointermove', function (e) { if (from && Math.abs(e.clientX - from[0]) + Math.abs(e.clientY - from[1]) > 12) drop(); });
   ['pointerup', 'pointercancel', 'scroll'].forEach(function (t) { $('strip').addEventListener(t, drop); });
   $('strip').addEventListener('click', function (e) { var n = e.target.closest('.s'); drop(); if (n && !held) flip(byKey(n.getAttribute('data-k'))); held = false; });
-  document.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+  document.addEventListener('contextmenu', function (e) { if (e.target.tagName !== 'INPUT') e.preventDefault(); });
   var asking = null;
   function askRemove(d) {
     if (!d || PAD.pinned) return; asking = d; $('mid').hidden = !!d.add; $('remove').hidden = !!d.run;

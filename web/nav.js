@@ -8,6 +8,7 @@ var Nav = (function () {
     else if (!$('lock').hidden) $('kc').click();
     else if (!$('ask').hidden) $('keep').click();
     else if (!$('agent').hidden) $('agent').querySelector('.done').click();
+    else if (!$('brainset').hidden) $('brainset').querySelector('.done').click();
     else if (!$('eyeset').hidden) $('eyeset').querySelector('.done').click();
     else if (!$('camset').hidden) $('camset').querySelector('.done').click();
     else if (!$('login').hidden) $('login').querySelector('.done').click();
