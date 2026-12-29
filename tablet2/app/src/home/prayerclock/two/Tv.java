@@ -37,7 +37,7 @@ final class Tv {
   private final ScheduledExecutorService one = Executors.newSingleThreadScheduledExecutor(r -> new Thread(r, "tv"));
   private JSONObject cfg = new JSONObject();
   private volatile boolean front;
-  private Boolean on; // null until it was asked once
+  private volatile Boolean on; // null until it was asked once
   private boolean reach, tells = true;
   private long slept; // when it was turned off from here, on a TV that does not tell
   private String app, told = "";
@@ -53,6 +53,7 @@ final class Tv {
     page = p;
     try { cfg = new JSONObject(s.get()); } catch (Exception e) { /* no TV yet */ }
     one.scheduleWithFixedDelay(() -> { if (front && ready()) try { poll(); if (on == Boolean.TRUE) guard(); tell(); } catch (Throwable e) { log("poll", e); } }, 3, 20, TimeUnit.SECONDS);
+    hand.scheduleWithFixedDelay(this::tend, 6, 6, TimeUnit.SECONDS);
   }
   private static void log(String w, Throwable e) { android.util.Log.w("Tablet2", "tv " + w + ": " + e); }
   private synchronized boolean ready() { return cfg.has("ip") && cfg.optBoolean("ok"); }
@@ -75,22 +76,30 @@ final class Tv {
   void ask(JSONObject m) {
     int id = m.optInt("id");
     String what = m.optString("do");
+    if (what.equals("ready")) { hand.execute(() -> ready(true)); return; }
+    if (what.equals("key")) {
+      hand.execute(() -> {
+        String bad = null;
+        try { if (ready()) keys(m.getString("key"), Math.max(1, Math.min(30, m.optInt("n", 1)))); else bad = "none"; } catch (Bad e) { bad = e.getMessage(); } catch (Exception e) { log("key", e); bad = "The TV is not answering."; }
+        page.run("TV.done(" + id + "," + (bad == null ? "null" : JSONObject.quote(bad)) + ")");
+      });
+      return;
+    }
     one.execute(() -> {
       String bad = null;
       try {
         if (what.equals("find")) { page.run("TV.found(" + id + "," + find(null) + ")"); return; }
-        if (what.equals("connect")) { hang(); connect(m); }
+        if (what.equals("connect")) { hand.submit(this::hang).get(8, TimeUnit.SECONDS); connect(m); }
         else if (!ready()) bad = "none";
         else if (what.equals("keep")) { set("keep", m.optBoolean("on")); alone = 0; enough = false; if (keep()) { poll(); if (on == Boolean.TRUE && app == null) alone = 1; } }
-        else if (what.equals("forget")) { hang(); mark = new Object(); synchronized (this) { cfg = new JSONObject(); } safe.put(""); on = null; app = null; }
+        else if (what.equals("forget")) { hand.submit(this::hang).get(8, TimeUnit.SECONDS); mark = new Object(); synchronized (this) { cfg = new JSONObject(); } safe.put(""); on = null; app = null; }
         else {
           mark = new Object();
-          if (!what.equals("key")) hang();
+          if (what.equals("on") || what.equals("off")) hand.submit(this::hang).get(8, TimeUnit.SECONDS);
           switch (what) {
             case "on": power(true); break;
             case "off": power(false); break;
             case "open": open(m.getString("app")); break;
-            case "key": keys(m.getString("key"), Math.max(1, Math.min(30, m.optInt("n", 1)))); break;
             default: bad = "What?";
           }
         }
@@ -264,19 +273,23 @@ final class Tv {
 
   private void open(String k) throws Exception {
     if (!k.equals(CLOCK) && !k.equals("youtube") && !k.equals("netflix")) throw new Bad("I cannot open that one.");
-    poll();
+    String say = k.equals(CLOCK) ? "clock" : "open";
+    shout(say);
+    /* when it is on, ask once and be done: asking again would start the app over */
+    if (on != Boolean.TRUE) poll();
+    if (on == Boolean.TRUE) try { start(k); shout(say); hand.execute(() -> ready(true)); return; } catch (IOException e) { poll(); }
     boolean cold = on != Boolean.TRUE;
-    if (cold) { power(true); mark = new Object(); /* not the clock, then */ nap(4000); }
-    if (k.equals(CLOCK)) { enough = false; alone = 0; }
+    if (cold) { power(true); nap(4000); }
     for (int i = 0; ; i++) {
-      Exception bad = null;
-      try { start(k); } catch (Exception e) { bad = e; }
-      nap(i == 0 ? 1500 : 2500);
-      if (bad == null && look() && k.equals(app)) break;
-      if (i < (cold ? 6 : 3)) continue;
-      throw bad instanceof Bad ? bad : new Bad("The TV did not open " + title(k) + ".");
+      shout(say);
+      try {
+        start(k);
+        if (cold) { nap(3000); if (look() && app != null && !k.equals(app)) start(k); }
+        hand.execute(() -> ready(true));
+        return;
+      } catch (IOException e) { if (i >= (cold ? 6 : 2)) throw new Bad("The TV did not open " + title(k) + "."); }
+      nap(2000);
     }
-    if (k.equals(CLOCK)) opened = SystemClock.elapsedRealtime();
   }
   private static String title(String k) { return k.equals(CLOCK) ? "PrayerClock" : k.equals("youtube") ? "YouTube" : "Netflix"; }
   private void start(String k) throws Exception {
@@ -292,25 +305,45 @@ final class Tv {
 
   // --- its buttons ---
 
+  /* The buttons have a thread and a line of their own, so nothing else makes them wait: not opening an app, not asking the TV how it is.
+     The line is opened ahead of time and stays open while the remote is in use. */
+  private final ScheduledExecutorService hand = Executors.newSingleThreadScheduledExecutor(r -> new Thread(r, "tv-hand"));
+  private Wire line;
+  private volatile long used;
+  private long shouted;
   private void keys(String k, int n) throws Exception {
     if (!KEYS.contains(k)) throw new Bad("I do not have that button.");
-    if (line != null && line.alive()) try { tap(n, "KEY_" + k); return; } catch (IOException e) { log("line", e); }
-    hang();
-    poll();
-    if (on != Boolean.TRUE) throw new Bad("The TV is off.");
-    line = wire(9000);
-    try { tap(n, "KEY_" + k); } catch (IOException e) { hang(); throw e; }
+    used = SystemClock.elapsedRealtime();
+    if (on == Boolean.FALSE && !awake()) throw new Bad("The TV is off.");
+    for (int go = 0; ; go++) {
+      boolean fresh = line == null;
+      try {
+        if (fresh) line = wire(6000);
+        for (int i = 0; i < n; i++) { if (i > 0) nap(90); line.write(1, press("Click", "KEY_" + k).getBytes(StandardCharsets.UTF_8)); }
+        break;
+      } catch (IOException e) { hang(); if (fresh || go > 0) { if (!awake()) throw new Bad("The TV is off."); throw e; } }
+    }
+    if (used - shouted > 10_000) { shouted = used; shout("hand"); }
   }
-  /** The line stays open for a while after a button, so the next one works at once. Only the "tv" thread uses it. */
-  private Wire line;
-  private long lineAt;
-  private void tap(int n, String key) throws Exception {
-    for (int i = 0; i < n; i++) { if (i > 0) nap(130); line.write(1, press("Click", key).getBytes(StandardCharsets.UTF_8)); }
-    lineAt = SystemClock.elapsedRealtime();
-    long at = lineAt;
-    one.schedule(() -> { if (at == lineAt) hang(); }, 45, TimeUnit.SECONDS);
+  /** Opens the line before a button is pressed. */
+  private void ready(boolean now) { try { if (now) used = SystemClock.elapsedRealtime(); if (line == null && front && ready() && on == Boolean.TRUE) line = wire(6000); } catch (Exception e) { log("line", e); } }
+  /** Answers the TV's "are you there", notices when it hung up, and hangs up itself after ten quiet minutes. */
+  private void tend() {
+    if (line == null) return;
+    if (!front || SystemClock.elapsedRealtime() - used > 10 * MINUTE) { hang(); return; }
+    if (!line.alive()) { hang(); ready(false); }
   }
   private void hang() { if (line != null) line.close(); line = null; }
+  private boolean awake() { try { JSONObject d = rest(get("ip"), "/api/v2/", "GET", 1500).body.optJSONObject("device"); return d != null && (!d.has("PowerState") || d.optString("PowerState").equals("on")); } catch (IOException e) { return false; } }
+  /** Tells the big tablet, on this Wi-Fi only, that someone is using the TV, so it does not bring its clock back meanwhile. */
+  private void shout(String what) {
+    try (DatagramSocket s = new DatagramSocket()) {
+      s.setBroadcast(true);
+      byte[] b = ("PrayerClock " + what).getBytes(StandardCharsets.UTF_8);
+      String me = Net.address();
+      for (String to : new String[] {me.replaceAll("\\d+$", "255"), "255.255.255.255"}) if (!to.isEmpty()) try { s.send(new DatagramPacket(b, b.length, InetAddress.getByName(to), 47811)); } catch (IOException e) { /* the other may go */ }
+    } catch (Exception e) { log("shout", e); }
+  }
   private static String press(String how, String key) throws Exception {
     return new JSONObject().put("method", "ms.remote.control").put("params", new JSONObject().put("Cmd", how).put("DataOfCmd", key).put("Option", "false").put("TypeOfRemote", "SendRemoteKey")).toString();
   }

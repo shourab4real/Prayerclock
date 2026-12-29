@@ -75,6 +75,8 @@ public class MainActivity extends Activity {
       public String get() { return store.hidden("tv"); }
       public void put(String v) { store.put("_tv", v); }
     }, js -> ui.post(() -> run(js)));
+    /* so the other tablet's "the TV is being used" gets through */
+    try { android.net.wifi.WifiManager.MulticastLock l = ((android.net.wifi.WifiManager) getApplicationContext().getSystemService(WIFI_SERVICE)).createMulticastLock("tv"); l.setReferenceCounted(false); l.acquire(); } catch (Exception e) { /* it works without on most */ }
     library = new Library(this);
     center = new Center(new Center.Stage() {
       private final Runnable tick = () -> center.tick();

@@ -44,7 +44,9 @@ final class Tv {
   private int misses;
   private Object mark = new Object(); // a new one for every request, so an older plan gives up
   private long alone, opened, searched;
-  private boolean watched, enough;
+  private boolean watched, enough, dark, sure = true;
+  private volatile long handed = -99 * MINUTE; // when the TV was last used from the other tablet
+  private volatile boolean held; // something was opened on purpose, and the TV may not say what is on its screen
   private final Map<String, String> good = new HashMap<>();
   private final Set<String> missing = new HashSet<>();
 
@@ -53,7 +55,30 @@ final class Tv {
     page = p;
     try { cfg = new JSONObject(s.get()); } catch (Exception e) { /* no TV yet */ }
     one.scheduleWithFixedDelay(() -> { if (front && ready()) try { poll(); if (on == Boolean.TRUE) guard(); tell(); } catch (Throwable e) { log("poll", e); } }, 3, 20, TimeUnit.SECONDS);
+    Thread t = new Thread(this::hear, "tv-other");
+    t.setDaemon(true);
+    t.start();
   }
+  /** The other tablet says on this Wi-Fi when its remote is used. All it can do here is keep the clock from coming back for a while. */
+  private void hear() {
+    while (true) {
+      try (DatagramSocket s = new DatagramSocket(null)) {
+        s.setReuseAddress(true);
+        s.bind(new InetSocketAddress(47811));
+        DatagramPacket p = new DatagramPacket(new byte[64], 64);
+        while (true) {
+          p.setLength(64);
+          s.receive(p);
+          byte[] from = p.getAddress().getAddress();
+          if (from.length != 4 || !Net.homeAddress(from[0] & 255, from[1] & 255)) continue;
+          String w = new String(p.getData(), 0, p.getLength(), StandardCharsets.UTF_8);
+          if (w.equals("PrayerClock hand") || w.equals("PrayerClock open")) { handed = SystemClock.elapsedRealtime(); if (w.endsWith("open")) held = true; }
+          else if (w.equals("PrayerClock clock")) { handed = -99 * MINUTE; held = false; }
+        }
+      } catch (Exception e) { log("other tablet", e); nap(30_000); }
+    }
+  }
+  private boolean inUse(long ms) { return SystemClock.elapsedRealtime() - handed < ms; }
   private static void log(String w, Throwable e) { android.util.Log.w("PrayerClock", "tv " + w + ": " + e); }
   private synchronized boolean ready() { return cfg.has("ip") && cfg.optBoolean("ok"); }
   private synchronized String get(String k) { return cfg.optString(k); }
@@ -136,23 +161,27 @@ final class Tv {
       now = !tells || d.optString("PowerState").equals("on");
       /* some TVs still answer for a while after they were turned off, and do not say that their screen is dark */
       if (slept > 0) { if (SystemClock.elapsedRealtime() - slept > 15_000 && look() && app != null) slept = 0; else now = false; }
+      if (!now) dark = true;
       if (d.optString("wifiMac").matches("(?i)([0-9a-f]{2}:){5}[0-9a-f]{2}") && !d.optString("wifiMac").equals(get("mac"))) set("mac", d.optString("wifiMac"));
     } catch (IOException e) {
       reach = false;
+      if (misses >= 3) dark = true; // a slow answer is not the same as being turned off
       if (++misses < 2 && on == Boolean.TRUE) return; // one lost answer does not mean off
       if (misses > 2 && SystemClock.elapsedRealtime() - searched > 20 * MINUTE) moved(); // the router may have given it another address
     }
     Boolean was = on;
     synchronized (this) { on = now; if (!now) app = null; }
-    if (!now) { alone = 0; watched = enough = false; missing.clear(); return; }
-    if (was == Boolean.FALSE && keep()) { Object m = mark; one.schedule(() -> greet(m, 0), 4, TimeUnit.SECONDS); }
+    if (!now) { if (dark && !inUse(MINUTE)) held = false; alone = 0; watched = enough = false; missing.clear(); return; }
+    boolean woke = was == Boolean.FALSE && dark;
+    dark = false;
+    if (woke && keep()) { Object m = mark; one.schedule(() -> greet(m, 0), 4, TimeUnit.SECONDS); }
     look();
   }
 
   /** What is on its screen, as far as the TV tells: one of the apps above, or null for anything else. */
   private boolean look() {
     String seen = null;
-    boolean answered = false;
+    boolean answered = false, lost = false;
     List<String> order = new ArrayList<>(APPS.keySet());
     if (app != null) { order.remove(app); order.add(0, app); }
     for (String k : order) {
@@ -167,10 +196,11 @@ final class Tv {
         good.put(k, id);
         if (a.body.optBoolean("visible")) seen = k;
         break;
-      } catch (IOException e) { here = true; }
+      } catch (IOException e) { here = lost = true; }
       if (!here) missing.add(k);
     }
-    if (answered) synchronized (this) { app = seen; }
+    sure = answered && (seen != null || !lost); // one lost answer could have been the one on its screen
+    if (sure) synchronized (this) { app = seen; }
     return answered;
   }
 
@@ -179,7 +209,7 @@ final class Tv {
   /** It was just turned on: bring up the clock, a few times if the TV is still starting. */
   private void greet(Object m, int n) {
     try {
-      if (m != mark || on != Boolean.TRUE || !keep()) return;
+      if (m != mark || on != Boolean.TRUE || !keep() || inUse(2 * MINUTE)) return;
       look();
       if (CLOCK.equals(app) || n > 0 && app != null) { tell(); return; }
       start(CLOCK);
@@ -195,11 +225,12 @@ final class Tv {
       so if someone leaves the clock again right after it was brought back, it is left alone until the TV is turned on again. */
   private void guard() {
     long now = SystemClock.elapsedRealtime();
-    if (!keep()) return;
-    if (CLOCK.equals(app)) { alone = 0; watched = false; if (now - opened > 10 * MINUTE) enough = false; return; }
+    if (!keep() || !sure) return;
+    if (CLOCK.equals(app)) { if (!inUse(MINUTE / 2)) held = false; alone = 0; watched = false; if (now - opened > 10 * MINUTE) enough = false; return; }
     if (app != null) { alone = 0; watched = true; enough = false; return; }
     if (alone == 0) { alone = now; return; }
-    if (enough || now - alone < (watched ? MINUTE / 2 : 5 * MINUTE)) return;
+    if (enough || inUse(3 * MINUTE) || held && !watched || now - alone < (watched ? 2 * MINUTE : 5 * MINUTE)) return;
+    held = false;
     enough = true;
     watched = false;
     alone = 0;
@@ -265,13 +296,15 @@ final class Tv {
     poll();
     boolean cold = on != Boolean.TRUE;
     if (cold) { power(true); mark = new Object(); /* not the clock, then */ nap(4000); }
-    if (k.equals(CLOCK)) { enough = false; alone = 0; }
+    if (k.equals(CLOCK)) { enough = held = false; alone = 0; handed = -99 * MINUTE; } else held = true;
     for (int i = 0; ; i++) {
       Exception bad = null;
       try { start(k); } catch (Exception e) { bad = e; }
       nap(i == 0 ? 1500 : 2500);
-      if (bad == null && look() && k.equals(app)) break;
+      /* open it again only when something else is clearly still there; starting it twice would throw out what was just begun */
+      if (bad == null && (look() && k.equals(app) || app == null || !sure)) break;
       if (i < (cold ? 6 : 3)) continue;
+      if (bad == null) break;
       throw bad instanceof Bad ? bad : new Bad("The TV did not open " + title(k) + ".");
     }
     if (k.equals(CLOCK)) opened = SystemClock.elapsedRealtime();

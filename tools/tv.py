@@ -1,6 +1,6 @@
 # A pretend Samsung TV for the test: tells about itself, opens apps, takes button presses over a secure line, wakes by the network signal.
 import json,http.server,socketserver,threading,socket,ssl,base64,hashlib,struct,subprocess,sys,time,urllib.parse as U
-S={'on':True,'app':'home','token':None,'allow':'yes','deep':False,'up':0,'tells':'1','linger':0,'deaf':'0','off':0}
+S={'on':True,'app':'home','token':None,'allow':'yes','deep':False,'up':0,'tells':'1','linger':0,'deaf':'0','slow':'0','mute':'0','off':0}
 APPS={'PrayrClock.PrayerClock':'clock','111299001912':'youtube','3201907018807':'netflix'}
 D='/tmp/tvcert';ID='uuid:test-tv'
 def log(*a):print('TV',*a,flush=True)
@@ -17,6 +17,8 @@ class H(http.server.BaseHTTPRequestHandler):
                 if k=='on':turn(v=='1')
                 else:S[k]=v if k!='deep' else v=='1'
             return s.out(200,S)
+        if S['mute']=='1':time.sleep(3);s.connection.close();return
+        if float(S['slow']):time.sleep(float(S['slow']))
         if not S['on'] and (S['deep'] or float(S['linger']) and time.time()-S['off']>float(S['linger'])):s.connection.close();return
         if p=='/api/v2/':
             d={'id':ID,'name':'[TV] Bedroom TV','type':'Samsung SmartTV','wifiMac':'aa:bb:cc:dd:ee:ff','TokenAuthSupport':'true','FrameTVSupport':'false','PowerState':'on' if S['on'] else 'standby'}
