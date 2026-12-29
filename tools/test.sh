@@ -60,6 +60,7 @@ if [ -f tools/onlytv ]; then
   ask() { js "Voice.close();nmic.click();setTimeout(function(){Voice.hear([\"$1\"])},300);1" ${2:-6}; }
   ask "is the tv on"; ask "turn the tv up"; shot t3; ask "turn off the tv" 8; ask "turn on the tv" 30; ask "open youtube on the tv" 8; shot t4; tv app=home; sleep 60; tv app=home; sleep 70
   ask "turn off the tv" 8; tv deep=1; adb shell am force-stop home.prayerclock; sleep 1; adb shell am start -W -n home.prayerclock/.MainActivity; sleep 14; js '"after a restart "+JSON.stringify(TV.get())'; ask "open netflix on the tv" 30
+  tv "deep=0&tells=0&linger=8"; ask "turn off the tv" 8; ask "turn on the tv" 18; ask "turn off the tv" 25; ask "turn on the tv" 22; tv "deep=1&deaf=1"; ask "turn off the tv" 10; ask "turn on the tv" 45; shot t5
   sudo pkill -f tools/tv.py; sleep 2; ask "turn off the tv" 20; js '"at the end "+JSON.stringify(TV.get())'
   grep -E "TV\.|SAYS|ROW|key in page|after a restart|at the end|tv " "$L" | cut -c1-420 >> $O/results.txt; cat $O/tv.txt >> $O/results.txt
   note "crashes: $(grep -c 'FATAL EXCEPTION' "$L")"; exit 0; fi

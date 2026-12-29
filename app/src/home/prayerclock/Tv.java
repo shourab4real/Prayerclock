@@ -38,7 +38,8 @@ final class Tv {
   private JSONObject cfg = new JSONObject();
   private volatile boolean front;
   private Boolean on; // null until it was asked once
-  private boolean reach;
+  private boolean reach, tells = true;
+  private long slept; // when it was turned off from here, on a TV that does not tell
   private String app, told = "";
   private int misses;
   private Object mark = new Object(); // a new one for every request, so an older plan gives up
@@ -127,9 +128,14 @@ final class Tv {
     try {
       JSONObject d = rest(get("ip"), "/api/v2/", "GET", 2500).body.optJSONObject("device");
       if (d == null || !d.optString("id").equals(get("id"))) throw new IOException("something else has this address");
+      boolean back = !reach;
       reach = true;
       misses = 0;
-      now = !d.has("PowerState") || d.optString("PowerState").equals("on");
+      tells = d.has("PowerState");
+      if (tells || back) slept = 0;
+      now = !tells || d.optString("PowerState").equals("on");
+      /* some TVs still answer for a while after they were turned off, and do not say that their screen is dark */
+      if (slept > 0) { if (SystemClock.elapsedRealtime() - slept > 15_000 && look() && app != null) slept = 0; else now = false; }
       if (d.optString("wifiMac").matches("(?i)([0-9a-f]{2}:){5}[0-9a-f]{2}") && !d.optString("wifiMac").equals(get("mac"))) set("mac", d.optString("wifiMac"));
     } catch (IOException e) {
       reach = false;
@@ -205,24 +211,33 @@ final class Tv {
 
   private void power(boolean want) throws Exception {
     poll();
-    if ((on == Boolean.TRUE) == want) return;
+    if ((on == Boolean.TRUE) == want) { if (want) throw new Bad("The TV says it is on already."); return; }
     if (!want) {
       if (get("frame").equals("true")) hold("KEY_POWER", 3500); // a short press only shows pictures on these
       else send(1, "KEY_POWER");
+      if (!tells) slept = SystemClock.elapsedRealtime();
       for (int i = 0; i < 8; i++) { nap(1200); poll(); if (on != Boolean.TRUE) return; }
       throw new Bad("The TV did not turn off.");
     }
-    boolean pressed = false;
-    for (int i = 0; i < 14; i++) {
-      if (i % 3 == 0) wake();
-      nap(1300);
+    /* right after it was turned off it still listens, so its power button works; later it sleeps, and only the wake signal reaches it */
+    long end = SystemClock.elapsedRealtime() + 34_000, pressed = 0, dark = 0;
+    boolean heard = false;
+    for (int i = 0; SystemClock.elapsedRealtime() < end; i++) {
+      long now = SystemClock.elapsedRealtime();
+      if (reach) {
+        heard = true;
+        if (dark == 0) dark = now;
+        if ((i == 0 || now - dark > 3000) && (pressed == 0 || now - pressed > 9000)) {
+          try { send(1, "KEY_POWER"); pressed = SystemClock.elapsedRealtime(); if (!tells) { slept = 0; nap(2500); poll(); return; } } catch (Exception e) { log("power", e); wake(); }
+        } else if (pressed > 0 && now - pressed > 5000) wake();
+      } else { dark = 0; wake(); if (i == 6) moved(); }
+      nap(1000);
       poll();
       if (on == Boolean.TRUE) return;
-      /* it answers but its screen is still off: press the power button, only once */
-      if (!pressed && i >= 2 && reach) { pressed = true; try { send(1, "KEY_POWER"); } catch (Exception e) { log("power", e); } }
-      if (i == 5 && !reach) moved();
     }
-    throw new Bad("The TV did not turn on. On the TV, check that Power On with Mobile is on, in its network settings.");
+    String set = " On the TV, open Settings, then Network, then Expert Settings, and turn on Power On with Mobile.";
+    if (heard) throw new Bad("The TV hears me, but its screen stays off." + set);
+    throw new Bad(get("mac").isEmpty() ? "The TV is asleep, and it never told me how to wake it up. Turn it on with its remote, then connect it again in Settings." : "The TV is asleep and does not hear me." + set);
   }
 
   /** The signal that wakes a sleeping TV, by the number of its network part. */
@@ -233,10 +248,11 @@ final class Tv {
     Arrays.fill(b, 0, 6, (byte) 255);
     String[] h = mac.split(":");
     for (int i = 6; i < 102; i++) b[i] = (byte) Integer.parseInt(h[i % 6], 16);
-    try (DatagramSocket s = new DatagramSocket()) {
+    String me = Net.address();
+    try (DatagramSocket s = me.isEmpty() ? new DatagramSocket() : new DatagramSocket(0, InetAddress.getByName(me))) { // out through the Wi-Fi
       s.setBroadcast(true);
       for (int n = 0; n < 3; n++) {
-        for (String to : new String[] {"255.255.255.255", ip.replaceAll("\\d+$", "255"), ip}) try { s.send(new DatagramPacket(b, b.length, InetAddress.getByName(to), 9)); } catch (IOException e) { /* the others may go */ }
+        for (String to : new String[] {"255.255.255.255", ip.replaceAll("\\d+$", "255"), ip}) for (int port : new int[] {9, 7}) try { s.send(new DatagramPacket(b, b.length, InetAddress.getByName(to), port)); } catch (IOException e) { /* the others may go */ }
         nap(120);
       }
     } catch (Exception e) { log("wake", e); }
@@ -330,6 +346,7 @@ final class Tv {
     set("tls", t.optBoolean("tls"), "token", had.isEmpty() ? null : had);
     good.clear();
     missing.clear();
+    slept = 0;
     on = null;
     try (Wire w = wire(40_000)) { set("ok", true); }
     poll();
