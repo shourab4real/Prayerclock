@@ -113,7 +113,11 @@ var Voice = (function () {
   }
   function sayings() { PAD.send({ act: 'sayings', list: [yes_(), ok().trim(), 'Sorry, I didn\'t get that.'].concat(MORE.map(function (m) { return ok().trim() + ' ' + m; })).map(human) }); }
   function yes_() { return 'Yes' + (who.me ? ', ' + who.me : '') + '?'; }
+  /* the prayer times are asked most: their answers are made ahead, so they start at once */
+  var dry = null;
+  function prepare() { if (!who.on || !Faces.told || B.classList.contains('talk')) return; var L = dry = []; try { [0, 2, 3, 4, 5].forEach(function (i) { prayer('', ' when is ' + P[i][0].toLowerCase() + ' ', i); }); } catch (e) {} dry = null; if (L.length) PAD.send({ act: 'sayings', list: L.map(human) }); }
   function answer(h, a, ask, plain, last) {
+    if (dry) { dry.push(plain || a); return; }
     first = follow = deep = false; more = !ask && !last && who.on && !PAD.mute;
     slow = false; st = null; hearing(false); pending = ask || null; if (ask) ask.ask = a; show(h, a); clearTimeout(gone);
     speak(plain || a); gone = setTimeout(close, 15000);
@@ -427,7 +431,7 @@ var Voice = (function () {
   mute(!!PAD.mute);
   $('nmic').onclick = function () { if (PAD.mute) return env.say('Muted. Tap the red button to unmute.'); if (busy) return close(); pending = null; if (!PAD.mic) return PAD.send({ act: 'listen', hints: [] }); /* the tablet asks first */ listen(); };
   $('voice').onclick = close;
-  return { start: function (e) { env = e; PAD.send({ act: 'voice', name: who.voice }); sayings(); if (who.on) { waitName(false); if (!PAD.taught) setTimeout(function () { env.say('New: open Settings and tap “Teach it your voice”, so ' + name() + ' hears you every time.'); }, 6000); } }, voices: function (L, u) { voices = L; using = u; if (!$('settings').hidden) env.closed(); }, hear: hear, heard: heard, woke: woke, silent: silent, got: got, learned: learned, trouble: trouble, rows: rows, open: open, called: called, face: face, allowed: function () { PAD.mic = true; setTimeout(listen, 400); }, close: close, clean: clean,
+  return { start: function (e) { env = e; setTimeout(prepare, 15000); setInterval(prepare, 1200000); PAD.send({ act: 'voice', name: who.voice }); sayings(); if (who.on) { waitName(false); if (!PAD.taught) setTimeout(function () { env.say('New: open Settings and tap “Teach it your voice”, so ' + name() + ' hears you every time.'); }, 6000); } }, voices: function (L, u) { voices = L; using = u; if (!$('settings').hidden) env.closed(); }, hear: hear, heard: heard, woke: woke, silent: silent, got: got, learned: learned, trouble: trouble, rows: rows, open: open, called: called, face: face, allowed: function () { PAD.mic = true; setTimeout(listen, 400); }, close: close, clean: clean,
     ready: function () { if (busy && !pending) show('', name() + ' is listening…'); }, part: part, pause: pause, bit: bit,
     thought: thought, brain: brain,
     spoken: spoken };

@@ -8,7 +8,7 @@ def tts(t,tempo=1,vol=.6):
     return x[i:j]
 Z=lambda s:array.array('h',[0]*int(s*16000))
 # the recording stands still while it speaks, so gaps are only listening time
-LINES=[('Hey Noor.',4,1.02),('Turn on the shelf light.',9,1),('Hey Noor. Turn off the shelf light.',10,1),('Hey Noor.',4,.97),('When is Maghrib?',9,1),('Hey Noor. Why is the sky blue?',11,1),('Hey Noor.',4,1.05),('Turn off all the lights.',10,1)]
+LINES=[('Hey Noor.',4,1.02),('Turn on the shelf light.',12,1),('Hey Noor. Turn off the shelf light.',12,1),('Hey Noor.',4,.97),('When is Maghrib?',12,1),('Hey Noor. Why is the sky blue?',14,1),('Hey Noor, turn on the shelf light.',12,1),('Hey Noor.',4,1.05),('Turn off all the lights.',10,1)]
 def make():
     random.seed(4);n=lambda x,a:array.array('h',[max(-32768,min(32767,int(v+random.gauss(0,a)))) for v in x])
     x=Z(20)
@@ -44,5 +44,5 @@ def read(f):
             v=next((x for x in o if 'voice starts' in x),'?');w=next((x for x in o if 'SWITCH' in x),'')
             print('  %-40s voice %s  %s'%(t,v.split()[0],w))
 if sys.argv[1]=='make':make()
-elif sys.argv[1]=='long':print(int(json.load(open('/tmp/cues.json'))[sys.argv[2]]['s']+30))
+elif sys.argv[1]=='long':print(int(json.load(open('/tmp/cues.json'))[sys.argv[2]]['s']+45))
 else:read(sys.argv[2])
