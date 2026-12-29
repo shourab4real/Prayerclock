@@ -510,23 +510,28 @@ var Voice = (function () {
   /* with a TV or people talking, something may only sound like its name: then nothing is shown or said until the words say it too */
   var check = false, noisy = false;
   function loud() { var S = window.TV && TV.get(); return noisy || !!(S && S.ready && S.on && S.app !== 'clock'); }
+  /* the last calls, so Settings can say why one was not answered */
+  var calls = []; function almost(why) { calls.push(why + ' ' + new Date().toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })); if (calls.length > 4) calls.shift(); }
+  var WHY = { ok: 'Answered', far: 'Not sure it was my name', other: 'Sounded like someone else', tv: 'Could have been the TV' };
+  function lastCalls() { return calls.length ? calls.slice().reverse().map(function (c) { var i = c.indexOf(' '); return c.slice(i + 1) + ' ' + WHY[c.slice(0, i)]; }).join('<br>') : 'None yet'; }
   function named(L) {
     var n = name().toLowerCase().replace(/[^a-z]/g, ''), i, j, m; for (i = 0; i < L.length; i++) {
       if (called(L[i]) !== null) return true; var f = clean(L[i]).replace(/[^a-z]/g, ''), R = /h[ea][yi]/g;
       while (m = R.exec(f)) for (j = n.length - 1; j <= n.length + 1; j++) if (same(f.substr(m.index + 3, j), n)) return true;
     } return false;
   }
-  function drop() { clearTimeout(still); check = tone = doubt = false; tail = null; }
-  function trust(L) { check = false; Watch.up(); hearing(true); show('', name() + ' is listening…'); warm(); }
+  function drop() { if (check) almost('tv'); clearTimeout(still); check = tone = doubt = false; tail = null; }
+  function trust(L) { check = false; almost('ok'); Watch.up(); hearing(true); show('', name() + ' is listening…'); warm(); }
   function woke(trusted, noise) {
     noisy = !!noise;
-    if (trusted === false) {
+    /* only a TV or a noisy room is a reason to doubt it; in a quiet room whoever calls is answered */
+    if (trusted === false && loud()) {
       if (teach || busy || tail !== null || !$('agent').hidden || PAD.mute || B.classList.contains('talk')) return;
       check = tone = doubt = true; said = ''; tail = ''; calledAt = 0; clearTimeout(still); still = setTimeout(drop, 3000); return;
     }
-    if (check) drop();
+    if (check) { check = false; drop(); }
     if (teach || busy || !$('agent').hidden || PAD.mute) return; if (B.classList.contains('talk')) { clearTimeout(gone); pending = null; }
-    if (tail !== null) return; tone = true; doubt = !noisy; said = ''; tail = ''; calledAt = 0; clearTimeout(gone); clearTimeout(still); Watch.up(); hearing(true); show('', name() + ' is listening…'); warm(); still = setTimeout(commit, 2600);
+    if (tail !== null) return; almost('ok'); tone = true; doubt = !noisy; said = ''; tail = ''; calledAt = 0; clearTimeout(gone); clearTimeout(still); Watch.up(); hearing(true); show('', name() + ' is listening…'); warm(); still = setTimeout(commit, 2600);
   }
   /* its caller stopped: after only the name it answers at once, whatever else the room sounds like */
   function pause(spoke) {
@@ -581,7 +586,7 @@ var Voice = (function () {
   $('agent').querySelector('.done').onclick = shut;
   function rows(esc) {
     var at = voices.indexOf(using);
-    return [['Assistant’s name', esc(name()), open], ['Its brain', PAD.brain ? 'Smart, with Google’s AI' : 'Basic. Tap to make it smarter', openBrain], ['What it calls you', esc(who.me || 'Not set'), open], ['Its voice', at < 0 ? 'Tap to hear it' : 'Voice ' + (at + 1) + ' of ' + voices.length + (/network/.test(using) ? '' : ' <small>works offline</small>'), function (d) { if (voices.length) { who.voice = voices[(at + d + voices.length) % voices.length]; keep(); PAD.send({ act: 'voice', name: who.voice }); sayings(); } PAD.send({ act: 'speak', text: 'Hi' + (who.me ? ' ' + who.me : '') + '. How do I sound?' }); }], ['Teach it your voice', PAD.taught ? 'Done. Tap to do it again' : 'Not done yet', begin], ['Two claps', claps(), function (d) { clapTo(d); }], ['Only your voice', !PAD.mine ? 'Teach it your voice again to use this' : PAD.only ? 'On' : 'Off', function () { if (!PAD.mine) return begin(); PAD.only = !PAD.only; PAD.send({ act: 'only', on: PAD.only }); }]].concat(jobs.map(function (j) { return [esc(title(j)), 'Planned. Tap to remove', function () { var i = jobs.indexOf(j); if (i >= 0) jobs.splice(i, 1); keepJobs(); }]; }), [['Wait for “Hey ' + esc(name()) + '”', who.on ? 'On' : 'Off', function () { who.on = !who.on; keep(); waitName(true); }]]);
+    return [['Assistant’s name', esc(name()), open], ['Its brain', PAD.brain ? 'Smart, with Google’s AI' : 'Basic. Tap to make it smarter', openBrain], ['What it calls you', esc(who.me || 'Not set'), open], ['Its voice', at < 0 ? 'Tap to hear it' : 'Voice ' + (at + 1) + ' of ' + voices.length + (/network/.test(using) ? '' : ' <small>works offline</small>'), function (d) { if (voices.length) { who.voice = voices[(at + d + voices.length) % voices.length]; keep(); PAD.send({ act: 'voice', name: who.voice }); sayings(); } PAD.send({ act: 'speak', text: 'Hi' + (who.me ? ' ' + who.me : '') + '. How do I sound?' }); }], ['Teach it your voice', PAD.taught ? 'Done. Tap to do it again' : 'Not done yet', begin], ['Last times you called', lastCalls(), function () {}], ['Two claps', claps(), function (d) { clapTo(d); }], ['Only your voice', !PAD.mine ? 'Teach it your voice again to use this' : PAD.only ? 'On' : 'Off', function () { if (!PAD.mine) return begin(); PAD.only = !PAD.only; PAD.send({ act: 'only', on: PAD.only }); }]].concat(jobs.map(function (j) { return [esc(title(j)), 'Planned. Tap to remove', function () { var i = jobs.indexOf(j); if (i >= 0) jobs.splice(i, 1); keepJobs(); }]; }), [['Wait for “Hey ' + esc(name()) + '”', who.on ? 'On' : 'Off', function () { who.on = !who.on; keep(); waitName(true); }]]);
   }
   /* --- two claps for a light --- */
   function clapList() { return ['off'].concat(switches().filter(function (d) { return light(d); }).map(function (d) { return d.name; })); }
@@ -595,7 +600,7 @@ var Voice = (function () {
   $('nmic').onclick = function () { if (PAD.mute) return env.say('Muted. Tap the red button to unmute.'); if (busy) return close(); pending = null; if (!PAD.mic) return PAD.send({ act: 'listen', hints: [] }); /* the tablet asks first */ listen(); };
   $('voice').onclick = close;
   return { start: function (e) { env = e; PAD.send({ act: 'claps', on: clapName() !== 'off' }); setInterval(due, 5000); setTimeout(prepare, 15000); setInterval(prepare, 1200000); PAD.send({ act: 'voice', name: who.voice }); sayings(); if (who.on) { waitName(false); if (!PAD.taught) setTimeout(function () { env.say('New: open Settings and tap “Teach it your voice”, so ' + name() + ' hears you every time.'); }, 6000); } }, voices: function (L, u) { voices = L; using = u; if (!$('settings').hidden) env.closed(); }, hear: hear, heard: heard, woke: woke, silent: silent, got: got, learned: learned, trouble: trouble, rows: rows, open: open, called: called, face: face, allowed: function () { PAD.mic = true; setTimeout(listen, 400); }, close: close, clean: clean,
-    ready: function () { if (busy && !pending) show('', name() + ' is listening…'); }, part: partly, clap: clap, looked: looked, due: due, pause: pause, bit: bit,
+    ready: function () { if (busy && !pending) show('', name() + ' is listening…'); }, part: partly, clap: clap, almost: almost, looked: looked, due: due, pause: pause, bit: bit,
     thought: thought, brain: brain,
     spoken: spoken };
 })();

@@ -24,7 +24,7 @@ final class Voice implements RecognitionListener {
   private final Page page;
   private final Handler ui = new Handler(Looper.getMainLooper());
 
-  Voice(Activity a, Page p) { this.a = a; page = p; mute = a.getSharedPreferences("clock-voice", 0).getBoolean("mute", false); only = a.getSharedPreferences("clock-voice", 0).getBoolean("only", true); }
+  Voice(Activity a, Page p) { this.a = a; page = p; mute = a.getSharedPreferences("clock-voice", 0).getBoolean("mute", false); only = a.getSharedPreferences("clock-voice", 0).getBoolean("only2", false); }
 
   // --- speaking: answers are made into sound once and kept, so the short ones start at once ---
 
@@ -226,10 +226,10 @@ final class Voice implements RecognitionListener {
   private File mine() { return new File(a.getFilesDir(), "name.bin"); }
   private File whoseFile() { return new File(a.getFilesDir(), "voice.bin"); }
   private Whose whose;
-  private boolean only = true, claps;
+  private boolean only, claps;
   boolean knows() { return whoseFile().exists(); }
   boolean only() { return only; }
-  void only(boolean on) { only = on; a.getSharedPreferences("clock-voice", 0).edit().putBoolean("only", on).apply(); stopMic(); tend(); }
+  void only(boolean on) { only = on; a.getSharedPreferences("clock-voice", 0).edit().putBoolean("only2", on).apply(); stopMic(); tend(); }
   void claps(boolean on) { if (claps == on) return; claps = on; stopMic(); tend(); }
   boolean taught() { return mine().exists(); }
   private synchronized Sound.Numbers numbers() throws java.io.IOException { if (numbers == null) numbers = new Sound.Numbers(a.getAssets().open("ear.bin")); return numbers; }
@@ -329,6 +329,7 @@ final class Voice implements RecognitionListener {
       @Override public void name(boolean trusted, boolean noisy) { ui.post(() -> { if (mic == me[0]) page.run("Voice.woke(" + trusted + "," + noisy + ")"); }); }
       @Override public void silent() { ui.post(() -> { if (mic == me[0]) page.run("Voice.silent()"); }); }
       @Override public void pause(boolean spoke) { ui.post(() -> { if (mic == me[0]) page.run("Voice.pause(" + spoke + ")"); }); }
+      @Override public void almost(String why) { ui.post(() -> { if (mic == me[0]) page.run("Voice.almost('" + why + "')"); }); }
       @Override public void claps() { ui.post(() -> { if (mic == me[0]) page.run("Voice.clap()"); }); }
       @Override public void clip(short[] x) { ui.post(() -> { if (mic == me[0]) Voice.this.clip(x); }); }
     });

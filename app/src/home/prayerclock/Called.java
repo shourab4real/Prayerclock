@@ -65,6 +65,9 @@ final class Called {
 
   /** The recording as it would sound in another place. how: loudness, how far above the noise (dB), echo (seconds), echo strength. */
   private static final double[][] PLACES = {{2500, 28, .15, .1}, {400, 14, .45, 1}, {1200, 9, .3, .35}, {1500, 20, .25, .25}, {500, 5, .4, .8}, {300, 9, .5, 1.3}};
+  /* Its name is also called out loud, annoyed or half asleep: the voice is then higher and quicker, or lower and slower. {speed, place} */
+  private static final double[][] MOODS = {{1.1, 0}, {1.19, 3}, {1.19, 1}, {1.3, 2}, {.9, 3}, {.82, 1}};
+  private static short[] mood(short[] x, double fast) { short[] o = new short[(int) (x.length / fast)]; for (int i = 0; i < o.length; i++) { double q = i * fast; int k = Math.min(x.length - 2, (int) q); o[i] = (short) (x[k] + (x[k + 1] - x[k]) * (q - k)); } return o; }
   private static short[] place(short[] x, int from, int to, double[] how, Random r) {
     int n = to - from, echo = (int) (16000 * how[2]), pre = 14400;
     double[] y = new double[n + echo];
@@ -89,6 +92,7 @@ final class Called {
     }
     return o;
   }
+  private static final int WAYS = PLACES.length + MOODS.length;
   private static List<float[]> all(Sound.Numbers n, short[] x) { Sound s = new Sound(n); List<float[]> l = new ArrayList<>(); for (int i = 0; i + Sound.STEP <= x.length; i += Sound.STEP) { float[] e = s.hear(x, i); if (e != null) l.add(unit(e)); } return l; }
   private static float[] row(List<float[]> l, int i) { return row(k -> l.get(Math.max(0, i - k))); }
 
@@ -98,14 +102,16 @@ final class Called {
     /* the tablet has several processors: every recording in every place is worked out side by side */
     List<short[]> said = new ArrayList<>(names);
     said.addAll(talk);
-    List<List<float[]>> rows = java.util.stream.IntStream.range(0, said.size() * PLACES.length).parallel().mapToObj(q -> {
-      short[] x = said.get(q / PLACES.length);
-      boolean name = q / PLACES.length < names.size();
+    List<List<float[]>> rows = java.util.stream.IntStream.range(0, said.size() * WAYS).parallel().mapToObj(q -> {
+      int way = q % WAYS, spot = way < PLACES.length ? way : (int) MOODS[way - PLACES.length][1];
+      short[] x = said.get(q / WAYS);
+      if (way >= PLACES.length) x = mood(x, MOODS[way - PLACES.length][0]);
+      boolean name = q / WAYS < names.size();
       List<float[]> o = new ArrayList<>();
       int[] w = words(x);
       if (w == null) return o;
       int from = name ? Math.max(0, w[0] - 640) : w[0], to = name ? Math.min(x.length, w[1] + 320) : w[1];
-      List<float[]> l = all(n, place(x, from, to, PLACES[q % PLACES.length], new Random(q + 7)));
+      List<float[]> l = all(n, place(x, from, to, PLACES[spot], new Random(q + 7)));
       for (int i = 0; i < l.size(); i++) {
         /* its first number is ready when 76 steps have gone in, and then one every 1280 */
         double late = (i * Sound.STEP + 76 * 160 + 400 - 14400 - (w[1] - from)) / 16000.0;
@@ -113,7 +119,7 @@ final class Called {
       }
       return o;
     }).collect(java.util.stream.Collectors.toList());
-    for (int q = 0; q < rows.size(); q++) (q / PLACES.length < names.size() ? yes : own).addAll(rows.get(q));
+    for (int q = 0; q < rows.size(); q++) (q / WAYS < names.size() ? yes : own).addAll(rows.get(q));
     for (int c = 0; c < n.talk.length; c++) {
       byte[] t = n.talk[c];
       List<float[]> l = new ArrayList<>();
