@@ -18,8 +18,21 @@ var Voice = (function () {
   /* --- its brain: Google's AI, with the owner's own key, for everything the clock cannot answer itself --- */
   var past = [], pastAt = 0, asked = 0, deep = false, queue = [];
   var LOCAL = /\b(weather|temperature|rain|raining|snow|snowing|forecast|umbrella|battery|alarms?|timer|calendar|appointments?|brightness|volume|iqama\w*|prayer times?|next prayer|time is it|whats the time|day is it|(date|day) (is )?today|on|off|your name|my name|you ?tube|night mode|cameras?|settings?)\b/;
+  /* the TV, unless a switch has that name, like TV light */
+  var tvAt = 0; /* after the TV was meant, "it" is the TV for a while */
+  function tv(t) { if (Date.now() - tvAt < 120000) t = t.replace(/^ (please |can you |now )?(turn|switch|mute|unmute|pause|make) it\b/, ' $2 the tv'); var m = TV.meant(t); if (!m) return null; var f = find(t); return f.L && f.L.length && !f.all && f.L.some(function (d) { return /\btv\b|television/i.test(d.name); }) ? null : m; }
+  function doTv(h, m) {
+    var S = TV.get(), n = 'The TV'; if (m.no) return answer(h, m.no); if (!S.ready) return answer(h, TV.none);
+    if (m.do === 'state') return answer(h, S.on === null ? 'I cannot tell right now.' : !S.on ? n + ' is off.' : n + ' is on' + (S.app && TV.title(S.app) ? ', showing ' + TV.title(S.app) : '') + '.');
+    var end = m.do === 'open' ? TV.title(m.app) + ' is on the TV.' : m.do === 'keep' ? m.on ? 'I will keep the clock on the TV.' : 'I will leave the TV alone.' : m.say;
+    tvAt = Date.now(); did(h, m.do === 'on' || m.do === 'open' && !S.on ? 'Turning on the TV…' : m.do === 'key' || m.do === 'keep' ? end : 'One moment…'); var mine = turn = {};
+    TV.ask(m, function (bad) { var here = turn === mine && B.classList.contains('talk') && !busy; if (bad) { if (here) answer(h, bad); else { env.say(bad); if (!busy) speak(bad); } } else if (here) show(h, end); });
+    return true;
+  }
+  var turn = null;
   function general(t, d) {
-    if (LOCAL.test(t) || /^ (turn|switch|set|open|show|play|stop|start|cancel|watch|put|close|go|call|wake|mute|good night|thanks?|thank you)\b/.test(t)) return false;
+    if (/^ (what|whats|which|who|whos|any|recommend|suggest|can you recommend|can you suggest)\b.*\b(tv (shows?|series)|shows?|movies?|films?)\b/.test(t) && !tv(t)) return true;
+    if (tv(t) || LOCAL.test(t) || /^ (turn|switch|set|open|show|play|stop|start|cancel|watch|put|close|go|call|wake|mute|good night|thanks?|thank you)\b/.test(t)) return false;
     if (prayerIn(t) >= 0 && /\b(when|what time|how long|is|at)\b/.test(t)) return false;
     var f = find(t); if (f.ask || f.all || f.L && f.L.length) return false;
     return d || /^ ((so|and|ok|okay|well|hey|but|also) )?(who|whos|why|how|hows|what|whats|where|wheres|which|when|can|could|do|does|did|is|are|was|were|should|would|will|tell|explain|give|write|help|i|im|ive|id|my|lets|we|you|youre|have|has|say|translate|name|recommend|suggest|any)\b/.test(t);
@@ -30,6 +43,7 @@ var Voice = (function () {
       'You are an AI and say so if asked. You have no live internet, so for news, scores, prices or anything recent say you cannot check it. Never invent facts; say when you are not sure. For health, law, money or religious rulings keep it general and suggest asking a doctor, a professional or an imam. ' +
       'Now it is ' + d.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' }) + ', ' + (d.getHours() % 12 || 12) + ':' + ('0' + d.getMinutes()).slice(-2) + (d.getHours() < 12 ? ' AM' : ' PM') + '. ' +
       'The words come from speech recognition and may have small mistakes; answer what was most likely meant. If the person clearly wants the tablet to do something, reply with only one line that starts with DO: and one of these commands: turn on NAME, turn off NAME, turn off all the lights, set a timer for N minutes, set an alarm for H:MM AM, play WORDS on YouTube, open the Quran, what is the weather, when is Fajr (or Dhuhr, Asr, Maghrib, Isha). Never use DO: for anything else, and never when it was only mentioned. ' +
+      (TV.get().ready ? 'You can also use: turn on the TV, turn off the TV, turn the TV up, turn the TV down, mute the TV, open YouTube on the TV, open Netflix on the TV, open the clock on the TV. ' : '') +
       (L.length ? 'The switches are: ' + L.join(', ') + '.' : 'There are no switches.');
   }
   function think(h, text) {
@@ -38,7 +52,7 @@ var Voice = (function () {
     PAD.send({ act: 'think', id: id, body: { systemInstruction: { parts: [{ text: manner() }] }, contents: past, generationConfig: { maxOutputTokens: 220, temperature: .8 } } });
     think.h = h; think.t = clean(text); clearTimeout(gone); gone = setTimeout(function () { thought(id, { err: 'net' }); }, 20000); return true;
   }
-  var MAY = /^ ((turn|switch) (on|off) .+|set (a |an )?(timer|alarm) .+|play .+ on you ?tube|open the quran|whats? (is )?the weather( tomorrow)?|when is \w+) $/;
+  var MAY = /^ ((turn|switch) (on|off) .+|set (a |an )?(timer|alarm) .+|play .+ on you ?tube|open the quran|turn the tv (up|down)|mute the tv|open (youtube|netflix|the clock) on the tv|whats? (is )?the weather( tomorrow)?|when is \w+) $/;
   function thought(id, r) {
     if (id !== asked || !B.classList.contains('talk') || busy) return; asked++; var h = think.h, a = String(r && r.text || ''), m = /(?:^|\n)\s*DO:\s*([^\n]{3,80})/.exec(a);
     if (!a) { past.pop(); miss = ''; if (r && r.err === 'key') return answer(h, 'My Google key is not working. Check it in Settings.'); var c = chat(think.t); if (c) return answer(h, c);
@@ -78,7 +92,7 @@ var Voice = (function () {
     hearing(false); pending = ask || null; if (ask) ask.ask = a; show(h, a); clearTimeout(gone);
     speak(plain || a); gone = setTimeout(close, 15000);
   }
-  function hints() { return env.tiles().map(function (d) { return d.name; }).concat(P.map(function (p) { return p[0]; }), ['Iqamah', 'Adhan']); }
+  function hints() { return env.tiles().map(function (d) { return d.name; }).concat(P.map(function (p) { return p[0]; }), ['Iqamah', 'Adhan'], TV.get().ready ? ['TV', 'Netflix'] : []); }
 
   /* --- words --- */
   var P = [['Fajr', /\b(fajr|fajar|fajer|fudger|fudge|fager|badger|budger|fudger's|major)\b/], ['Sunrise', /\bsun ?rise\b/], ['Dhuhr', /\b(dhuhr|duhr|dhur|zuhr|zuhur|zohr|zohar|thuhr|duhur|dora|door|juhr|doer|dore|dhuhur|the hur|jumm?ah?|juma|friday prayer)\b/], ['Asr', /\b(asr|asar|asser|usher|answer|azure|a sir|us are|osser|assur|other)\b/], ['Maghrib', /\b(maghrib|magrib|maghreb|my grip|mughrib|my crib|migrib|mc?grib|mag rib|mogrib|mugrib|magreb|maverick|married|margaret|mary|microbe|mud grip)\b/], ['Isha', /\b(isha|esha|asia|aisha|usha|issa|eesha|e shot|ish?ah)\b/]];
@@ -112,6 +126,7 @@ var Voice = (function () {
     return M.length > 1 ? { ask: M } : { L: M };
   }
   function flip(h, L, on, say) {
+    tvAt = 0;
     var C = L.filter(function (d) { return d.off; }), G = L.filter(function (d) { return !d.off && !(d.on === on); }), bad = [], n = G.length;
     if (!L.length) return answer(h, 'I could not find that one.');
     if (!n) return answer(h, C.length === L.length ? list(C.map(function (d) { return d.name; })) + (C.length > 1 ? ' are offline.' : ' is offline.') : (say || list(L.map(function (d) { return d.name; }))) + (L.length > 1 || say ? ' are' : ' is') + ' already ' + (on ? 'on.' : 'off.'));
@@ -202,6 +217,7 @@ var Voice = (function () {
     var r, on, i, d;
     if (/^ (stop|cancel|never ?mind|nothing|close|thats all|thank you|thanks|shut up|be quiet) $/.test(t)) { if (/thank/.test(t)) return answer(h, pickOne(['You are welcome.', 'Any time.', 'Happy to help.']), null, null, true); close(); return true; }
     if (/\b(unpin|pin the (clock|app)|settings?)\b/.test(t) && !/\b(athan|adhan|azan)\b/.test(t)) { close(); Faces.settings(); return true; }
+    if (r = tv(t)) return doTv(h, r);
     /* the Quran and the Athan */
     if (/\b(quran|koran|kuran|qur an|mushaf)\b/.test(t) && !/\b(play|watch|listen|recitation|video|you ?tube)\b/.test(t)) { leave(h, 'Opening the Quran.'); setTimeout(function () { PAD.send({ act: 'quran' }); }, 900); return true; }
     if (/\b(athan|athaan|adhan|azan|azaan|adan|a than|a thon|adhaan)\b/.test(t) && !/\b(when|what time|how long|until|till|you ?tube)\b/.test(t)) {
@@ -308,7 +324,7 @@ var Voice = (function () {
     hearing(false); var a = yes_(); show('', a); first = false; pending = { ask: a, go: function () { return false; } }; clearTimeout(gone); gone = setTimeout(close, 9000); speak(a);
   }
   /* The app knows the sound of its name. "tone": it was sure, so the words only have to say what is wanted. */
-  var tone = false, doubt = false, said = '', DO = /\b(turn|switch|set|when|whens|what|whats|which|is|are|will|how|show|play|open|stop|cancel|tell|wake|make|call|good|go|mute|volume|brightness|brighter|dimmer|start|put|close|search|find|night|lights?|weather|time|help|remind|timer|alarm|unlock|lock|next|do|can|could|please|who|where|watch|salam|assalamu)\b/;
+  var tone = false, doubt = false, said = '', DO = /\b(tv|mute|unmute|pause|turn|switch|set|when|whens|what|whats|which|is|are|will|how|show|play|open|stop|cancel|tell|wake|make|call|good|go|mute|volume|brightness|brighter|dimmer|start|put|close|search|find|night|lights?|weather|time|help|remind|timer|alarm|unlock|lock|next|do|can|could|please|who|where|watch|salam|assalamu)\b/;
   function after(text) {
     var t = called(text); if (t !== null) return t; var W = clean(text).trim().split(' ').filter(Boolean), n = name().trim().split(/\s+/).length;
     if (W.length <= n + 2 && !DO.test(W.slice(1).join(' '))) return ' '; var i = 1; for (; i < Math.min(W.length, n + 4); i++) if (DO.test(W[i])) break; if (DO.test(W[0]) && W.length > 1) i = 0;
@@ -317,6 +333,7 @@ var Voice = (function () {
   /* does it already say what to do, with nothing left hanging? */
   function whole(t) {
     if (/\b(and|or|the|a|to|for|at|in|on the|of|my|with|then) $/.test(t)) return false;
+    if (/\b(turn|switch) (on|off) (the |my )?tv( please)? $/.test(t)) return true;
     if (/\b(on|off)\b/.test(t) && /\b(turn|switch|shut|put)\b/.test(t)) { var f = find(' ' + clean(t).replace(/\b(turn|switch|shut|put|on|off|the|please|my)\b/g, ' ').replace(/\s+/g, ' ')); return !!(f.L && f.L.length); }
     return /\b(when|whats|what is|what time|how long)\b/.test(t) && prayerIn(t) >= 0 || /\b(open|play) (the )?(quran|you ?tube|athan|adhan) $/.test(t) || /\bwhat time is it $|\bhow are you $|\bweather( today| tomorrow)? $/.test(t);
   }

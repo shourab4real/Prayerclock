@@ -44,6 +44,7 @@ public class MainActivity extends Activity {
   private Library library;
   private Center center;
   private Eufy eufy;
+  private Tv tv;
   private Code code;
   private Voice voice;
   private long owner; // the PIN was just typed: the clock's Settings may be used until then
@@ -70,6 +71,10 @@ public class MainActivity extends Activity {
       public void put(String v) { store.put("_eufy", v); }
     }, Build.MODEL, String.valueOf(Build.VERSION.SDK_INT));
     Feed.keys = eufy::secret;
+    tv = new Tv(new Tv.Safe() {
+      public String get() { return store.hidden("tv"); }
+      public void put(String v) { store.put("_tv", v); }
+    }, js -> ui.post(() -> run(js)));
     library = new Library(this);
     center = new Center(new Center.Stage() {
       private final Runnable tick = () -> center.tick();
@@ -103,6 +108,7 @@ public class MainActivity extends Activity {
       String pcm = getIntent().getStringExtra("pcm");
       if (pcm != null) Ear.pretend = new File(getFilesDir(), pcm);
       if (getIntent().getStringExtra("eufy") != null) { Eufy.TEST = getIntent().getStringExtra("eufy"); Eufy.SERVICE = getIntent().getStringExtra("half"); }
+      if (getIntent().getStringExtra("tvfast") != null) Tv.MINUTE = 8_000;
       if (getIntent().getStringExtra("brain") != null) Brain.from = getIntent().getStringExtra("brain");
       if (set == null) return;
       JSONObject o = new JSONObject(new String(Base64.getDecoder().decode(set), "UTF-8"));
@@ -172,7 +178,7 @@ public class MainActivity extends Activity {
 
   private final class Port {
     @JavascriptInterface public String start() {
-      try { return new JSONObject().put("ip", Net.address()).put("saved", store.all()).put("version", updater.appVersion + "." + running).put("pinned", pinned()).put("code", code.set()).put("mute", voice.muted()).put("taught", voice.taught()).put("brain", !store.hidden("brain").isEmpty()).put("mic", checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) == android.content.pm.PackageManager.PERMISSION_GRANTED).toString(); } catch (Exception e) { return "{\"saved\":{}}"; }
+      try { return new JSONObject().put("ip", Net.address()).put("saved", store.all()).put("version", updater.appVersion + "." + running).put("pinned", pinned()).put("code", code.set()).put("tv", tv.state()).put("mute", voice.muted()).put("taught", voice.taught()).put("brain", !store.hidden("brain").isEmpty()).put("mic", checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) == android.content.pm.PackageManager.PERMISSION_GRANTED).toString(); } catch (Exception e) { return "{\"saved\":{}}"; }
     }
     @JavascriptInterface public void post(String text) {
       try {
@@ -218,6 +224,7 @@ public class MainActivity extends Activity {
         voice.wait_(waits, names, m.optBoolean("ask"));
         mayHear();
         break;
+      case "tv": tv.ask(m); break;
       case "think": {
         int id = m.getInt("id");
         JSONObject body = m.getJSONObject("body");
@@ -835,8 +842,8 @@ public class MainActivity extends Activity {
     WindowInsetsController c = getWindow().getInsetsController();
     if (c != null) { c.setSystemBarsBehavior(pinned() ? WindowInsetsController.BEHAVIOR_SHOW_BARS_BY_SWIPE : WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE); c.hide(WindowInsets.Type.systemBars()); }
   }
-  @Override protected void onStart() { super.onStart(); front = true; registerReceiver(power, new android.content.IntentFilter(Intent.ACTION_BATTERY_CHANGED)); mayHear(); center.run(true); run("window.PAD&&(PAD.ip=" + q(Net.address()) + ",PAD.awake&&PAD.awake())"); if (web != null) web.onResume(); ui.removeCallbacks(every); ui.postDelayed(every, 5000); ui.removeCallbacks(watchPin); ui.postDelayed(watchPin, 800); }
-  @Override protected void onStop() { super.onStop(); front = false; try { unregisterReceiver(power); } catch (Exception e) { /* was not on */ } owner = 0; voice.hush(); mayHear(); run("window.Voice&&Voice.close()"); center.run(false); store.flush(); if (web != null) web.onPause(); if (tubeWeb != null) tubeWeb.onPause(); if (bookWeb != null) bookWeb.onPause(); if (!calling && athan.on()) athan.stop(); }
+  @Override protected void onStart() { super.onStart(); front = true; tv.front(true); registerReceiver(power, new android.content.IntentFilter(Intent.ACTION_BATTERY_CHANGED)); mayHear(); center.run(true); run("window.PAD&&(PAD.ip=" + q(Net.address()) + ",PAD.awake&&PAD.awake())"); if (web != null) web.onResume(); ui.removeCallbacks(every); ui.postDelayed(every, 5000); ui.removeCallbacks(watchPin); ui.postDelayed(watchPin, 800); }
+  @Override protected void onStop() { super.onStop(); front = false; tv.front(false); try { unregisterReceiver(power); } catch (Exception e) { /* was not on */ } owner = 0; voice.hush(); mayHear(); run("window.Voice&&Voice.close()"); center.run(false); store.flush(); if (web != null) web.onPause(); if (tubeWeb != null) tubeWeb.onPause(); if (bookWeb != null) bookWeb.onPause(); if (!calling && athan.on()) athan.stop(); }
   @Override protected void onResume() { super.onResume(); allowed(); if (tubeWeb != null) tubeWeb.onResume(); if (bookWeb != null) bookWeb.onResume(); }
   @Override protected void onDestroy() { super.onDestroy(); athan.stop(); voice.end(); if (bell != null) bell.release(); if (bookWeb != null) bookWeb.destroy(); center.clear(); if (web != null) { web.destroy(); web = null; } if (tubeWeb != null) tubeWeb.destroy(); }
   @Override public void onConfigurationChanged(Configuration c) { super.onConfigurationChanged(c); }

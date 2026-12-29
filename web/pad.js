@@ -225,6 +225,7 @@
     if (Home.state()) R.push(['Apple Home', Home.state() === 'ok' ? Home.all().length + ' switches' : Home.state(), function () { if (Home.state() !== 'ok') PAD.send({ act: 'settings' }); else Home.refresh(); }]);
     Home.all().forEach(shows);
     R.push(['Athan at prayer times', Athan.word(), function () { $('settings').querySelector('.done').click(); Athan.open(true); }]);
+    if (window.TV) TV.rows(esc).forEach(function (r) { R.push(r); });
     Voice.rows(esc).forEach(function (r) { R.push(r); });
     Watch.rows().forEach(function (r) { R.push(r); });
     R.push(['Pin the clock, so nothing else opens', PAD.pinned ? 'On. Tap to unpin' : 'Off. Tap to pin', function () { PAD.send({ act: 'pin' }); }], ['PIN for Settings and unpinning', PAD.code ? 'Change' : 'Choose one', function () { Lock.make(false); }], ['Open the clock by itself', 'Set up', function () { PAD.send({ act: 'home' }); }], ['Tablet 1, version ' + (PAD.version || ''), 'Check for update', function () { say('Looking for an update…'); PAD.send({ act: 'update' }); }]);
@@ -257,6 +258,7 @@
   document.body.classList.toggle('pinned', !!PAD.pinned);
   Alarms.start({ say: say, draw: drawSwitches });
   Athan.start({ say: say });
+  TV.start({ say: say, look: function () { if (open) rows(); } });
   Voice.start({ tiles: mine, say: say, closed: function () { size(); if (open) rows(); }, place: function () { return (CITIES[cfg.city] || CITIES[0])[0]; }, set: function (d, on, done) { d.busy = true; drawSwitches(); svc(d).set(d, on, function (e) { d.busy = false; drawSwitches(); done(e); }, true); } });
   var tick = 0;
   setInterval(function () { if (++tick % 3) refresh(); else keepUp(); }, 100000);

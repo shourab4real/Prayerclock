@@ -49,6 +49,20 @@ S=$(adb shell wm size | grep -o '[0-9]*x[0-9]*' | tail -1); W=${S%x*}; H=${S#*x}
 if [ "$W" -lt "$H" ]; then t=$W; W=$H; H=$t; fi
 sw() { adb shell input swipe $((W*$1/100)) $((H*$2/100)) $((W*$3/100)) $((H*$4/100)) ${5:-250}; sleep 3; }
 js() { adb shell "am start -n home.prayerclock/.MainActivity --es js '$1'" > /dev/null; sleep ${2:-2}; }
+if [ -f tools/onlytv ]; then
+  sudo python3 tools/tv.py > "$O/tv.txt" 2>&1 & sleep 4; tv() { curl -s "http://127.0.0.1:8001/test?$1" > /dev/null; echo "TV --- the owner: $1" | sudo tee -a "$O/tv.txt" > /dev/null; }
+  adb shell pm grant home.prayerclock android.permission.RECORD_AUDIO; adb shell am force-stop home.prayerclock; sleep 1
+  adb shell am start -W -n home.prayerclock/.MainActivity --es set "$SET" --es from http://10.0.2.2:8000/ --es tvfast 1; sleep 14
+  js '["state","done","found"].forEach(function(k){var f=TV[k];TV[k]=function(a,b){console.log("TV."+k+" "+JSON.stringify(a)+" "+JSON.stringify(b));return f(a,b)}});var s=PAD.send;PAD.send=function(m){if(/speak/.test(m.act))console.log("SAYS "+m.text);s(m)};1'
+  row() { js "[].filter.call(document.querySelectorAll(\"#rows .r\"),function(r){return /$1/.test(r.textContent)})[0].querySelector(\"b\").click();1" ${2:-2}; }
+  js 'Faces.settings();1'; tv allow=no; row "Samsung TV" 34; shot t1-refused; tv allow=yes; row "Samsung TV" 32; js 'document.querySelectorAll("#rows .r").forEach(function(r){if(/TV/.test(r.textContent))console.log("ROW "+r.textContent)});[].filter.call(document.querySelectorAll("#rows .r"),function(r){return /Samsung TV/.test(r.textContent)})[0].scrollIntoView();1'; shot t2-connected; sleep 12
+  js 'settings.querySelector(".done").click();"key in page: "+/12345678/.test(JSON.stringify(localStorage)+JSON.stringify(PAD.tv))'
+  ask() { js "Voice.close();nmic.click();setTimeout(function(){Voice.hear([\"$1\"])},300);1" ${2:-6}; }
+  ask "is the tv on"; ask "turn the tv up"; shot t3; ask "turn off the tv" 8; ask "turn on the tv" 30; ask "open youtube on the tv" 8; shot t4; tv app=home; sleep 60; tv app=home; sleep 70
+  ask "turn off the tv" 8; tv deep=1; adb shell am force-stop home.prayerclock; sleep 1; adb shell am start -W -n home.prayerclock/.MainActivity; sleep 14; js '"after a restart "+JSON.stringify(TV.get())'; ask "open netflix on the tv" 30
+  sudo pkill -f tools/tv.py; sleep 2; ask "turn off the tv" 20; js '"at the end "+JSON.stringify(TV.get())'
+  grep -E "TV\.|SAYS|ROW|key in page|after a restart|at the end|tv " "$L" | cut -c1-420 >> $O/results.txt; cat $O/tv.txt >> $O/results.txt
+  note "crashes: $(grep -c 'FATAL EXCEPTION' "$L")"; exit 0; fi
 if [ -f tools/onlybrain ]; then
   python3 tools/brain.py > "$O/brain.txt" 2>&1 & sleep 1; adb shell pm grant home.prayerclock android.permission.RECORD_AUDIO; adb shell am force-stop home.prayerclock; sleep 1
   adb shell am start -W -n home.prayerclock/.MainActivity --es set "$SET" --es from http://10.0.2.2:8000/ --es brain http://10.0.2.2:8778/models/; sleep 14
