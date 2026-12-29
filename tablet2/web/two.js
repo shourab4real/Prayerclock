@@ -33,13 +33,13 @@
   function trade(a, b) { var i = spots.indexOf(a), j = spots.indexOf(b); if (i < 0 || j < 0) return; spots[i] = b; spots[j] = a; keep('spots', spots); }
 
   /* the TV: switches like the others, in the last row */
-  var TVS = [['power', 'TV'], ['vol', 'Volume'], ['youtube', 'YouTube'], ['off', 'All off']], tvOn = true, tvLit = false, tvSoon = null, ICON = { mute: '<path class="f" d="M3 9.500v5h3.500L11 18.500v-13L6.500 9.500z"/><path d="M15.500 9.500l5 5M20.500 9.500l-5 5"/>', youtube: '<rect x="2" y="5" width="20" height="14" rx="4"/><path class="f" d="M10 9v6l5-3z"/>', off: '<path d="M20 14.500A8.500 8.500 0 1 1 9.500 4a7 7 0 0 0 10.500 10.500z"/>', clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.500 2"/>' }, tvs = {};
+  var TVS = [['power', 'TV'], ['vol', 'Volume'], ['youtube', 'YouTube'], ['off', 'All off']], tvOn = true, tvLit = false, tvSoon = null, tvs = {};
   function drawTv(from) {
     tvLit = tvSoon !== null ? tvSoon : !!(TV.get().ready && TV.get().on);
     TVS.forEach(function (t, i) {
       var n = tvs[t[0]]; if (!tvOn || !from) { if (n) { n.remove(); delete tvs[t[0]]; } return; }
-      if (!n) { n = tvs[t[0]] = make({ key: 'tv:' + t[0] }); delete tiles[n.key]; n.lastChild.textContent = t[1]; n.querySelector('b').innerHTML = t[0] === 'power' ? '' : t[0] === 'vol' ? '<em>+</em><em>\u2212</em>' : '<svg viewBox="0 0 24 24">' + ICON[t[0]] + '</svg>'; }
-      n.className = 's tv ' + (t[0] === 'off' ? 'alloff' : t[0]) + ' w' + (from + i) % 3 + (t[0] === 'power' && tvLit ? ' on' : '') + (n === down ? ' press' : ''); if (t[0] === 'power') n.querySelector('b').textContent = tvLit ? 'On' : 'Off';
+      if (!n) { n = tvs[t[0]] = make({ key: 'tv:' + t[0] }); delete tiles[n.key]; n.lastChild.textContent = t[1]; n.querySelector('i').innerHTML = t[0] === 'vol' ? '<em>+</em><em>\u2212</em>' : art({ power: 'tv', youtube: 'play', off: 'moon' }[t[0]]); }
+      n.className = 's tv ' + (t[0] === 'off' ? 'alloff' : t[0]) + ' w' + (from + i) % 3 + (t[0] === 'power' && tvLit ? ' on' : '') + (n === down ? ' press' : '');
       var p = at[from + i], room = p[2] - 24; n.lastChild.style.width = room + 'px'; fit(n.lastChild, room); put(n, p);
     });
   }
@@ -58,6 +58,21 @@
   }
   function oops(e) { if (e) say(e); }
   function power(on) { if (tvSoon !== null) return; tvSoon = on; draw(); if (on) say('Turning on the TV…'); TV.ask({ do: on ? 'on' : 'off' }, function (e) { tvSoon = null; if (e && !/already/.test(e)) say(e); draw(); }); }
+  var I = {
+    bulb: '<path d="M9 18h6M10 21h4M8.500 15c-1.700-1.300-2.700-3-2.700-5.200a6.200 6.200 0 0 1 12.400 0c0 2.200-1 3.900-2.700 5.200z"/>',
+    fan: '<circle cx="12" cy="12" r="1.800"/><path d="M12 10.200c-2.600-2-2.600-6.700.4-7 3-.2 3.300 4 .8 7M13.600 13c3-1.300 7.100 1 5.900 3.800-1.200 2.700-5 .9-6.300-2.500M10.400 13c-.4 3.300-4.500 5.700-6.300 3.300-1.800-2.400 1.500-5 5.500-4.500"/>',
+    shower: '<path d="M5 21V6a3 3 0 0 1 6 0v1M7 11a4 4 0 0 1 8 0zM8 14.500v1.500M11 14.500v3M14 14.500v1.500M9.500 19v1.500M12.800 19.500v1"/>',
+    strip: '<path d="M3 8h18v8H3zM7 12h.01M12 12h.01M17 12h.01M7 4v1M12 3.500V5M17 4v1"/>',
+    shelf: '<path d="M3 11h18M3 19h18M5 11V6h3v5M10 11V5h3v6M15 19v-4a2.500 2.500 0 0 1 5 0v4"/>',
+    closet: '<path d="M5 21V3h14v18M12 3v18M10 12v1M14 12v1M3 21h18"/>',
+    sound: '<rect x="6" y="3" width="12" height="18" rx="2"/><circle cx="12" cy="14.500" r="3.200"/><circle cx="12" cy="7" r="1.200"/>',
+    drop: '<path d="M12 3c3.500 4.200 5.500 7.200 5.500 10.500a5.500 5.500 0 0 1-11 0C6.500 10.200 8.500 7.200 12 3zM9.500 14a2.500 2.500 0 0 0 2.500 2.500"/>', tv: '<rect x="3" y="5" width="18" height="12" rx="2"/><path d="M8 21h8M12 17v4"/>', moon: '<path d="M20 14.500A8.500 8.500 0 1 1 9.500 4a7 7 0 0 0 10.500 10.500z"/>',
+    plug: '<path d="M9 3v5M15 3v5M6 8h12v3a6 6 0 0 1-12 0zM12 17v4"/>',
+    play: '<rect x="3" y="5.500" width="18" height="13" rx="4"/><path d="M10.500 9.500v5l4.200-2.500z"/>',
+    off: '<path d="M12 3v8M7 6.500a7.500 7.500 0 1 0 10 0"/>', add: '<path d="M12 5v14M5 12h14"/>'
+  };
+  function icon(n) { return /fan/i.test(n) ? 'fan' : /humid/i.test(n) ? 'drop' : /shower/i.test(n) ? 'shower' : /shelf/i.test(n) ? 'shelf' : /closet/i.test(n) ? 'closet' : /\bleds?\b|strip/i.test(n) ? 'strip' : /sound|speaker|music/i.test(n) ? 'sound' : /light|lamp|bulb/i.test(n) ? 'bulb' : 'plug'; }
+  function art(k) { return '<svg viewBox="0 0 24 24">' + I[k] + '</svg>'; }
   var level = -1, CW = 308, CH = 520, EDGE = 12, z = 1, W = 0, H = 0, at = [], tiles = {}, want = {}, order = [];
   /* they fill the whole screen: the best number of columns, then every spot is stretched to its share; a shorter last row gets wider ones */
   /* the gear and the battery sit on the last switch's wood, above the strip that Android keeps for its own swipes */
@@ -86,7 +101,7 @@
   function put(n, p, up) { n.style.width = p[2].toFixed(1) + 'px'; n.style.transform = 'translate(' + p[0].toFixed(1) + 'px,' + p[1].toFixed(1) + 'px)' + (up ? ' scale(1.05)' : ''); }
   function fit(s, room) { room = room || s.room; if (!room) return; s.room = room; s.style.fontSize = ''; var w = s.scrollWidth; if (w > room) s.style.fontSize = Math.max(22, 38 * (room - 2) / w) + 'px'; }
   function make(d) {
-    var n = document.createElement('div'); n.setAttribute('role', 'switch'); n.innerHTML = '<div class="g"></div><div class="p"><div class="i"><div class="k"><b></b></div><div class="l"></div></div></div><span></span>';
+    var n = document.createElement('div'); n.setAttribute('role', 'switch'); n.innerHTML = '<div class="p"><div class="k"><i></i><b></b></div></div><span></span>';
     n.key = d.key; wall.appendChild(n); return tiles[d.key] = n;
   }
   function draw() {
@@ -99,7 +114,7 @@
       var c = 's w' + i % 3 + (off ? ' off' : on ? ' on' : '') + (n === down ? ' press' : ''), w = off ? 'Offline' : on ? 'On' : 'Off', b = n.querySelector('b'), s = n.lastChild;
       if (n.className !== c) n.className = c;
       if (b.textContent !== w) { b.textContent = w; n.setAttribute('aria-checked', on && !off); }
-      var room = at[i][2] - 24; if (s.textContent !== d.name || s.room !== room) { s.textContent = d.name; n.setAttribute('aria-label', d.name); s.style.width = room + 'px'; fit(s, room); }
+      var room = at[i][2] - 24; if (s.textContent !== d.name || s.room !== room) { n.querySelector('i').innerHTML = art(icon(d.name)); s.textContent = d.name; n.setAttribute('aria-label', d.name); s.style.width = room + 'px'; fit(s, room); }
       if (fresh) { n.style.transition = 'none'; put(n, at[i]); n.offsetWidth; n.style.transition = ''; } else put(n, at[i]);
     });
     drawTv(L.length);
