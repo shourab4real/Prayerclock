@@ -79,12 +79,13 @@ final class Tv {
       String bad = null;
       try {
         if (what.equals("find")) { page.run("TV.found(" + id + "," + find(null) + ")"); return; }
-        if (what.equals("connect")) connect(m);
+        if (what.equals("connect")) { hang(); connect(m); }
         else if (!ready()) bad = "none";
         else if (what.equals("keep")) { set("keep", m.optBoolean("on")); alone = 0; enough = false; if (keep()) { poll(); if (on == Boolean.TRUE && app == null) alone = 1; } }
-        else if (what.equals("forget")) { mark = new Object(); synchronized (this) { cfg = new JSONObject(); } safe.put(""); on = null; app = null; }
+        else if (what.equals("forget")) { hang(); mark = new Object(); synchronized (this) { cfg = new JSONObject(); } safe.put(""); on = null; app = null; }
         else {
           mark = new Object();
+          if (!what.equals("key")) hang();
           switch (what) {
             case "on": power(true); break;
             case "off": power(false); break;
@@ -293,10 +294,23 @@ final class Tv {
 
   private void keys(String k, int n) throws Exception {
     if (!KEYS.contains(k)) throw new Bad("I do not have that button.");
+    if (line != null && line.alive()) try { tap(n, "KEY_" + k); return; } catch (IOException e) { log("line", e); }
+    hang();
     poll();
     if (on != Boolean.TRUE) throw new Bad("The TV is off.");
-    send(n, "KEY_" + k);
+    line = wire(9000);
+    try { tap(n, "KEY_" + k); } catch (IOException e) { hang(); throw e; }
   }
+  /** The line stays open for a while after a button, so the next one works at once. Only the "tv" thread uses it. */
+  private Wire line;
+  private long lineAt;
+  private void tap(int n, String key) throws Exception {
+    for (int i = 0; i < n; i++) { if (i > 0) nap(130); line.write(1, press("Click", key).getBytes(StandardCharsets.UTF_8)); }
+    lineAt = SystemClock.elapsedRealtime();
+    long at = lineAt;
+    one.schedule(() -> { if (at == lineAt) hang(); }, 45, TimeUnit.SECONDS);
+  }
+  private void hang() { if (line != null) line.close(); line = null; }
   private static String press(String how, String key) throws Exception {
     return new JSONObject().put("method", "ms.remote.control").put("params", new JSONObject().put("Cmd", how).put("DataOfCmd", key).put("Option", "false").put("TypeOfRemote", "SendRemoteKey")).toString();
   }
@@ -391,6 +405,11 @@ final class Tv {
         all.write(d);
         if ((a & 128) != 0) return new String(all.toByteArray(), StandardCharsets.UTF_8);
       }
+    }
+    /** Takes in what the TV said meanwhile, and tells whether it is still there. */
+    boolean alive() {
+      try { s.setSoTimeout(4); for (int i = 0; i < 20; i++) if (read() == null) return false; return true; }
+      catch (SocketTimeoutException e) { return true; } catch (IOException e) { return false; }
     }
     @Override public void close() { try { s.close(); } catch (IOException e) { /* closed already */ } }
   }
