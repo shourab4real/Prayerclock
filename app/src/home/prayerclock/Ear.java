@@ -121,7 +121,7 @@ final class Ear extends Thread {
         at++;
         if (spoke >= 0) {
           if (smooth(at) < line) low++; else { low = 0; spoke++; }
-          if (low >= 20) { heard.pause(spoke > 15); spoke = -1; }
+          if (low >= 26) { heard.pause(spoke > 15); spoke = -1; }
         }
         loud = talk ? loud + 1 : Math.max(0, loud - 1);
         quiet = talk ? 0 : quiet + 1;
