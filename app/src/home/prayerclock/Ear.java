@@ -79,6 +79,14 @@ final class Ear extends Thread {
     spoke = low = 0;
     while (low < now.length - 1 && smooth(at - low) < line) low++;
   }
+  /** A voice clearly louder than the talk that fills the room: the TV may have covered a part of the name. */
+  private boolean over(int at) {
+    double[] now = new double[Math.min(Math.min(at, levels.length), 50)];
+    for (int i = 0; i < now.length; i++) now[i] = levels[(at - 1 - i) % levels.length];
+    java.util.Arrays.sort(now);
+    double c = now[now.length * 4 / 5];
+    return c > usual(.85) * 1.8 && usual(.5) > c * .12;
+  }
   private double smooth(int at) { return (levels[(at - 1) % levels.length] + levels[(at + levels.length - 2) % levels.length] + levels[(at + levels.length - 3) % levels.length]) / 3; }
 
   private LinkedBlockingQueue<byte[]> out;
@@ -170,7 +178,7 @@ final class Ear extends Thread {
         double like = called.feed(four);
         if (like < Called.MAYBE) continue;
         if (out == null) { open(before, 100); length = quiet = 0; }
-        if (like >= Called.SURE && rest == 0) { rest = 75; length = quiet = 0; calledNow(at); java.util.Arrays.fill(wait, -1); most = 0; double u = usual(.85); heard.name(caller > u * 1.4, usual(.5) > caller * .12); }
+        if ((like >= Called.SURE || like >= 1.8 && over(at)) && rest == 0) { rest = 75; length = quiet = 0; calledNow(at); java.util.Arrays.fill(wait, -1); most = 0; double u = usual(.85); heard.name(caller > u * 1.4, usual(.5) > caller * .12); }
       }
     } catch (Exception e) { failed = true; android.util.Log.w("PrayerClock", "ear", e); } finally {
       if (out != null) out.add(END);
