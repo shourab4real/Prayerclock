@@ -26,7 +26,7 @@ class H(BaseHTTPRequestHandler):
     def do_POST(self): self.go(dict(U.parse_qsl(self.rfile.read(int(self.headers.get('Content-Length', 0))).decode())))
     def go(self, f):
         u = U.urlsplit(self.path); q = dict(U.parse_qsl(u.query)); p = u.path; print(self.command, p, {k: v for k, v in list(q.items()) + list(f.items()) if k in ('mine', 'playlistId', 'pageToken', 'grant_type', 'url')}, flush=True)
-        if p == '/signin': S['in'] = 1; return self.send('<script>setTimeout(function(){location.href="/feed/playlists"},1500)</script>signing in', kind='text/html')
+        if p == '/signin': S['in'] = 1; return self.send('<script>setTimeout(function(){history.pushState({},"","/feed/playlists?app=desktop")},1500)</script>signing in', kind='text/html')
         if p == '/feed/playlists': return self.send(PAGE % (SIDE, '' if S['in'] else '<a href="https://accounts.google.com/ServiceLogin?x">Sign in</a>', json.dumps([card(i, n, c) for i, n, c in MINE] if S['in'] else [])), kind='text/html')
         if p == '/playlist': k = q['list']; n = dict((i, c) for i, _, c in MINE).get(k, 5); return self.send(PAGE % (SIDE, '', json.dumps([row(k, i) for i in range(n)])), kind='text/html')
         if p == '/set': S.update({k: int(v) if v.isdigit() else v for k, v in q.items()}); return self.send(S)
