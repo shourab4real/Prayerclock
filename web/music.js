@@ -1,0 +1,160 @@
+/* The owner's YouTube playlists: the lists, what plays next, the bass behind them, and the Bluetooth speakers.
+   YouTube's own player sits in a small window of the app (Tile.java) over #mvid here, or over #dvid beside the clock. */
+var Music = (function () {
+  var $ = function (i) { return document.getElementById(i); }, B = document.body, env = null, S = PAD.music || { lists: [] }, SP = { list: [] };
+  var on = false, side = '', setup = false, seen = '', L = {}, Q = null, at = -1, now = { s: -9 }, shuffle = false, been = [], bad = 0, wait = '', docked = false, still = 0, tick, looks = 0, bass = [], shown = [], raf = 0, noBass = false, low = false, pend = null;
+  try { shuffle = localStorage.getItem('shuffle') === '1'; } catch (e) {}
+  function send(o) { o.act = 'music'; PAD.send(o); }
+  function esc(t) { return String(t).replace(/[&<>"]/g, function (c) { return '&#' + c.charCodeAt(0) + ';'; }); }
+  function any() { return S.lists.length > 0; }
+  function list(id) { return S.lists.filter(function (x) { return x.id === id; })[0]; }
+  function playing() { return now.s === 1 || now.s === 3; }
+  function song() { return Q && L[Q] && L[Q][at] || null; }
+  function time(s) { if (!s) return ''; var h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60; return (h ? h + ':' + ('0' + m).slice(-2) : m) + ':' + ('0' + s % 60).slice(-2); }
+  var I = { sh: '<path d="M4 7h3l9 10h4M4 17h3l2.500-2.800M13.500 9.800L16 7h4M18 4.500L20.500 7 18 9.500M18 14.500l2.500 2.500-2.500 2.500"/>', back: '<path class="k" d="M19 5.500v13L9 12z"/><path d="M5.500 5.500v13"/>', next: '<path class="k" d="M5 5.500v13L15 12z"/><path d="M18.500 5.500v13"/>', pause: '<path class="k" d="M7.500 5.500h2v13h-2zM14.500 5.500h2v13h-2z"/>', play: '<path class="k" d="M8 5v14l11-7z"/>', sp: '<rect x="6" y="3" width="12" height="18" rx="3"/><circle cx="12" cy="14" r="3.500"/><path d="M12 7v.01"/>', x: '<path d="M6 6l12 12M18 6L6 18"/>' };
+  function v(k) { return '<svg viewBox="0 0 24 24">' + I[k] + '</svg>'; }
+  function qr(t) { var q = qrcode(0, 'M'), n, d = ''; q.addData(t); q.make(); n = q.getModuleCount(); for (var y = 0; y < n; y++) for (var x = 0; x < n; x++) if (q.isDark(y, x)) d += 'M' + (x + 3) + ' ' + (y + 3) + 'h1v1h-1z'; return '<svg class="qr" shape-rendering="crispEdges" viewBox="0 0 ' + (n + 6) + ' ' + (n + 6) + '"><path d="' + d + '"/></svg>'; }
+
+  /* --- the screen --- */
+  function put(i, h) { var n = $(i); if (n.was !== h) { n.was = h; n.innerHTML = h; } }
+  function paint() {
+    var c = song(), s = now.s, need = !!(on && (!any() || setup || S.ended && !S.lists.some(function (x) { return x.link; })) && !(now.s !== -9 && !Q));
+    B.classList.toggle('mset', need); if (env && !$('settings').hidden) env.look();
+    if (on) {
+      put('mlists', S.lists.map(function (x) { return '<div class="it' + (x.id === seen ? ' on' : '') + '" role="button" data-l="' + x.id + '"><span>' + esc(x.n) + '</span><em>' + (x.c || '') + '</em></div>'; }).join('') + (any() ? '<div class="it dim" role="button" data-l="+"><span>' + (S.in ? 'Add or log out' : 'Log in or add') + '</span></div>' : ''));
+      var p = list(seen), A = L[seen]; $('mname').textContent = p ? p.n : '';
+      put('msongs', A ? A.length ? A.map(function (x, i) { return '<div class="it' + (Q === seen && i === at ? ' on' : '') + (x.no ? ' no' : '') + '" role="button" data-s="' + i + '"><span>' + esc(x.n) + '</span><em>' + (x.t ? time(x.t) : '') + '</em></div>'; }).join('') : '<p>Nothing on this playlist yet.</p>' : p ? '<p>' + (A === null ? 'I could not get the songs. Tap the playlist again.' : 'Getting the songs…') + '</p>' : '');
+      $('mt').textContent = c ? c.n : now.t || (any() ? 'Pick a song' : ''); $('ma').textContent = c ? c.a : now.a || '';
+      put('mk', '<div role="button" aria-label="Shuffle" data-k="sh"' + (shuffle ? ' class="lit"' : '') + '>' + v('sh') + '</div><div role="button" aria-label="Back" data-k="back">' + v('back') + '</div><div role="button" class="pp" aria-label="' + (playing() ? 'Pause' : 'Play') + '" data-k="pp">' + v(playing() ? 'pause' : 'play') + '</div><div role="button" aria-label="Next" data-k="next">' + v('next') + '</div><div role="button" aria-label="Bluetooth speakers" data-k="sp"' + (SP.list.some(function (x) { return x.on; }) ? ' class="lit"' : '') + '>' + v('sp') + '</div>');
+      $('mwhy').textContent = need ? '' : S.why || '';
+      if (need) door();
+      $('mspk').hidden = side !== 'sp'; if (side === 'sp') speakers_();
+    }
+    $('dt').textContent = c ? c.n : now.t || ''; $('da').textContent = c ? c.a : now.a || '';
+    put('dk', '<div role="button" aria-label="' + (playing() ? 'Pause' : 'Play') + '" class="pp" data-k="pp">' + v(playing() ? 'pause' : 'play') + '</div><div role="button" aria-label="Next" data-k="next">' + v('next') + '</div><div role="button" aria-label="Turn the music off" data-k="off">' + v('x') + '</div>');
+    place();
+  }
+  /* where YouTube's window goes: in the middle of this screen, or in a strip beside the clock, which makes room for it */
+  function place() {
+    var d = !on && s_() !== -9; if (d !== docked) { docked = d; B.classList.toggle('docked', d); env.size(); }
+    if (s_() === -9 && !pend) return; var n = $(on ? 'mvid' : 'dvid'), r = n.getBoundingClientRect(); if (!r.width) return;
+    var k = [r.left, r.top, r.width, r.height, window.innerWidth].map(Math.round).join(); if (k !== place.was) { place.was = k; send({ do: 'place', x: r.left, y: r.top, w: r.width, h: r.height, of: window.innerWidth }); }
+  }
+  function s_() { return pend ? 3 : now.s; }
+  function door() {
+    var h; if (S.has && S.code) h = '<h2>Log in with your phone</h2>' + qr(S.at.replace(/^http:/, 'https:')) + '<p>Scan this, then type</p><b>' + esc(S.code) + '</b>';
+    else if (S.has && S.ended && !setup) h = '<h2>Log in again</h2><p>One moment…</p>';
+    else h = '<h2>' + (any() ? 'Add a playlist or log in' : 'Your YouTube playlists') + '</h2>' + (S.door ? qr(S.door) : '') + '<p>Scan this with your phone.<br>The phone must be on the same Wi-Fi.</p>';
+    if (S.why) h += '<p class="y">' + esc(S.why) + '</p>';
+    h += '<div class="row">' + (S.has && !S.in && !S.code ? '<button data-b="login">Log in</button>' : '') + (S.has && S.code ? '<button data-b="door">Other ways</button>' : '') + (S.in ? '<button data-b="out">Log out</button>' : '') + S.lists.filter(function (x) { return x.link && x.id === seen; }).map(function (x) { return '<button data-b="forget">Remove ' + esc(x.n) + '</button>'; }).join('') + (any() ? '<button data-b="done">Done</button>' : '') + '</div>'; put('mdoor', h);
+  }
+  function openSetup() { setup = true; if (S.has && !S.in) send({ do: 'login' }); else send({ do: 'door', on: true }); }
+  function show(v_) {
+    if (v_ === on) return; on = v_; B.classList.toggle('musicing', v_); side = ''; clearInterval(tick);
+    if (v_) {
+      if (any() && !S.ended) { send({ do: 'look' }); if (!seen || !list(seen)) seen = Q || S.lists[0].id; open_(seen, true); } else if (!any()) openSetup(); else { setup = false; send({ do: 'login' }); }
+      send({ do: 'again' }); send({ do: 'speakers' });
+      /* what was added on YouTube shows up by itself */
+      tick = setInterval(function () { if (!document.hidden && S.in) { send({ do: 'look' }); if (list(seen) && !list(seen).link) send({ do: 'songs', id: seen }); } }, 300000);
+    } else { setup = false; send({ do: 'door', on: false }); send({ do: 'quiet' }); }
+    send({ do: 'bars', on: v_ }); paint(); if (v_) { bars_(); setTimeout(place, 60); }
+  }
+  function open_(id, quiet) {
+    seen = id; var p = list(id); if (!p) return; if (p.link && !L[id]) { if (!quiet) start(id); return paint(); }
+    send({ do: 'songs', id: id }); paint();
+  }
+  /* --- playing --- */
+  function start(id, i, how) {
+    var p = list(id); if (!p) return false; seen = id; been = []; bad = 0;
+    if (p.link && !L[id]) { Q = id; at = -1; pend = { list: id }; }
+    else if (!L[id]) { Q = id; at = -1; wait = id; send({ do: 'songs', id: id }); paint(); return true; }
+    else { Q = id; at = i === undefined ? first() : i; if (at < 0) return false; pend = { v: L[id][at].v }; }
+    now = { s: 3 }; ship(); return true;
+  }
+  /* a song sent from the phone's Share button */
+  function sent(v, t) { Q = null; at = -1; been = []; bad = 0; wait = ''; setup = false; pend = { v: v, at: t || 0 }; now = { s: 3, t: 'From your phone' }; ship(); }
+  function ship() { paint(); var p = pend; pend = null; if (!p) return; p.do = 'play'; send(p); paint(); }
+  function first() { var A = L[Q] || [], ok = A.map(function (x, i) { return x.no ? -1 : i; }).filter(function (i) { return i >= 0; }); return !ok.length ? -1 : shuffle ? ok[Math.floor(Math.random() * ok.length)] : ok[0]; }
+  function step(d) {
+    var A = L[Q]; if (!A || !A.length) return; var i = at;
+    if (d < 0) { if (been.length) i = been.pop(); else for (var a = 0; a < A.length; a++) { i = (i - 1 + A.length) % A.length; if (!A[i].no) break; } }
+    else { been.push(at); if (been.length > 100) been.shift(); if (shuffle && A.length > 2) { var tries = 0; do i = Math.floor(Math.random() * A.length); while ((i === at || A[i].no || been.slice(-Math.floor(A.length / 2)).indexOf(i) >= 0) && ++tries < 60); } else for (var b = 0; b < A.length; b++) { i = (i + 1) % A.length; if (!A[i].no) break; } }
+    at = i; pend = { v: A[i].v }; now = { s: 3 }; ship();
+  }
+  function pause() { if (s_() !== -9) { send({ do: 'go', on: false }); } }
+  function resume() { if (now.s === -9) { if (Q && L[Q] && at >= 0) { pend = { v: L[Q][at].v }; now = { s: 3 }; ship(); return true; } var id = seen && list(seen) ? seen : any() ? S.lists[0].id : ''; return id ? start(id) : false; } send({ do: 'go', on: true }); return true; }
+  function off() { wait = ''; send({ do: 'close' }); }
+  function press(k) { if (k === 'pp') playing() ? pause() : resume(); else if (k === 'next') step(1); else if (k === 'back') step(-1); else if (k === 'off') off(); else if (k === 'sh') { shuffle = !shuffle; try { localStorage.setItem('shuffle', shuffle ? '1' : '0'); } catch (e) {} paint(); } else if (k === 'sp') { side = side === 'sp' ? '' : 'sp'; if (side) send({ do: 'speakers', ask: true }); else send({ do: 'quiet' }); paint(); } }
+  function key(e) { var n = e.target.closest('[data-k]'); if (n) press(n.getAttribute('data-k')); }
+  $('mk').onclick = key; $('dk').onclick = key; $('dt').onclick = $('da').onclick = function () { env.shut(); show(true); };
+  $('mlists').onclick = function (e) { var n = e.target.closest('[data-l]'), id = n && n.getAttribute('data-l'); if (!n) return; if (id === '+') { if (playing()) pause(); return openSetup(), paint(); } open_(id); $('msongs').scrollTop = 0; };
+  $('msongs').onclick = function (e) { var n = e.target.closest('[data-s]'), i = n && +n.getAttribute('data-s'); if (!n) return; if (L[seen][i].no) return env.say('Its owner lets that song play only on YouTube itself.'); if (Q === seen && i === at && now.s !== -9) return press('pp'); start(seen, i); };
+  $('mdoor').onclick = function (e) { var b = e.target.getAttribute('data-b'); if (b === 'done') { setup = false; send({ do: 'door', on: false }); paint(); } else if (b === 'login') send({ do: 'login' }); else if (b === 'door') { setup = true; S.code = ''; send({ do: 'door', on: true }); } else if (b === 'out') { off(); L = {}; Q = null; seen = ''; send({ do: 'out' }); send({ do: 'door', on: true }); } else if (b === 'forget') { if (Q === seen) off(); send({ do: 'forget', id: seen }); seen = ''; } };
+  /* --- from the app --- */
+  function state(n) {
+    var was = S; S = n; if (S.in && !was.in) { setup = false; env.say('Logged in. Here are your playlists.'); } if (!was.lists.length && any()) { setup = false; }
+    if (on && any() && (!seen || !list(seen))) { open_(S.lists[0].id, true); } if (on && S.ended && !was.ended) send({ do: 'login' }); paint();
+  }
+  function songs(id, A) {
+    if (A === null && L[id]) return; var c = Q === id && song(); L[id] = A;
+    if (Q === id && A) { var vid = c ? c.v : now.v, i = A.map(function (x) { return x.v; }).indexOf(vid); if (i >= 0) at = i; else if (!c && list(id) && list(id).link) at = 0; }
+    if (wait === id && A) { wait = ''; if (A.length) return start(id); env.say('That playlist is empty.'); } paint();
+  }
+  var ended = 0, errs = 0;
+  function now_(n) {
+    var o = now; now = n; if (n.s === -9) { ended = errs = 0; still = 0; paint(); return; }
+    if (n.n > ended) { ended = n.n; if (n.s === 0) { step(1); return; } } if (n.s === 1) bad = 0;
+    if (n.en > errs) { errs = n.en; bad++; var c = song();
+      if (n.e === -1) env.say('I could not reach YouTube. Check the internet.'); else if (n.e === 153) env.say('YouTube did not accept this player. Tell me so I can fix it.'); else if (!Q) env.say('That one cannot be played here. Its owner lets it play only on YouTube itself.'); else if (!L[Q]) env.say('YouTube will not play that playlist here. Is it still Public or Unlisted?'); else if (bad > 5) { env.say('Several songs in a row will not play here.'); off(); } else { env.say((c ? c.n : 'That song') + ' cannot be played here, so I skipped it.'); step(1); } return; }
+    /* a playlist that the player goes through by itself */
+    if (n.v && L[Q] && (!song() || song().v !== n.v)) { var i = L[Q].map(function (x) { return x.v; }).indexOf(n.v); if (i >= 0) at = i; }
+    if (playing()) still = 0; else if (!still) still = Date.now(); if (o.s !== n.s || o.v !== n.v || o.t !== n.t) paint();
+  }
+  setInterval(function () { if (still && !on && Date.now() - still > 600000) off(); }, 30000);
+  /* the assistant listens or talks: the music goes low */
+  new MutationObserver(function () { var t = B.classList.contains('talk'); if (t !== low) { low = t; if (now.s !== -9) send({ do: 'loud', v: t ? 12 : 100 }); } }).observe(B, { attributes: true, attributeFilter: ['class'] });
+  /* --- the bass: the real sound, in the middle the lowest --- */
+  function bars_() {
+    raf = 0; if (!on) return; var c = $('mbass'), W = c.width = c.clientWidth, H = c.height = c.clientHeight, g = c.getContext('2d'), N = 64, w = W / N, f = g.createLinearGradient(0, 0, 0, H);
+    f.addColorStop(0, '#a8541a'); f.addColorStop(.45, '#6e330f'); f.addColorStop(1, '#2a1206'); g.fillStyle = f; var moving = false;
+    for (var k = 0; k < 32; k++) { var goal = playing() ? bass[k] || 0 : 0, h = shown[k] || 0; h += (goal - h) * (goal > h ? .55 : .16); if (h < .004) h = 0; shown[k] = h; if (h) moving = true; var y = Math.max(12, h * h * H * .96); [31 - k, 32 + k].forEach(function (i) { g.beginPath(); g.roundRect(i * w + w * .3, H - y, w * .4, y + 20, w * .2); g.fill(); }); }
+    if (moving || playing() && !noBass) raf = requestAnimationFrame(bars_);
+  }
+  function bars(t) { if (t === null) { noBass = true; bass = []; return; } noBass = false; for (var i = 0; i < 32; i++) bass[i] = (t.charCodeAt(i) - 97) / 25; if (!raf && on) raf = requestAnimationFrame(bars_); }
+  /* --- speakers --- */
+  function speakers(n) { SP = n; paint(); }
+  function speakers_() {
+    var h = SP.may === 'ask' ? '<p>Allow “Nearby devices”, so the clock can see your speakers.</p><button data-p="ask">Allow</button>' : SP.may === 'none' ? '<p>This tablet has no Bluetooth.</p>' : SP.may === 'off' ? '<p>Bluetooth is off.</p><button data-p="set">Turn it on</button>'
+      : SP.list.map(function (x) { return '<div class="it' + (x.on ? ' on' : '') + '" role="button" data-p="' + x.id + '"><span>' + esc(x.n) + '</span><em>' + (x.on ? 'Connected' : x.busy ? 'Connecting…' : x.known ? '' : 'New') + '</em></div>'; }).join('') + (SP.list.length ? '' : '<p>' + (SP.looking ? 'Looking…' : 'No speakers yet.') + '</p>') + '<button data-p="find">' + (SP.looking ? 'Looking for new ones…' : 'Find a new speaker') + '</button>' + (no_ ? '<p>' + esc(no_) + ' did not answer. Turn it on and tap it again, or connect it in the tablet’s own list.</p><button data-p="set">Open the tablet’s list</button>' : '');
+    put('mspl', h);
+  }
+  var no_ = ''; $('mspl').onclick = function (e) { var n = e.target.closest('[data-p]'), p = n && n.getAttribute('data-p'); if (!n) return; if (p === 'ask') send({ do: 'speakers', ask: true }); else if (p === 'set') send({ do: 'bluetooth' }); else if (p === 'find') { no_ = ''; send({ do: 'find' }); } else { no_ = ''; send({ do: 'connect', id: p }); } };
+  /* --- what was meant, or null when it was not about the music. "t" is made plain by the assistant --- */
+  function named(q) {
+    q = q.replace(/\b(the|my|some|a|playlist|play list|songs?|music|please|from)\b/g, ' ').replace(/\s+/g, ' ').trim(); if (!q) return null; var f = function (n) { return String(n).toLowerCase().replace(/['’]/g, '').replace(/[^a-z0-9 ]/g, ' ').replace(/\b(the|my|playlist|songs?|music)\b/g, ' ').replace(/\s+/g, ' ').trim(); };
+    var e = S.lists.filter(function (x) { return f(x.n) === q; })[0] || S.lists.filter(function (x) { var n = f(x.n); return n && q.replace(/s$/, '') === n.replace(/s$/, ''); })[0] || (q.length > 3 && S.lists.filter(function (x) { return (' ' + f(x.n) + ' ').indexOf(' ' + q + ' ') >= 0; })[0]); if (e) return { list: e.id };
+    var P = [Q, seen].concat(S.lists.map(function (x) { return x.id; })); for (var i = 0; i < P.length; i++) { var A = L[P[i]] || []; for (var j = 0; j < A.length; j++) if (f(A[j].n) === q || q.length > 5 && f(A[j].n).indexOf(q) === 0) return { list: P[i], i: j }; } return null;
+  }
+  function meant(t) {
+    if (!any() || /\b(you ?tube|tv|quran|athan|adhan|alarm|timer|dont|car|corvette|charger)\b/.test(t)) return null; var r, here = now.s !== -9;
+    if (/^ (please )?(play |go to )?(the )?(next|skip)( (this|that|the|it|to the next))?( (song|track|one))?( please)? $/.test(t)) return here ? { do: 'next' } : null;
+    if (/^ (please )?(play |go (back )?to )?(the )?(previous|last) (song|track|one)( again)?( please)? $/.test(t)) return here ? { do: 'back' } : null;
+    if (/^ (please )?(pause|stop|turn off|shut off|close)( the| my| this)? (music|songs?|playlist)( please)? $/.test(t) || here && /^ pause $/.test(t)) return { do: /pause/.test(t) ? 'pause' : 'stop' };
+    if (/^ (please )?(resume|continue|unpause|keep playing)( the| my)?( music| songs?| playlist)?( please)? $/.test(t)) return here || /music|song|playlist/.test(t) ? { do: 'resume' } : null;
+    if (/^ (please )?(play|start|put on|turn on)( the| my| some)? (music|songs|playlist)( please)? $/.test(t)) return { do: 'resume' };
+    if (here && /\b(what|whats|which)\b.*\b(playing|song|track)\b|\bwho sings\b/.test(t)) return { do: 'what' };
+    if (/^ (please )?(open|show)( me)?( the| my)? (music|playlists?)( please)? $/.test(t)) return { do: 'open' };
+    if (r = /^ (?:please |can you )*(?:(shuffle)|play|start|put on)\b(.*?)( shuffled)? $/.exec(t)) { var m = named(' ' + r[2] + ' '); if (m) return { do: 'play', m: m, shuffle: !!(r[1] || r[3]) }; if (/\bplay ?list\b/.test(r[2])) return { do: 'none' }; }
+    return null;
+  }
+  /* does it, and says what in a few words */
+  function act(m) {
+    var c = song(); if (m.do === 'next') { step(1); return 'Next song.'; } if (m.do === 'back') { step(-1); return 'Going back.'; } if (m.do === 'pause') { pause(); return 'Paused.'; } if (m.do === 'stop') { off(); return 'Music off.'; }
+    if (m.do === 'resume') return resume() ? 'Playing.' : 'There is no playlist yet. Open Music on the tablet.'; if (m.do === 'what') return c || now.t ? (c ? c.n : now.t) + (c && c.a ? ', by ' + c.a : '') + '.' : 'I am not sure.';
+    if (m.do === 'open') { env.shut(); show(true); return 'Here is your music.'; } if (m.do === 'none') return 'I do not see that playlist. You have ' + S.lists.slice(0, 6).map(function (x) { return x.n; }).join(', ') + '.';
+    if (m.shuffle) shuffle = true; start(m.m.list, m.m.i); return 'Playing ' + (m.m.i === undefined ? list(m.m.list).n : L[m.m.list][m.m.i].n) + '.';
+  }
+  return { start: function (e) { env = e; paint(); }, open: function () { show(true); }, close: function () { if (side) { side = ''; send({ do: 'quiet' }); return paint(); } if (setup && any()) { setup = false; send({ do: 'door', on: false }); return paint(); } show(false); }, sent: sent, state: state, songs: songs, now: now_, bars: bars, speakers: speakers, speakerNo: function (n) { no_ = n; paint(); },
+    place: function () { place.was = ''; place(); }, width: function () { return docked ? 216 : 0; }, stay: function () { return on && (playing() || B.classList.contains('mset')); }, showing: function () { return on; }, dark: function () { if (on) { side = ''; show(false); } }, any: any, names: function () { return S.lists.map(function (x) { return x.n; }); }, meant: meant, act: act,
+    row: function () { return ['Music from YouTube', S.ended ? 'Log in again' : S.in ? S.lists.length + ' playlists' : any() ? S.lists.length + ' added by link' : 'Set up', function () { env.shut(); show(true); }]; }, rowBass: function () { return noBass ? [['Bass bars', 'This tablet does not share its sound', function () {}]] : []; } };
+})();

@@ -4,6 +4,7 @@ var Bubbles = (function () {
   var $ = function (i) { return document.getElementById(i); }, S = $('strip'), made = {}, order = [], first = [];
   try { first = JSON.parse(localStorage.getItem('bubbles')) || []; } catch (e) {}
   var I = {
+    note: '<path d="M9 18V6l11-2v12"/><circle cx="6.500" cy="18" r="2.500"/><circle cx="17.500" cy="16" r="2.500"/>',
     bulb: '<path d="M9 18h6M10 21h4M8.500 15c-1.700-1.300-2.700-3-2.700-5.200a6.200 6.200 0 0 1 12.400 0c0 2.200-1 3.900-2.700 5.200z"/>',
     fan: '<circle cx="12" cy="12" r="1.800"/><path d="M12 10.200c-2.600-2-2.600-6.700.4-7 3-.2 3.300 4 .8 7M13.600 13c3-1.300 7.100 1 5.900 3.800-1.200 2.700-5 .9-6.300-2.500M10.400 13c-.4 3.300-4.500 5.700-6.300 3.300-1.800-2.400 1.500-5 5.500-4.500"/>',
     shower: '<path d="M5 21V6a3 3 0 0 1 6 0v1M7 11a4 4 0 0 1 8 0zM8 14.500v1.500M11 14.500v3M14 14.500v1.500M9.500 19v1.500M12.800 19.500v1"/>',

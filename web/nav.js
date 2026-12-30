@@ -15,6 +15,7 @@ var Nav = (function () {
     else if (!$('login').hidden) $('login').querySelector('.done').click();
     else if (!$('settings').hidden) $('settings').querySelector('.done').click();
     else if (has('editing')) $('edone').click();
+    else if (has('musicing')) Music.close();
     else if (has('caring')) Cars.close();
     else if (has('alarming')) $('aldone').click();
     else if (has('athaning')) $('atdone').click();
@@ -28,7 +29,7 @@ var Nav = (function () {
     if (shut()) return;
     been.pop(); var p = been.pop() || 'clock'; Faces.to(p);
   }
-  function home() { for (var i = 0; i < 6 && shut(); i++) { } been = []; Faces.to('clock'); }
+  function home() { for (var i = 0; i < 8 && shut(); i++) { } been = []; Faces.to('clock'); }
   function bar() { $('nav').className = [].some.call(document.querySelectorAll('.sheet'), function (n) { return !n.hidden; }) ? 'bar' : ''; }
   [].forEach.call(document.querySelectorAll('.sheet'), function (n) { new MutationObserver(bar).observe(n, { attributes: true, attributeFilter: ['hidden'] }); });
   $('nback').onclick = back; $('nhome').onclick = home;

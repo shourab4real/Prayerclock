@@ -46,6 +46,9 @@ public class MainActivity extends Activity {
   private Eufy eufy;
   private Tv tv;
   private Cars cars;
+  private Music music;
+  private Tile tile;
+  private Speakers speakers;
   private Code code;
   private Voice voice;
   private long owner; // the PIN was just typed: the clock's Settings may be used until then
@@ -80,6 +83,15 @@ public class MainActivity extends Activity {
       public String get() { return store.hidden("cars"); }
       public void put(String v) { store.put("_cars", v); }
     }, js -> ui.post(() -> run(js)));
+    music = new Music(new Music.Safe() {
+      public String get() { return store.hidden("music"); }
+      public void put(String v) { store.put("_music", v); }
+    }, js -> ui.post(() -> run(js)));
+    speakers = new Speakers(this, new Speakers.Out() {
+      public void run(String js) { ui.post(() -> MainActivity.this.run(js)); }
+      public void settings() { bluetooth(); }
+    });
+    music.listen();
     /* so the other tablet's "the TV is being used" gets through */
     try { android.net.wifi.WifiManager.MulticastLock l = ((android.net.wifi.WifiManager) getApplicationContext().getSystemService(WIFI_SERVICE)).createMulticastLock("tv"); l.setReferenceCounted(false); l.acquire(); } catch (Exception e) { /* it works without on most */ }
     library = new Library(this);
@@ -100,6 +112,11 @@ public class MainActivity extends Activity {
     cameras.setVisibility(View.GONE);
     cameras.setOnClickListener(v -> center.close());
     root.addView(cameras, full());
+    tile = new Tile(this, root, new Tile.Out() {
+      public void run(String js) { if (android.os.Looper.myLooper() == android.os.Looper.getMainLooper()) MainActivity.this.run(js); else ui.post(() -> MainActivity.this.run(js)); }
+      public void list(String id, JSONArray videos) { music.named(id, videos); }
+      public void on(boolean playing) { bassNow(); }
+    });
     setContentView(root);
     /* make room for the keyboard */
     root.setOnApplyWindowInsetsListener((v, i) -> { v.setPadding(0, 0, 0, i.getInsets(WindowInsets.Type.ime()).bottom); return i; });
@@ -119,6 +136,8 @@ public class MainActivity extends Activity {
       if (getIntent().getStringExtra("tvfast") != null) Tv.MINUTE = 8_000;
       String fake = getIntent().getStringExtra("cars");
       if (fake != null) { Cars.LOGIN = Cars.TOKEN = Cars.COGNITO = Cars.API = Cars.MFA = Cars.GMIN = Cars.GMAPI = fake; Cars.EVERY = 700; Cars.WAIT = 8000; }
+      String mus = getIntent().getStringExtra("music");
+      if (mus != null) { Music.AUTH = Music.API = Music.OEMBED = mus; Tile.SCRIPT = mus + "/iframe_api"; }
       if (getIntent().getStringExtra("brain") != null) Brain.from = getIntent().getStringExtra("brain");
       if (getIntent().getStringExtra("live") != null) Talk.from = getIntent().getStringExtra("live");
       if (set == null) return;
@@ -189,7 +208,7 @@ public class MainActivity extends Activity {
 
   private final class Port {
     @JavascriptInterface public String start() {
-      try { return new JSONObject().put("ip", Net.address()).put("saved", store.all()).put("version", updater.appVersion + "." + running).put("pinned", pinned()).put("code", code.set()).put("tv", tv.state()).put("cars", cars.state()).put("mute", voice.muted()).put("taught", voice.taught()).put("mine", voice.knows()).put("only", voice.only()).put("easy", voice.easy()).put("live", voice.live()).put("two", link.state()).put("brain", !store.hidden("brain").isEmpty()).put("mic", checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) == android.content.pm.PackageManager.PERMISSION_GRANTED).toString(); } catch (Exception e) { return "{\"saved\":{}}"; }
+      try { return new JSONObject().put("ip", Net.address()).put("saved", store.all()).put("version", updater.appVersion + "." + running).put("pinned", pinned()).put("code", code.set()).put("tv", tv.state()).put("cars", cars.state()).put("music", music.state()).put("mute", voice.muted()).put("taught", voice.taught()).put("mine", voice.knows()).put("only", voice.only()).put("easy", voice.easy()).put("live", voice.live()).put("two", link.state()).put("brain", !store.hidden("brain").isEmpty()).put("mic", checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) == android.content.pm.PackageManager.PERMISSION_GRANTED).toString(); } catch (Exception e) { return "{\"saved\":{}}"; }
     }
     @JavascriptInterface public void post(String text) {
       try {
@@ -271,6 +290,7 @@ public class MainActivity extends Activity {
         break;
       case "tv": tv.ask(m); break;
       case "car": car(m); break;
+      case "music": music(m); break;
       case "think": {
         int id = m.getInt("id");
         JSONObject body = m.getJSONObject("body");
@@ -401,6 +421,7 @@ public class MainActivity extends Activity {
     root.addView(ringing, full());
     ringing.setElevation(dp(20));
     mayHear();
+    still();
     if (tubeWeb != null) tubeWeb.evaluateJavascript("(function(){var v=document.querySelector('video');if(v&&!v.paused){window.__athan=v;v.pause()}})()", null);
     if (bookWeb != null) bookWeb.evaluateJavascript("document.querySelectorAll('audio,video').forEach(function(a){a.pause()})", null);
     dim();
@@ -452,6 +473,7 @@ public class MainActivity extends Activity {
     if (was) athan.stop();
     mayHear();
     dim();
+    still();
     /* a video that the Athan stopped goes on */
     if (was && tubeWeb != null && onStage.isEmpty()) tubeWeb.evaluateJavascript("window.__athan&&(__athan.play(),__athan=null)", null);
     run(was ? "window.Athan&&Athan.ended()" : "Alarms.stopped(" + snooze + ")");
@@ -523,6 +545,49 @@ public class MainActivity extends Activity {
       int wait = code.wait_();
       ui.post(() -> { run("Lock.answer(" + ok + "," + wait + ")"); if (ok) for (String x : c.split(",")) if (Cars.known(x)) cars.go(x, "unlock"); });
     });
+  }
+
+  // --- music from the owner's YouTube playlists ---
+
+  private boolean wantBars;
+  private void music(JSONObject m) throws Exception {
+    switch (m.optString("do")) {
+      case "place": {
+        double z = web.getWidth() / m.getDouble("of");
+        tile.place((int) Math.round(m.getDouble("x") * z), (int) Math.round(m.getDouble("y") * z), (int) Math.ceil(m.getDouble("w") * z), (int) Math.ceil(m.getDouble("h") * z));
+        break;
+      }
+      case "play": uncover(); if (m.has("list")) tile.playList(m.getString("list")); else tile.play(m.getString("v"), m.optInt("at")); break;
+      case "go": if (m.optBoolean("on")) uncover(); tile.go(m.optBoolean("on")); break;
+      case "loud": tile.loud(Math.max(0, Math.min(100, m.optInt("v", 100)))); break;
+      case "close": tile.close(); break;
+      case "bars": wantBars = m.optBoolean("on"); bassNow(); break;
+      case "look": music.look(); break;
+      case "songs": music.open(m.getString("id")); break;
+      case "forget": music.forget(m.getString("id")); break;
+      case "login": music.login(); break;
+      case "door": if (m.optBoolean("on")) music.openDoor(); else music.closeDoor(); break;
+      case "out": music.out(); break;
+      case "speakers": if (m.optBoolean("ask") && !speakers.may()) requestPermissions(Speakers.needs(), 7); else speakers.show(); break;
+      case "again": speakers.again(); break;
+      case "find": speakers.find(); break;
+      case "quiet": speakers.quiet(); break;
+      case "connect": speakers.connect(m.getString("id")); break;
+      case "bluetooth": bluetooth(); break;
+      default:
+    }
+  }
+  private void uncover() { tube(false); book(false); }
+  private void bassNow() { tile.bars(wantBars && front && tile.playing() && checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) == android.content.pm.PackageManager.PERMISSION_GRANTED); }
+  private void bluetooth() {
+    if (pinned() && !owner()) { say("Unpin the clock first, then tap it again."); return; }
+    leave(() -> { try { startActivity(new Intent(Settings.ACTION_BLUETOOTH_SETTINGS)); } catch (Exception e) { say("This tablet has no Bluetooth list."); } });
+  }
+  /** The music waits while something covers its little window. After an alarm or YouTube it stays off. */
+  private void still() {
+    if (tile == null) return;
+    boolean over = ringing != null || !onStage.isEmpty() || tube != null || book != null || garage != null || !front;
+    tile.hold(over, !(ringing != null && !calling) && tube == null && book == null);
   }
 
   // --- Chevrolet's own sign-in page, inside the clock ---
@@ -609,7 +674,8 @@ public class MainActivity extends Activity {
     requestPermissions(new String[] {permission}, code);
   }
   @Override public void onRequestPermissionsResult(int code, String[] p, int[] r) {
-    if (code == 4) { if (r.length > 0 && r[0] == android.content.pm.PackageManager.PERMISSION_GRANTED) { run("PAD.mic=true"); voice.wait_(waits, names, true); mayHear(); } else run("Voice.trouble('may')"); }
+    if (code == 7) { speakers.show(); speakers.again(); }
+    else if (code == 4) { if (r.length > 0 && r[0] == android.content.pm.PackageManager.PERMISSION_GRANTED) { run("PAD.mic=true"); voice.wait_(waits, names, true); mayHear(); } else run("Voice.trouble('may')"); }
     else if (code == 3) { if (r.length > 0 && r[0] == android.content.pm.PackageManager.PERMISSION_GRANTED) run("Voice.allowed()"); else run("Voice.trouble('may')"); }
     else if (code == 1) calendar(); else photo(getResources().getDisplayMetrics().widthPixels); }
 
@@ -787,7 +853,7 @@ public class MainActivity extends Activity {
     return t;
   }
 
-  private void covered() { mayHear(); run("window.Watch&&Watch.away(" + (tube != null || book != null || !onStage.isEmpty()) + ")"); }
+  private void covered() { mayHear(); still(); run("window.Watch&&Watch.away(" + (tube != null || book != null || !onStage.isEmpty()) + ")"); }
 
   // --- YouTube's own website, inside the clock ---
 
@@ -911,7 +977,7 @@ public class MainActivity extends Activity {
 
   /** New screens are shown when nobody is using the clock. */
   private void swap(boolean now) {
-    if (ringing != null || !now && (System.currentTimeMillis() - touched < 20_000 || tube != null || book != null || garage != null || !onStage.isEmpty())) { ui.postDelayed(() -> swap(false), 5000); return; }
+    if (ringing != null || tile.playing() || !now && (System.currentTimeMillis() - touched < 20_000 || tube != null || book != null || garage != null || !onStage.isEmpty())) { ui.postDelayed(() -> swap(false), 5000); return; }
     load();
   }
 
@@ -969,10 +1035,10 @@ public class MainActivity extends Activity {
     WindowInsetsController c = getWindow().getInsetsController();
     if (c != null) { c.setSystemBarsBehavior(pinned() ? WindowInsetsController.BEHAVIOR_SHOW_BARS_BY_SWIPE : WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE); c.hide(WindowInsets.Type.systemBars()); }
   }
-  @Override protected void onStart() { super.onStart(); front = true; tv.front(true); registerReceiver(power, new android.content.IntentFilter(Intent.ACTION_BATTERY_CHANGED)); mayHear(); center.run(true); run("window.PAD&&(PAD.ip=" + q(Net.address()) + ",PAD.awake&&PAD.awake())"); if (web != null) web.onResume(); ui.removeCallbacks(every); ui.postDelayed(every, 5000); ui.removeCallbacks(watchPin); ui.postDelayed(watchPin, 800); }
-  @Override protected void onStop() { super.onStop(); front = false; tv.front(false); try { unregisterReceiver(power); } catch (Exception e) { /* was not on */ } owner = 0; voice.hush(); mayHear(); run("window.Voice&&Voice.close()"); center.run(false); store.flush(); if (web != null) web.onPause(); if (tubeWeb != null) tubeWeb.onPause(); if (bookWeb != null) bookWeb.onPause(); if (!calling && athan.on()) athan.stop(); }
+  @Override protected void onStart() { super.onStart(); front = true; tv.front(true); tile.front(true); still(); bassNow(); registerReceiver(power, new android.content.IntentFilter(Intent.ACTION_BATTERY_CHANGED)); mayHear(); center.run(true); run("window.PAD&&(PAD.ip=" + q(Net.address()) + ",PAD.awake&&PAD.awake())"); if (web != null) web.onResume(); ui.removeCallbacks(every); ui.postDelayed(every, 5000); ui.removeCallbacks(watchPin); ui.postDelayed(watchPin, 800); }
+  @Override protected void onStop() { super.onStop(); front = false; tv.front(false); still(); tile.front(false); bassNow(); try { unregisterReceiver(power); } catch (Exception e) { /* was not on */ } owner = 0; voice.hush(); mayHear(); run("window.Voice&&Voice.close()"); center.run(false); store.flush(); if (web != null) web.onPause(); if (tubeWeb != null) tubeWeb.onPause(); if (bookWeb != null) bookWeb.onPause(); if (!calling && athan.on()) athan.stop(); }
   @Override protected void onResume() { super.onResume(); allowed(); if (tubeWeb != null) tubeWeb.onResume(); if (bookWeb != null) bookWeb.onResume(); }
-  @Override protected void onDestroy() { super.onDestroy(); athan.stop(); voice.end(); if (bell != null) bell.release(); if (bookWeb != null) bookWeb.destroy(); center.clear(); if (web != null) { web.destroy(); web = null; } if (tubeWeb != null) tubeWeb.destroy(); if (garageWeb != null) garageWeb.destroy(); }
+  @Override protected void onDestroy() { super.onDestroy(); athan.stop(); tile.close(); tile.bars(false); speakers.end(); music.end(); voice.end(); if (bell != null) bell.release(); if (bookWeb != null) bookWeb.destroy(); center.clear(); if (web != null) { web.destroy(); web = null; } if (tubeWeb != null) tubeWeb.destroy(); if (garageWeb != null) garageWeb.destroy(); }
   @Override public void onConfigurationChanged(Configuration c) { super.onConfigurationChanged(c); }
   @Override @SuppressWarnings("deprecation") public void onBackPressed() {
     if (ringing != null) { if (calling) rung(false); return; }

@@ -54,7 +54,7 @@ var Faces = (function () {
   document.addEventListener('touchstart', function (e) {
     var t = e.touches[0]; if (s0 && s0.on) go(at); s0 = null;
     if (e.touches.length > 1 || !e.target.closest('#faces') || e.target.closest('.o') || document.body.classList.contains('editing')) return;
-    s0 = { x: t.clientX, y: t.clientY, z: window.innerWidth / W, from: moving ? new DOMMatrix(getComputedStyle(F).transform).m41 : -at * W, last: t.clientX, when: e.timeStamp, speed: 0, on: false };
+    s0 = { x: t.clientX, y: t.clientY, z: (window.innerWidth - (window.Music ? Music.width() : 0)) / W, from: moving ? new DOMMatrix(getComputedStyle(F).transform).m41 : -at * W, last: t.clientX, when: e.timeStamp, speed: 0, on: false };
   }, { passive: true });
   document.addEventListener('touchmove', function (e) {
     var s = s0; if (!s) return; var t = e.touches[0], dx = t.clientX - s.x, dy = t.clientY - s.y;
@@ -100,6 +100,7 @@ var Faces = (function () {
     if (k === 'athan') return Athan.open(true);
     if (k === 'alarm') return Alarms.open(true);
     if (k === 'time') return Watch.timer(true);
+    if (APPS[k][0] === 'Music') { grid(false); return Music.open(); }
     if (APPS[k][0] === 'YouTube') return PAD.send({ act: 'youtube' });
     PAD.send({ act: 'open', name: APPS[k][0], apps: APPS[k][3] });
   };
