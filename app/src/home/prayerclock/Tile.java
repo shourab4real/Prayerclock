@@ -25,7 +25,7 @@ final class Tile {
   private final Handler ui = new Handler(Looper.getMainLooper());
   private WebView view;
   private FrameLayout.LayoutParams place;
-  private String last = "", list = "";
+  private String last = "", list = "", first = "";
   private boolean playing, held, again;
 
   Tile(Context at, FrameLayout root, Out out) { this.at = at; this.root = root; this.out = out; }
@@ -62,10 +62,12 @@ final class Tile {
     last = "";
     look();
   }
+  /** What to play; it waits here until the player's page is there to hear it. */
+  private void ask(String what) { first = (held ? "later" : "ask") + "(" + what + ")"; if (!last.isEmpty()) { js(first); first = ""; } }
   private void js(String s) { if (view != null) view.evaluateJavascript(s, null); }
 
-  void play(String video, int from) { if (!Music.number(video)) return; make(); list = ""; js((held ? "later" : "ask") + "({v:" + JSONObject.quote(video) + ",t:" + Math.max(0, from) + "})"); }
-  void playList(String id) { if (!Music.number(id)) return; make(); list = id; js((held ? "later" : "ask") + "({l:" + JSONObject.quote(id) + "})"); }
+  void play(String video, int from) { if (!Music.number(video)) return; make(); list = ""; ask("{v:" + JSONObject.quote(video) + ",t:" + Math.max(0, from) + "}"); }
+  void playList(String id) { if (!Music.number(id)) return; make(); list = id; ask("{l:" + JSONObject.quote(id) + "}"); }
   void go(boolean on) { if (held) { again = on; return; } js("window.P&&P." + (on ? "playVideo" : "pauseVideo") + "&&P." + (on ? "playVideo()" : "pauseVideo()")); }
   void loud(int v) { js("loud(" + v + ")"); }
   void close() {
@@ -92,6 +94,7 @@ final class Tile {
       try {
         if (r != null && !r.equals("null") && !r.equals(last)) {
           last = r;
+          if (!first.isEmpty()) { js(first); first = ""; }
           JSONObject o = new JSONObject(new JSONArray("[" + r + "]").getString(0));
           boolean p = o.optInt("s") == 1 || o.optInt("s") == 3;
           if (p != playing) { playing = p; out.on(p); }
@@ -107,10 +110,10 @@ final class Tile {
 
   private static final String PAGE = "<!doctype html><meta name=viewport content='width=device-width,initial-scale=1'><style>html,body{margin:0;height:100%;background:#000;overflow:hidden}iframe,#p{position:absolute;left:0;top:0;width:100%;height:100%;border:0}</style><div id=p></div><script>"
       + "var P,S={s:-9,e:0,en:0,n:0},ready=false,want=null,ids=null,wl=false,V=100;"
-      + "function onYouTubeIframeAPIReady(){P=new YT.Player('p',{width:'100%',height:'100%',playerVars:{autoplay:1,playsinline:1,controls:0,rel:0,enablejsapi:1,origin:'HOME'},events:{onReady:function(){ready=true;loud(V);go()},onStateChange:function(e){S.s=e.data;if(e.data===0)S.n++;if(e.data===1){S.e=0;if(wl){wl=false;ids=P.getPlaylist()}}},onError:function(e){S.e=e.data;S.en++}}})}"
+      + "function onYouTubeIframeAPIReady(){P=new YT.Player('p',{width:'100%',height:'100%',playerVars:{autoplay:1,playsinline:1,controls:0,rel:0,enablejsapi:1,origin:'HOME'},events:{onReady:function(){ready=true;S.s=want?3:-1;loud(V);go()},onStateChange:function(e){S.s=e.data;if(e.data===0)S.n++;if(e.data===1){S.e=0;if(wl){wl=false;ids=P.getPlaylist()}}},onError:function(e){S.e=e.data;S.en++}}})}"
       + "function ask(w){want=w;go()}function later(w){want=w}function loud(v){V=v;if(ready)P.setVolume(v)}"
       + "function go(){if(!want||!ready)return;var w=want;want=null;S.e=0;S.s=3;if(w.v){wl=false;P.loadVideoById(w.v,w.t||0)}else{wl=true;P.loadPlaylist({listType:'playlist',list:w.l})}}"
-      + "function look(){var d=ready&&P.getVideoData?P.getVideoData()||{}:{};return JSON.stringify({s:S.s,e:S.e,en:S.en,n:S.n,v:d.video_id||'',t:d.title||'',a:d.author||'',ids:ids})}"
+      + "function look(){var d=ready&&P.getVideoData?P.getVideoData()||{}:{};return JSON.stringify({s:ready?S.s:3,e:S.e,en:S.en,n:S.n,v:d.video_id||'',t:d.title||'',a:d.author||'',ids:ids})}"
       + "</script><script src='SCRIPT' onerror='S.e=-1;S.en++'></script>";
 
   // --- how loud each part of the sound is, for the bars behind the lists ---

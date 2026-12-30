@@ -92,7 +92,7 @@
   var EXTRA = [{ key: ':yt', tail: 1, icon: 'play', name: 'YouTube', run: function () { PAD.send({ act: 'youtube' }); } }, { key: ':time', tail: 1, icon: 'time', name: 'Timer', run: function () { Watch.timer(true); } }, { key: ':alarm', tail: 1, icon: 'bell', name: 'Alarm', run: function () { Alarms.open(true); } }, { key: ':off', tail: 1, icon: 'off', name: 'All off', run: function () { if (sure === ':off' && Date.now() - sureAt < 6000) { sure = null; return Watch.allOff(); } sure = ':off'; sureAt = Date.now(); say('Tap again to turn everything off.'); } }, { key: ':quran', tail: 1, icon: 'quran', name: 'Quran', run: function () { PAD.send({ act: 'quran' }); } }, { key: ':athan', tail: 1, icon: 'minaret', name: 'Athan', run: function () { Athan.open(true); } }, { key: ':cars', tail: 1, icon: 'car', name: 'Cars', run: function () { Cars.open(); } }, { key: ':music', tail: 1, icon: 'note', name: 'Music', run: function () { Music.open(); } }];
   function drawSwitches() {
     var T = tiles().concat(EXTRA), a = Alarms.next(); EXTRA[2].word = a ? Faces.clock(a.at) : '';
-    Bubbles.draw(T);
+    Bubbles.draw(T); Music.switched();
     Watch.widgets();
   }
   function byKey(k) { return tiles().concat(EXTRA).filter(function (d) { return d.key === k; })[0]; }
@@ -260,7 +260,7 @@
   Alarms.start({ say: say, draw: drawSwitches });
   Athan.start({ say: say });
   TV.start({ say: say, look: function () { if (open) rows(); } });
-  Music.start({ say: say, size: size, look: function () { if (open) rows(); }, shut: function () { if (open) $('settings').querySelector('.done').click(); Watch.panel(false); Faces.close(); } });
+  Music.start({ say: say, tiles: mine, set: function (d, on, done) { d.busy = true; drawSwitches(); svc(d).set(d, on, function (e) { d.busy = false; if (e) say(trouble(e)); drawSwitches(); done(e); }, true); }, size: size, look: function () { if (open) rows(); }, shut: function () { if (open) $('settings').querySelector('.done').click(); Watch.panel(false); Faces.close(); } });
   Cars.start({ say: say, look: function () { if (open) rows(); }, closed: function () { size(); if (open) rows(); } });
   Voice.start({ tiles: mine, say: say, closed: function () { size(); if (open) rows(); }, place: function () { return (CITIES[cfg.city] || CITIES[0])[0]; }, set: function (d, on, done) { d.busy = true; drawSwitches(); svc(d).set(d, on, function (e) { d.busy = false; drawSwitches(); done(e); }, true); } });
   var tick = 0;

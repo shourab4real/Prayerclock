@@ -570,6 +570,8 @@ public class MainActivity extends Activity {
       case "out": music.out(); break;
       case "speakers": if (m.optBoolean("ask") && !speakers.may()) requestPermissions(Speakers.needs(), 7); else speakers.show(); break;
       case "again": speakers.again(); break;
+      case "wake": speakers.wake(); break;
+      case "rest": speakers.rest(); break;
       case "find": speakers.find(); break;
       case "quiet": speakers.quiet(); break;
       case "connect": speakers.connect(m.getString("id")); break;

@@ -103,6 +103,27 @@ final class Speakers {
     if (id.isEmpty() || sound == null || !radio.isEnabled() || !sound.getConnectedDevices().isEmpty()) return;
     for (BluetoothDevice d : radio.getBondedDevices()) if (d.getAddress().equals(id)) call(d, false);
   }
+  /** Its power has just come on: it is called again and again until it answers, for a minute at most. */
+  private long till;
+  private final Runnable ring = this::ring;
+  void wake() { till = System.currentTimeMillis() + 65_000; ui.removeCallbacks(ring); ui.postDelayed(ring, 2500); }
+  void rest() { till = 0; ui.removeCallbacks(ring); }
+  private void ring() {
+    if (radio == null || !may() || till == 0) return;
+    begin();
+    if (!radio.isEnabled()) { rest(); out.settings(); return; }
+    if (sound != null && !sound.getConnectedDevices().isEmpty()) { rest(); show(); return; }
+    if (sound != null && kept.getString("last", "").isEmpty()) {
+      /* never connected from here: with only one known speaker there is no doubt which one it is */
+      BluetoothDevice only = null; int n = 0;
+      for (BluetoothDevice d : radio.getBondedDevices()) if (plays(d)) { only = d; n++; }
+      if (n != 1) { rest(); out.run("window.Music&&Music.noSound(false)"); return; }
+      kept.edit().putString("last", only.getAddress()).apply();
+    }
+    if (System.currentTimeMillis() > till) { rest(); out.run("window.Music&&Music.noSound(true)"); return; }
+    if (calling.isEmpty()) last();
+    ui.postDelayed(ring, 4000);
+  }
   void again() { if (may()) { if (open) last(); else begin(); } }
   private void call(BluetoothDevice d, boolean byHand) {
     String id = d.getAddress();
