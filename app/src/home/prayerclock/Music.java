@@ -392,8 +392,8 @@ final class Music {
   private String page(String said) {
     boolean has = !kept("id").isEmpty();
     String h = "<h1>Music on your clock</h1>" + (said.isEmpty() ? "" : "<p class=s>" + safe(said) + "</p>");
-    String log = "<div id=log hidden><p>Type this code on Google\u2019s page:</p><p class=c id=code></p><a class=b target=_blank href='" + DEVICE + "'>Log in with Google</a></div><p id=done hidden class=s>Logged in. Your playlists are on the tablet.</p>"
-        + "<script>setInterval(function f(){fetch('/" + key + "/now').then(function(r){return r.text()}).then(function(t){if(t.length>40)return;log.hidden=!t||t=='in';done.hidden=t!='in';if(t&&t!='in')code.textContent=t}).catch(function(){})},2500)</script>";
+    String log = "<div id=log hidden><p>Tap this, then Continue, and pick your Google account.</p><a class=b id=go target=_blank href='" + DEVICE + "'>Log in with Google</a><p>Google should show this code:</p><p class=c id=code></p></div><p id=done hidden class=s>Logged in. Your playlists are on the tablet.</p>"
+        + "<script>setInterval(function f(){fetch('/" + key + "/now').then(function(r){return r.text()}).then(function(t){if(t.length>40)return;log.hidden=!t||t=='in';done.hidden=t!='in';if(t&&t!='in'){code.textContent=t;go.href='" + DEVICE + "?user_code='+encodeURIComponent(t)}}).catch(function(){})},2500)</script>";
     String a = "<h2>Log in to YouTube</h2>" + (has ? log : "<p>Google lets an app see your playlists only after you register it once. It is free and needs no card. After this, logging in is just a code.</p>") + (has ? "<h2>Change the Google setup</h2>" : "") + "<ol><li><a target=_blank href='https://console.cloud.google.com/projectcreate'>Make a project</a>. Any name.</li>"
         + "<li><a target=_blank href='https://console.cloud.google.com/apis/library/youtube.googleapis.com'>Open YouTube Data API v3</a> and tap Enable.</li>"
         + "<li><a target=_blank href='https://console.cloud.google.com/auth/overview'>Open Google Auth Platform</a>, tap Get started, type any app name and your email, and choose External.</li>"

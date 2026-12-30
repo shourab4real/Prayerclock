@@ -43,7 +43,7 @@ var Music = (function () {
   }
   function s_() { return pend ? 3 : now.s; }
   function door() {
-    var h; if (S.has && S.code) h = '<h2>Log in with your phone</h2>' + qr(S.at.replace(/^http:/, 'https:')) + '<p>Scan this, then type</p><b>' + esc(S.code) + '</b>';
+    var h; if (S.has && S.code) h = '<h2>Scan with your phone to log in</h2>' + qr(S.at.replace(/^http:/, 'https:') + '?user_code=' + encodeURIComponent(S.code)) + '<p>Scan it, tap Continue, and pick your Google account.<br>Your phone should show this code:</p><b>' + esc(S.code) + '</b>';
     else if (S.has && S.ended && !setup) h = '<h2>Log in again</h2><p>One moment…</p>';
     else h = '<h2>' + (S.in ? 'Your account' : 'Log in to YouTube') + '</h2>' + (S.door ? qr(S.door) : '') + '<p>' + (S.in ? 'Scan this to set up “Play on clock” on your phone.' : 'Scan this with your phone to log in.') + '<br>The phone must be on the same Wi-Fi.</p>';
     if (S.why) h += '<p class="y">' + esc(S.why) + '</p>';
