@@ -11,7 +11,7 @@ me.loadVideoById=function(v,t){say('load '+v+' at '+(t||0));q=[];load(v)};me.loa
 me.playVideo=function(){say('play');beep(true);st(1)};me.pauseVideo=function(){say('pause');beep(false);clearTimeout(T);st(2)};me.setVolume=function(v){say('volume '+v)};me.getPlaylist=function(){return q};me.getVideoData=function(){return{video_id:me.v||'',title:'T '+me.v,author:'A'}};
 setTimeout(function(){o.events.onReady({target:me})},150)}};setTimeout(function(){onYouTubeIframeAPIReady()},50);'''
 L = [('PLdriving001', 'Driving', 60), ('PLchill00001', 'Chill', 3), ('PLempty00001', 'Empty', 0)]
-def songs(p): n = dict((a, c) for a, _, c in L)[p] + (S['extra'] if p == 'PLchill00001' else 0); return [('BLOCKED%04d' % i if i == 1 else 'SONG%s%05d' % (p[2:4], i), i) for i in range(n)]
+def songs(p): n = dict([(a, c) for a, _, c in L] + [('LL', 5)])[p] + (S['extra'] if p == 'PLchill00001' else 0); return [('BLOCKED%04d' % i if i == 1 else 'SONG%s%05d' % (p[2:4], i), i) for i in range(n)]
 class H(BaseHTTPRequestHandler):
     def log_message(self, *a): pass
     def send(self, o, code=200, kind='application/json'):
@@ -35,6 +35,7 @@ class H(BaseHTTPRequestHandler):
             x = q['url']; return self.send({'error': 'x'}, 401) if 'PRIVATE' in x else self.send({'title': 'Linked list' if 'list=' in x else 'Name of ' + x[-1], 'author_name': 'Someone - Topic'})
         if self.headers.get('Authorization') != 'Bearer AT': return self.send({'error': {'message': 'no'}}, 401)
         if p == '/playlists': return self.send({'items': [{'id': a, 'snippet': {'title': b}, 'contentDetails': {'itemCount': c}} for a, b, c in L]})
+        if p == '/playlistItems' and q['playlistId'] == 'LL' and q['maxResults'] == '1': return self.send({'pageInfo': {'totalResults': 214}, 'items': [{'id': 'x'}]})
         if p == '/playlistItems':
             a = songs(q['playlistId']); i = int(q.get('pageToken', 0)); r = {'items': [{'snippet': {'title': 'Song %d' % (n + 1), 'videoOwnerChannelTitle': 'Artist %d - Topic' % n, 'resourceId': {'videoId': v}}} for v, n in a[i:i + 50]] + [{'snippet': {'title': 'Private video', 'resourceId': {'videoId': 'GONE'}}}]}
             if i + 50 < len(a): r['nextPageToken'] = str(i + 50)

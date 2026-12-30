@@ -178,7 +178,16 @@ final class Music {
         page = r.optString("nextPageToken");
         if (page.isEmpty()) break;
       }
-      synchronized (this) { lists = l; }
+      /* what the owner gave a thumbs-up, first of all */
+      try {
+        JSONObject r = get("playlistItems?part=id&maxResults=1&playlistId=LL");
+        int n = r.optJSONObject("pageInfo") == null ? 0 : r.getJSONObject("pageInfo").optInt("totalResults");
+        JSONArray with = new JSONArray().put(new JSONObject().put("id", "LL").put("n", "Liked").put("c", n));
+        for (int i = 0; i < l.length(); i++) with.put(l.get(i));
+        l = with;
+      } catch (No e) { throw e; } catch (Exception e) { /* only the playlists, then */ }
+      JSONArray now = l;
+      synchronized (this) { lists = now; }
       keep("lists", l);
       why = "";
     } catch (No e) { why = e.getMessage(); } catch (Exception e) { why = lists.length() > 0 ? "" : "I could not reach YouTube. Check the internet."; }
@@ -385,14 +394,13 @@ final class Music {
     String h = "<h1>Music on your clock</h1>" + (said.isEmpty() ? "" : "<p class=s>" + safe(said) + "</p>");
     String log = "<div id=log hidden><p>Type this code on Google\u2019s page:</p><p class=c id=code></p><a class=b target=_blank href='" + DEVICE + "'>Log in with Google</a></div><p id=done hidden class=s>Logged in. Your playlists are on the tablet.</p>"
         + "<script>setInterval(function f(){fetch('/" + key + "/now').then(function(r){return r.text()}).then(function(t){if(t.length>40)return;log.hidden=!t||t=='in';done.hidden=t!='in';if(t&&t!='in')code.textContent=t}).catch(function(){})},2500)</script>";
-    String quick = "<h2>" + (has ? "Or add" : "Fastest: add") + " a playlist by its link</h2><p>In YouTube, open the playlist, tap Share, then Copy link. It must be Public or Unlisted.</p><form method=post><input name=link placeholder='Paste the playlist link' autocomplete=off autocapitalize=off><button>Add it</button></form>";
-    String a = "<h2>Log in, so every playlist shows up</h2>" + (has ? log : "<p>Google needs this set up once. It is free and needs no card.</p>") + (has ? "<h2>Change the Google setup</h2>" : "") + "<ol><li><a target=_blank href='https://console.cloud.google.com/projectcreate'>Make a project</a>. Any name.</li>"
+    String a = "<h2>Log in to YouTube</h2>" + (has ? log : "<p>Google lets an app see your playlists only after you register it once. It is free and needs no card. After this, logging in is just a code.</p>") + (has ? "<h2>Change the Google setup</h2>" : "") + "<ol><li><a target=_blank href='https://console.cloud.google.com/projectcreate'>Make a project</a>. Any name.</li>"
         + "<li><a target=_blank href='https://console.cloud.google.com/apis/library/youtube.googleapis.com'>Open YouTube Data API v3</a> and tap Enable.</li>"
         + "<li><a target=_blank href='https://console.cloud.google.com/auth/overview'>Open Google Auth Platform</a>, tap Get started, type any app name and your email, and choose External.</li>"
         + "<li><a target=_blank href='https://console.cloud.google.com/auth/audience'>Open Audience</a>. Under Test users, add your own Gmail. If Publish app can be tapped, tap it, so the login does not run out every 7 days.</li>"
         + "<li><a target=_blank href='https://console.cloud.google.com/auth/clients/create'>Create a client</a>. For the type choose <b>TVs and Limited Input devices</b>. Copy the client ID and the secret it shows.</li>"
         + "<li>Paste both here. They stay on your tablet.</li></ol><form method=post><input name=id placeholder='Client ID' autocomplete=off autocapitalize=off><input name=secret type=password placeholder='Client secret' autocomplete=off><button>Save</button></form>";
     String share = "<h2>Play on clock, from the Share button</h2><p>Set it up once on your iPhone. After that: in YouTube tap Share, then Play on clock.</p><ol><li>Open the Shortcuts app, tap + and name it <b>Play on clock</b>.</li><li>Tap the (i) and turn on <b>Show in Share Sheet</b>.</li><li>Add the action <b>Get Contents of URL</b>. In its URL box paste this address, then add <b>Shortcut Input</b> right after it, with no space:</li></ol><p class=s id=adr style='overflow-wrap:anywhere;user-select:all;-webkit-user-select:all'>http://" + Net.address() + ":" + PORT + "/play/" + kept("share") + "?v=</p><p>Keep this address to yourself: any phone on your Wi-Fi that has it can play songs on the tablet.</p>";
-    return (has ? h + a + quick : h + quick + a) + share;
+    return h + a + (kept("refresh").isEmpty() ? "" : share);
   }
 }

@@ -13,6 +13,7 @@ js 'console.log("MARK account");1' 1; js 'document.querySelector("[data-l=\"+\"]
 curl -s --data-urlencode "id=999-zzz.apps.googleusercontent.com" --data-urlencode "secret=GOCSPX-abcdefghijklmnop" $P/$KEY_ | grep -o 'class=s>[^<]*' | head -1 >> $O/results.txt; sleep 3; shot m4
 curl -s --data-urlencode "id=123-abc.apps.googleusercontent.com" --data-urlencode "secret=GOCSPX-abcdefghijklmnop" $P/$KEY_ | grep -o 'class=s>[^<]*' | head -1 >> $O/results.txt; sleep 2; note "phone sees $(curl -s $P/$KEY_/now)"; shot m5; sleep 9; note "phone sees $(curl -s $P/$KEY_/now)"; shot m6
 js 'console.log("key in page: "+/GOCSPX|"RT"|"AT"/.test(JSON.stringify(localStorage)+JSON.stringify(PAD.music)));1'
+js 'console.log("MARK liked");document.querySelector("#mlists .it").click();1' 4; shot m6b
 js 'console.log("MARK chill");[].filter.call(document.querySelectorAll("#mlists .it"),function(n){return/Chill/.test(n.textContent)})[0].click();1' 3; js 'document.querySelector("#msongs .it").click();1' 4; shot m7; js 'console.log("MARK runs on, skips the blocked one");1' 12
 at "set?extra=2"; js 'console.log("MARK added on YouTube");PAD.send({act:"music",do:"songs",id:"PLchill00001"});1' 3
 js 'console.log("MARK clock");Nav.home();1' 3; shot m8; js 'console.log("MARK alarm");PAD.send({act:"ring",time:"7:00",label:"Alarm"});1' 3; shot m9; adb shell input keyevent 4; taptext_ "Stop"; sleep 3
