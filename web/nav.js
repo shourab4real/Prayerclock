@@ -10,10 +10,12 @@ var Nav = (function () {
     else if (!$('agent').hidden) $('agent').querySelector('.done').click();
     else if (!$('brainset').hidden) $('brainset').querySelector('.done').click();
     else if (!$('eyeset').hidden) $('eyeset').querySelector('.done').click();
+    else if (!$('carset').hidden) $('carset').querySelector('.done').click();
     else if (!$('camset').hidden) $('camset').querySelector('.done').click();
     else if (!$('login').hidden) $('login').querySelector('.done').click();
     else if (!$('settings').hidden) $('settings').querySelector('.done').click();
     else if (has('editing')) $('edone').click();
+    else if (has('caring')) Cars.close();
     else if (has('alarming')) $('aldone').click();
     else if (has('athaning')) $('atdone').click();
     else if (has('timing')) $('tdone').click();

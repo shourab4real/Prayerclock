@@ -1,15 +1,15 @@
 /* The PIN pad. The app itself checks the PIN; this only collects the digits. */
 var Lock = (function () {
-  var $ = function (i) { return document.getElementById(i); }, typed = '', mode = '', first = '', old = '', pin = false, then = null, busy = false, at = 0, tick;
+  var $ = function (i) { return document.getElementById(i); }, typed = '', mode = '', first = '', old = '', pin = false, then = null, car = '', busy = false, at = 0, tick;
   $('kp').innerHTML = [1, 2, 3, 4, 5, 6, 7, 8, 9, 'Delete', 0, 'OK'].map(function (k) { return '<b role="button" class="' + (k === 'OK' || k === 'Delete' ? 'w' : '') + '" data-k="' + k + '">' + k + '</b>'; }).join('');
   function dots() { var h = '', n = Math.max(4, typed.length); for (var i = 0; i < n; i++) h += '<i' + (i < typed.length ? ' class="on"' : '') + '></i>'; $('kd').innerHTML = h; }
   function show(m, title, why) { mode = m; typed = ''; $('kh').textContent = title; $('kw').textContent = why || ''; $('lock').hidden = false; dots(); }
   function close() { clearInterval(tick); $('lock').hidden = true; typed = first = old = ''; busy = false; then = null; }
-  function ask(go) { then = go || function () { PAD.send({ act: 'pin' }); }; show('ask', 'Enter your PIN'); }
-  function make(p) { pin = p; if (PAD.code) show('old', 'Enter your PIN now'); else show('new', 'Choose a PIN', '4 to 8 numbers. You need it to unpin the clock.'); }
+  function ask(go, title, c) { car = c || ''; then = go || function () { PAD.send({ act: 'pin' }); }; show('ask', title || 'Enter your PIN'); }
+  function make(p) { car = ''; pin = p; if (PAD.code) show('old', 'Enter your PIN now'); else show('new', 'Choose a PIN', '4 to 8 numbers. You need it to unpin the clock.'); }
   function ok() {
     if (busy || typed.length < 4) { if (!busy) $('kw').textContent = 'Use at least 4 numbers.'; return; }
-    if (mode === 'ask' || mode === 'old') { busy = true; if (mode === 'old') old = typed; $('kw').textContent = 'Checking…'; return PAD.send({ act: 'code', code: typed }); }
+    if (mode === 'ask' || mode === 'old') { busy = true; if (mode === 'old') old = typed; $('kw').textContent = 'Checking…'; return PAD.send(car ? { act: 'code', code: typed, car: car } : { act: 'code', code: typed }); }
     if (mode === 'new') { first = typed; return show('again', 'Type it once more'); }
     if (typed !== first) { first = ''; return show('new', 'Choose a PIN', 'Those were different. Try again.'); }
     busy = true; PAD.send({ act: 'code', make: true, code: typed, old: old, pin: pin });
@@ -17,7 +17,7 @@ var Lock = (function () {
   function answer(good, wait) {
     busy = false; clearInterval(tick);
     if (good) {
-      at = Date.now(); if (mode === 'ask') { var f = then; close(); return f && f(); }
+      if (!car) at = Date.now(); if (mode === 'ask') { var f = then; close(); return f && f(); }
       if (mode === 'old') return show('new', 'Choose a new PIN', '4 to 8 numbers.');
       close(); return PAD.say('Your PIN is saved.');
     }

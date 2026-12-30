@@ -34,10 +34,32 @@ var Voice = (function () {
     TV.ask(m, function (bad) { var here = turn === mine && B.classList.contains('talk') && !busy; if (long && slow && turn === mine) { slow = false; return answer(h, bad || end); } if (bad) { if (here) answer(h, bad); else { env.say(bad); if (!busy) speak(bad); } } else if (here && !quietly) show(h, end); });
     return true;
   }
+  /* --- the cars: locking and stopping at once, starting after a yes, unlocking only with the PIN on the tablet --- */
+  var live_ = false, carAsk = null, YES = /\b(yes|yeah|yep|yup|ya|sure|ok|okay|do it|go ahead|please|start it|confirm|correct|right)\b/, NOPE = /\b(no|nope|nah|dont|not|cancel|stop|never|wait)\b/;
+  function car(t) { var m = window.Cars && Cars.meant(t); if (!m) return null; if (!m.plain) { var f = find(t); if (f.L && f.L.length && !f.all) return null; } return m; }
+  function heardYes() { var y = lv ? clean(lv.you) : ''; return !!(carAsk && lv && Date.now() - carAsk.at < 90000 && lv.turns > carAsk.turns && YES.test(y) && !NOPE.test(y)); }
+  function doCar(h, m, t) {
+    var L = m.cars, n; if (L === 'ask') return answer(h, 'Which car, the ' + Cars.all().join(' or the ') + '?', { go: function (h2, t2) { var x = Cars.meant(' ' + m.do + t2); return x && x.cars !== 'ask' ? doCar(h2, x, t2) : false; } });
+    n = Cars.names(L); if (m.do === 'state') return answer(h, Cars.tells(L));
+    var off = L.filter(function (c) { return !Cars.ready(c); }); if (off.length) { return answer(h, 'The ' + Cars.names(off) + (off.length > 1 ? ' are' : ' is') + ' not connected. Open Cars on the tablet and sign in.'); }
+    if (whenIn(t)) return answer(h, 'I can plan locking a car, but I only ' + m.do + ' it right when you ask.');
+    if (m.do === 'unlock') { if (!PAD.code) return answer(h, 'First choose a PIN in Settings. Unlocking a car always asks for it.'); setTimeout(function () { Cars.unlock(L); }, 300); if (batch) { batch.push({ a: 'The PIN pad is open on the tablet. It is not unlocked until the PIN is typed there.', say: true }); return true; } return did(h, 'Type your PIN on the tablet.', 'Type your PIN on the tablet.', true); }
+    function go() { L.forEach(function (c) { Cars.go(c, m.do); }); var w = { lock: 'Locking', start: 'Starting', stop: 'Stopping' }[m.do] + ' the ' + n + '.'; if (batch) { batch.push({ a: w + ' It can take up to a minute, and the tablet will say when the car answers.', say: true }); return true; } return did(h, w + ' I will tell you when it answers.', w + ' I will tell you.', true); }
+    if (m.do !== 'start') return go();
+    if (live_ && m.sure) { if (heardYes() && carAsk.cars === L.join()) { carAsk = null; return go(); } batch.push({ a: 'Not started: no yes was heard.', say: true }); }
+    if (live_) { carAsk = { cars: L.join(), at: Date.now(), turns: lv ? lv.turns : 0 }; batch.ask = { ask: 'Start the ' + n + '?', how: 'Only after the person has said yes to that, call the tool again with "confirm start the ' + n + '".', go: function () { return false; } }; return true; }
+    return answer(h, 'Start the ' + n + '?', yes(go));
+  }
+  /* something that took a while is done: said and shown, but never in the middle of a talk */
+  var news = [], newsT; function tell(a) { env.say(a); news.push([a, Date.now()]); clearTimeout(newsT); newsT = setTimeout(tellNow, 50); }
+  function tellNow() {
+    if (!news.length) return; if ((B.classList.contains('talk') || busy || lv) && Date.now() - news[0][1] < 45000) { newsT = setTimeout(tellNow, 400); return; }
+    var a = news.map(function (x) { return x[0]; }).join(' '); news = []; if (B.classList.contains('talk')) close(); Watch.up(); more = follow = deep = false; pending = null; show('', a); clearTimeout(gone); gone = setTimeout(close, 12000); speak(a);
+  }
   var turn = null, slow = false, lastL = null, lastAt = 0;
   function general(t, d) {
     if (/^ (what|whats|which|who|whos|any|recommend|suggest|can you recommend|can you suggest)\b.*\b(tv (shows?|series)|shows?|movies?|films?)\b/.test(t) && !tv(t)) return true;
-    if (tv(t) || LOCAL.test(t) || /^ (turn|switch|set|open|show|play|stop|start|cancel|watch|put|close|go|call|wake|mute|good night|thanks?|thank you)\b/.test(t)) return false;
+    if (car(t) || tv(t) || LOCAL.test(t) || /^ (turn|switch|set|open|show|play|stop|start|cancel|watch|put|close|go|call|wake|mute|good night|thanks?|thank you)\b/.test(t)) return false;
     if (prayerIn(t) >= 0 && /\b(when|what time|how long|is|at)\b/.test(t)) return false;
     var f = find(t); if (f.ask || f.all || f.L && f.L.length) return false;
     return d || /^ ((so|and|ok|okay|well|hey|but|also) )?(who|whos|why|how|hows|what|whats|where|wheres|which|when|can|could|do|does|did|is|are|was|were|should|would|will|tell|explain|give|write|help|i|im|ive|id|my|lets|we|you|youre|have|has|say|translate|name|recommend|suggest|any)\b/.test(t);
@@ -51,7 +73,7 @@ var Voice = (function () {
       'If the person wants something done, write one line for each thing, every line starting with DO: and using exactly one of these commands: turn on NAME, turn off NAME, turn off all the lights, set a timer for N minutes, set an alarm for H:MM AM, play WORDS on YouTube, open the Quran, remind me to WORDS at H:MM PM, remember that WORDS, look up WORDS. ' +
       'Any turn on or turn off command may end with a time: in N minutes, at H:MM PM, every day at H:MM PM, at sunset, at Fajr (or another prayer), or 10 minutes before Fajr. "for N minutes" after turn on also turns it off again. ' +
       'For news, sports scores, prices, opening hours, who holds an office now, or anything recent, never answer from memory: reply only with DO: look up and a short search. You may add one short friendly sentence before the DO lines, but not with look up. Never say something is done without its DO line, and never use DO when it was only mentioned. ' +
-      (TV.get().ready ? 'You can also use: turn on the TV, turn off the TV, turn the TV up, turn the TV down, mute the TV, open YouTube on the TV, open the clock on the TV. ' : '') +
+      (TV.get().ready ? 'You can also use: turn on the TV, turn off the TV, turn the TV up, turn the TV down, mute the TV, open YouTube on the TV, open the clock on the TV. ' : '') + (window.Cars && Cars.any() ? 'You can also use for the cars (' + Cars.all().join(', ') + '): lock the NAME, unlock the NAME, start the NAME, stop the NAME. ' : '') +
       (L.length ? 'The switches are: ' + L.join(', ') + '.' : 'There are no switches.');
   }
   function think(h, text) {
@@ -62,11 +84,11 @@ var Voice = (function () {
   }
   var MAY = /^ ((turn|switch) (on|off) .+|set (a |an )?(timer|alarm) .+|play .+ on you ?tube|open the quran|turn the tv (up|down)( by \d+)?|(un)?mute the tv|open (youtube|netflix|the clock) on the tv|whats? (is )?the weather( tomorrow)?|when is \w+|remind me .+|remember (that )?.+|look up .+|cancel .*(planned|reminders?|scheduled).*) $/;
   function thought(id, r) {
-    if (id !== asked || !B.classList.contains('talk') || busy) return; asked++; var h = think.h, a = String(r && r.text || ''); var m = (a.match(/DO:[^\n]{3,200}/g) || []).map(function (x) { return x.slice(3).replace(/[."\s]+$/, '').trim(); }); if (st) { var s0 = st; st = null; var lq = m.filter(function (x) { return /^\s*look up\b/i.test(x); })[0]; if (lq) { past = past.slice(0, -2); return live(h, lq.replace(/^\s*look up( for)?\s*/i, '')); } if (m.length) each(h, m.filter(function (x) { return MAY.test(clean(x)); })); return rest(h, a, s0); }
+    if (id !== asked || !B.classList.contains('talk') || busy) return; asked++; var h = think.h, a = String(r && r.text || ''); var m = (a.match(/DO:[^\n]{3,200}/g) || []).map(function (x) { return x.slice(3).replace(/[."\s]+$/, '').trim(); }); if (st) { var s0 = st; st = null; var lq = m.filter(function (x) { return /^\s*look up\b/i.test(x); })[0]; if (lq) { past = past.slice(0, -2); return live(h, lq.replace(/^\s*look up( for)?\s*/i, '')); } if (m.length) each(h, m.filter(function (x) { return (MAY.test(clean(x)) || car(clean(x))); })); return rest(h, a, s0); }
     if (!a) { past.pop(); miss = ''; if (r && r.err === 'key') return answer(h, 'My Google key is not working. Check it in Settings.'); var c = chat(think.t); if (c) return answer(h, c);
       return answer(h, r && r.err === 'busy' ? 'I have used up my free questions for now. I can still do the switches and the prayer times.' : r && r.err === 'net' ? 'I cannot reach the internet right now.' : 'I do not have an answer for that one.'); }
     past.push({ role: 'model', parts: [{ text: a }] });
-    if (m.length) { var C = m.filter(function (x) { return MAY.test(clean(x)); }).slice(0, 8), q = C.filter(function (x) { return /^\s*look up\b/i.test(x); })[0], text = tidy(a.replace(/DO:[^\n]*/g, ' ')); if (q) { past.pop(); past.pop(); return live(h, q.replace(/^\s*look up( for)?\s*/i, '')); } if (C.length && many(h, C, text) !== false) { deep = !!text && !pending; return; } a = text || miss || 'Sorry, I could not do that one.'; miss = ''; }
+    if (m.length) { var C = m.filter(function (x) { return (MAY.test(clean(x)) || car(clean(x))); }).slice(0, 8), q = C.filter(function (x) { return /^\s*look up\b/i.test(x); })[0], text = tidy(a.replace(/DO:[^\n]*/g, ' ')); if (q) { past.pop(); past.pop(); return live(h, q.replace(/^\s*look up( for)?\s*/i, '')); } if (C.length && many(h, C, text) !== false) { deep = !!text && !pending; return; } a = text || miss || 'Sorry, I could not do that one.'; miss = ''; }
     a = tidy(a);
     /* said one sentence at a time: the first starts at once, while the next is being made */
     var P = pieces(a);
@@ -133,17 +155,17 @@ var Voice = (function () {
       'Now it is ' + d.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' }) + ', ' + (d.getHours() % 12 || 12) + ':' + ('0' + d.getMinutes()).slice(-2) + (d.getHours() < 12 ? ' AM' : ' PM') + '. ' + room() + ' ' +
       (L.length ? 'The switches are: ' + L.join(', ') + '. ' : '') + (two ? 'You speak from the small tablet with the switches; the big tablet in the same room is called ' + name() + '. ' + (two.said || '') : Date.now() - lvAt < 300000 && lvLog.length ? 'A moment ago you two said: ' + lvLog.slice(-8).join(' ') : '');
     var can = 'turn on NAME; turn off NAME; turn off all the lights; set a timer for N minutes; cancel the timer; set an alarm for H:MM AM; play WORDS on YouTube; open the Quran; remind me to WORDS at H:MM PM; remember that WORDS; forget WORDS; what is planned; cancel everything planned' + (two ? '' : '; brightness N percent; volume N percent') +
-      (TV.get().ready ? '; turn on the TV; turn off the TV; turn the TV up; turn the TV down; mute the TV; open YouTube on the TV; open the clock on the TV' : '');
+      (TV.get().ready ? '; turn on the TV; turn off the TV; turn the TV up; turn the TV down; mute the TV; open YouTube on the TV; open the clock on the TV' : '') + (!two && Cars.any() ? '; lock the CAR; unlock the CAR; start the CAR; stop the CAR; is the CAR locked. The cars are: ' + Cars.all().join(', ') + '. The car needs up to a minute, so never say that it is done: say that you will tell the person when it answers' : '');
     return { generationConfig: { responseModalities: ['AUDIO'], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: two ? two.voice : lvVoice() } } } }, systemInstruction: { parts: [{ text: how }] },
       tools: [{ functionDeclarations: [{ name: 'home', description: 'Does one or more things in this home right away or later, and says what happened.', parameters: { type: 'OBJECT', properties: { commands: { type: 'ARRAY', items: { type: 'STRING' }, description: 'Each is exactly one of these, with the capital words filled in: ' + can + '. A turn on or turn off command may end with a time: in N minutes, at H:MM PM, every day at H:MM PM, at sunset, at Fajr (or another prayer), 10 minutes before Fajr. "for N minutes" after turn on also turns it off again. Use the names of the switches exactly.' } }, required: ['commands'] } },
         { name: 'end_conversation', description: 'Ends the talk and stops listening.', parameters: { type: 'OBJECT', properties: { why: N('In a few words') } } }] }, { googleSearch: {} }],
       realtimeInputConfig: { automaticActivityDetection: { disabled: true } }, inputAudioTranscription: {}, outputAudioTranscription: {} };
   }
-  function lvStart(tapped, far) { lv = { up: false, you: '', say: '', held: false, did: false, t: Date.now() }; pending = null; PAD.send({ act: 'live', tapped: !!tapped, far: !!far, setup: lvSetup() }); }
+  function lvStart(tapped, far) { lv = { turns: 0, up: false, you: '', say: '', held: false, did: false, t: Date.now() }; pending = null; PAD.send({ act: 'live', tapped: !!tapped, far: !!far, setup: lvSetup() }); }
   /* --- Tablet 2: it hears for this one, and has a name and talks of its own; what it is asked for is done here --- */
   function farWoke() { if (!lvCan() || lv || teach || busy || !$('agent').hidden) return; clearTimeout(gone); clearTimeout(still); pending = null; tail = null; Watch.up(); hearing(true); show('', name() + ' is listening…'); almost('two'); lvStart(false, true); }
   function lend(id, n, v, said) { PAD.send({ act: 'link', do: 'setup', id: id, setup: lvSetup({ name: String(n || 'Tablet 2').slice(0, 30), voice: /^[A-Za-z]{2,20}$/.test(v) ? v : 'Puck', said: String(said || '').slice(0, 2500) }) }); }
-  function lendDo(id, args) { var r; try { r = batch ? 'Try again in a moment.' : lvDo(args || {}); } catch (e) { r = 'It did not work.'; } PAD.send({ act: 'link', do: 'did', id: id, result: r }); }
+  function lendDo(id, args) { var r; try { r = batch ? 'Try again in a moment.' : lvDo(args || {}, true); } catch (e) { r = 'It did not work.'; } PAD.send({ act: 'link', do: 'did', id: id, result: r }); }
   var TWO = { none: 'Tap to connect', open: 'Now tap Tablet 1 in Tablet 2’s Settings', code: 'Check the number', away: 'Looking for it…', here: 'Connected', failed: 'Tap to connect' };
   function two(s, code) {
     var d = $('pair'); if (d) d.remove(); if (s === 'code') {
@@ -163,15 +185,17 @@ var Voice = (function () {
     if (e === 'end') { lvNote(); lv = null; clearTimeout(gone); hearing(false); tail = null; tone = false; B.classList.remove('talk'); return; }
     if (e === 'you') { lv.you = d.t; lv.did = true; return lvShow(); }
     if (e === 'say') { lv.say = d.t; lv.did = true; return lvShow(); }
-    if (e === 'turn') { if (d.who === 'talk') lvNote(); lv.who = d.who; hearing(d.who === 'you' || d.who === 'talk'); if (d.who !== 'you') lvShow(); return; }
+    if (e === 'turn') { if (d.who === 'talk') { lvNote(); lv.turns++; } lv.who = d.who; hearing(d.who === 'you' || d.who === 'talk'); if (d.who !== 'you') lvShow(); return; }
+    /* the words of a yes can come a moment after the voice acts on it */
+    if (e === 'do' && /confirm start/i.test(JSON.stringify(d.args || {})) && !heardYes() && (d.tries = (d.tries || 0) + 1) < 13) { setTimeout(function () { lvEvent('do', d); }, 200); return; }
     if (e === 'do') { lv.did = true; var r; try { r = lvDo(d.args || {}); } catch (x) { r = 'It did not work.'; } PAD.send({ act: 'liveDone', id: d.id, name: d.name, result: r }); }
   }
   var LMAY = /^ ((cancel|stop) (the |my |all )?(timers?|alarms?)|(set )?(the )?(brightness|volume)( to)? \d+( percent)?|what( is|s) (planned|scheduled)|cancel everything planned|forget .+) $/;
-  function lvDo(a) {
+  function lvDo(a, two) {
     if (a && a.commands && a.commands.length === undefined) a = { commands: [a.commands] };
-    var C = (Array.isArray(a.commands) ? a.commands : [a.commands]).map(String).filter(Boolean).slice(0, 10), no = [], go = C.filter(function (c) { var t = clean(c); if (/^ look up/.test(t) || !MAY.test(t) && !LMAY.test(t)) { no.push(c); return false; } return true; });
-    miss = ''; var o = each('', go), S = o.out.map(function (x) { return x.a; }); miss = ''; pending = null;
-    if (o.ask) S.push('Ask the person: ' + o.ask.ask + ' Then call the tool again with the full name.'); if (o.bad.length || no.length) S.push('Not possible: ' + o.bad.concat(no).join('; ') + '.');
+    var C = (Array.isArray(a.commands) ? a.commands : [a.commands]).map(String).filter(Boolean).slice(0, 10), no = [], go = C.filter(function (c) { var t = clean(c); var m = car(t); if (m && two) { no.push(c + ' (the cars listen only to the big tablet)'); return false; } if (/^ look up/.test(t) || !m && !MAY.test(t) && !LMAY.test(t)) { no.push(c); return false; } return true; });
+    miss = ''; live_ = !two; var o; try { o = each('', go); } finally { live_ = false; } var S = o.out.map(function (x) { return x.a; }); miss = ''; pending = null;
+    if (o.ask) S.push('Ask the person: ' + o.ask.ask + ' ' + (o.ask.how || 'Then call the tool again with the full name.')); if (o.bad.length || no.length) S.push('Not possible: ' + o.bad.concat(no).join('; ') + '.');
     env.say(o.out.map(function (x) { return x.a; }).join(' ')); return S.join(' ') || 'Done.';
   }
   function lvRow() { var s = PAD.live || {}; return !PAD.brain ? 'Needs the Google key' : !s.on ? 'Off' : s.ok ? 'On' : s.why === 'busy' ? 'Free time used up, back soon' : s.why === 'net' ? 'No internet' : s.why ? 'Not available: ' + String(s.why).slice(0, 90).replace(/[&<>]/g, '') : 'Getting ready…'; }
@@ -186,7 +210,7 @@ var Voice = (function () {
     slow = false; st = null; hearing(false); pending = ask || null; if (ask) ask.ask = a; show(h, a); clearTimeout(gone);
     speak(plain || a); gone = setTimeout(close, 15000);
   }
-  function hints() { return env.tiles().map(function (d) { return d.name; }).concat(P.map(function (p) { return p[0]; }), ['Iqamah', 'Adhan'], TV.get().ready ? ['TV', 'Netflix'] : []); }
+  function hints() { return env.tiles().map(function (d) { return d.name; }).concat(Cars.hints(), P.map(function (p) { return p[0]; }), ['Iqamah', 'Adhan'], TV.get().ready ? ['TV', 'Netflix'] : []); }
 
   /* --- words --- */
   var P = [['Fajr', /\b(fajr|fajar|fajer|fudger|fudge|fager|badger|budger|fudger's|major)\b/], ['Sunrise', /\bsun ?rise\b/], ['Dhuhr', /\b(dhuhr|duhr|dhur|zuhr|zuhur|zohr|zohar|thuhr|duhur|dora|door|juhr|doer|dore|dhuhur|the hur|jumm?ah?|juma|friday prayer)\b/], ['Asr', /\b(asr|asar|asser|usher|answer|azure|a sir|us are|osser|assur|other)\b/], ['Maghrib', /\b(maghrib|magrib|maghreb|my grip|mughrib|my crib|migrib|mc?grib|mag rib|mogrib|mugrib|magreb|maverick|married|margaret|mary|microbe|mud grip)\b/], ['Isha', /\b(isha|esha|asia|aisha|usha|issa|eesha|e shot|ish?ah)\b/]];
@@ -311,9 +335,9 @@ var Voice = (function () {
   /* it finished a sentence */
   function spoken() { if (!B.classList.contains('talk') || busy || slow) return; if (st) { st.idle = true; return; } if (pending && !PAD.mute) { listen(); return; } if (more && !PAD.mute) { more = false; follow = true; listen(); return; } clearTimeout(gone); gone = setTimeout(close, 2600); }
   /* --- several things in one sentence: "turn off the TV and turn on the fan" --- */
-  var VERB = /^ ?(please |can you |could you )?(turn|switch|shut|open|play|put|set|mute|unmute|pause|start|stop|when|remind|remember|make|dim|wake|close|watch|cancel)\b/;
+  var VERB = /^ ?(please |can you |could you )?(turn|switch|shut|open|play|put|set|mute|unmute|pause|start|stop|when|remind|remember|make|dim|wake|close|watch|cancel|lock|unlock)\b/;
   function doable(t) {
-    if (tv(t)) return true; if (/^ ?(set|start|make|remind|remember|wake)\b.*\b(alarm|timer|me|that)\b|\bopen (the )?(quran|you ?tube)\b|^ ?when is\b|\b(volume|brightness)\b|\bplay .+ on you ?tube\b/.test(t)) return true;
+    var c = car(t); if (c) return c.do === 'lock'; if (tv(t)) return true; if (/^ ?(set|start|make|remind|remember|wake)\b.*\b(alarm|timer|me|that)\b|\bopen (the )?(quran|you ?tube)\b|^ ?when is\b|\b(volume|brightness)\b|\bplay .+ on you ?tube\b/.test(t)) return true;
     if (!/\b(on|off)\b/.test(t)) return false; var f = find(' ' + t.replace(/\b(turn|switch|shut|put|on|off|the|please|my)\b/g, ' ').replace(/\s+/g, ' ').trim() + ' '); return !!(f.L && f.L.length || f.ask);
   }
   function split(t) {
@@ -436,7 +460,8 @@ var Voice = (function () {
   function act(h, t, raw) {
     var r, on, i, d;
     if (/^ (stop|cancel|never ?mind|nothing|close|thats all|thank you|thanks|shut up|be quiet) $/.test(t)) { if (/thank/.test(t)) return answer(h, pickOne(['You are welcome.', 'Any time.', 'Happy to help.']), null, null, true); close(); return true; }
-    if (r = remind(h, t, raw) || note(h, t, raw) || planned(h, t) || lookUp(h, t, raw) || later(h, t)) return true;
+    if (r = remind(h, t, raw) || note(h, t, raw) || planned(h, t) || lookUp(h, t, raw)) return true;
+    if ((r = car(t)) && !(r.do === 'lock' && whenIn(t))) return doCar(h, r, t); if (later(h, t)) return true;
     if (/\b(unpin|pin the (clock|app)|settings?)\b/.test(t) && !/\b(athan|adhan|azan)\b/.test(t)) { close(); Faces.settings(); return true; }
     if (r = tv(t)) return doTv(h, r);
     /* the Quran and the Athan */
@@ -560,6 +585,7 @@ var Voice = (function () {
   function whole(t) {
     if (hanging(t)) return false;
     if (/\b(turn|switch) (on|off) (the |my )?tv( please)? $/.test(t)) return true;
+    if (window.Cars && car(t)) return true;
     if (/\b(on|off)\b/.test(t) && /\b(turn|switch|shut|put)\b/.test(t)) { var f = find(' ' + clean(t).replace(/\b(turn|switch|shut|put|on|off|the|please|my)\b/g, ' ').replace(/\s+/g, ' ')); return !!(f.L && f.L.length); }
     return /\b(when|whats|what is|what time|how long)\b/.test(t) && prayerIn(t) >= 0 || /\b(open|play) (the )?(quran|you ?tube|athan|adhan) $/.test(t) || /\bwhat time is it $|\bhow are you $|\bweather( today| tomorrow)? $/.test(t);
   }
@@ -660,7 +686,7 @@ var Voice = (function () {
   $('nmic').onclick = function () { if (PAD.mute) return env.say('Muted. Tap the red button to unmute.'); if (busy) return close(); pending = null; if (!PAD.mic) return PAD.send({ act: 'listen', hints: [] }); /* the tablet asks first */ listen(); };
   $('voice').onclick = close;
   return { start: function (e) { env = e; PAD.send({ act: 'claps', on: clapName() !== 'off' }); setInterval(due, 5000); setTimeout(prepare, 15000); setInterval(prepare, 1200000); PAD.send({ act: 'voice', name: who.voice }); sayings(); if (who.on) { waitName(false); if (!PAD.taught) setTimeout(function () { env.say('New: open Settings and tap “Teach it your voice”, so ' + name() + ' hears you every time.'); }, 6000); } }, voices: function (L, u) { voices = L; using = u; if (!$('settings').hidden) env.closed(); }, hear: hear, heard: heard, woke: woke, silent: silent, got: got, learned: learned, trouble: trouble, rows: rows, open: open, called: called, face: face, allowed: function () { PAD.mic = true; setTimeout(listen, 400); }, close: close, clean: clean,
-    ready: function () { if (busy && !pending) show('', name() + ' is listening…'); }, part: partly, clap: clap, live: lvEvent, liveIs: function () { if (!$('settings').hidden) env.closed(); }, lvDo: lvDo, lvSetup: lvSetup, far: farWoke, lend: lend, lendDo: lendDo, two: two, almost: almost, looked: looked, due: due, pause: pause, bit: bit,
+    ready: function () { if (busy && !pending) show('', name() + ' is listening…'); }, part: partly, clap: clap, live: lvEvent, liveIs: function () { if (!$('settings').hidden) env.closed(); }, lvDo: lvDo, lvSetup: lvSetup, far: farWoke, lend: lend, lendDo: lendDo, two: two, almost: almost, looked: looked, due: due, pause: pause, bit: bit, tell: tell,
     thought: thought, brain: brain,
     spoken: spoken };
 })();

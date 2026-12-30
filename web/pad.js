@@ -62,7 +62,7 @@
   /* one drawing size, scaled to any tablet and either way up */
   function size() {
     var w = window.innerWidth, h = window.innerHeight, tall = h > w;
-    if (/^(mail|pass|c[nluw]\d|aname|ame|bkey|email|epass|ecode)$/.test((document.activeElement || {}).id) && Math.abs(w - size.w) < 2) return; /* the keyboard is up */
+    if (/^(mail|pass|c[nluw]\d|aname|ame|bkey|email|epass|ecode|kn\d|kmail|kpass|kpin)$/.test((document.activeElement || {}).id) && Math.abs(w - size.w) < 2) return; /* the keyboard is up */
     size.w = w; W = tall ? 1240 : 1920; var z = w / W; H = Math.round(h / z);
     document.body.classList.toggle('tall', tall);
     [].forEach.call(document.querySelectorAll('#stage,.sheet,#ask,#grid,.pane,#night,#lock,#voice'), function (n) { n.style.width = W + 'px'; n.style.height = H + 'px'; n.style.transform = 'scale(' + z + ')'; }); $('nav').style.transform = 'scale(' + z + ')'; $('nav').style.minWidth = W + 'px';
@@ -89,7 +89,7 @@
   }
   function esc(t) { return String(t).replace(/[&<>"]/g, function (c) { return '&#' + c.charCodeAt(0) + ';'; }); }
   /* round buttons that are not switches */
-  var EXTRA = [{ key: ':yt', tail: 1, icon: 'play', name: 'YouTube', run: function () { PAD.send({ act: 'youtube' }); } }, { key: ':time', tail: 1, icon: 'time', name: 'Timer', run: function () { Watch.timer(true); } }, { key: ':alarm', tail: 1, icon: 'bell', name: 'Alarm', run: function () { Alarms.open(true); } }, { key: ':off', tail: 1, icon: 'off', name: 'All off', run: function () { if (sure === ':off' && Date.now() - sureAt < 6000) { sure = null; return Watch.allOff(); } sure = ':off'; sureAt = Date.now(); say('Tap again to turn everything off.'); } }, { key: ':quran', tail: 1, icon: 'quran', name: 'Quran', run: function () { PAD.send({ act: 'quran' }); } }, { key: ':athan', tail: 1, icon: 'minaret', name: 'Athan', run: function () { Athan.open(true); } }];
+  var EXTRA = [{ key: ':yt', tail: 1, icon: 'play', name: 'YouTube', run: function () { PAD.send({ act: 'youtube' }); } }, { key: ':time', tail: 1, icon: 'time', name: 'Timer', run: function () { Watch.timer(true); } }, { key: ':alarm', tail: 1, icon: 'bell', name: 'Alarm', run: function () { Alarms.open(true); } }, { key: ':off', tail: 1, icon: 'off', name: 'All off', run: function () { if (sure === ':off' && Date.now() - sureAt < 6000) { sure = null; return Watch.allOff(); } sure = ':off'; sureAt = Date.now(); say('Tap again to turn everything off.'); } }, { key: ':quran', tail: 1, icon: 'quran', name: 'Quran', run: function () { PAD.send({ act: 'quran' }); } }, { key: ':athan', tail: 1, icon: 'minaret', name: 'Athan', run: function () { Athan.open(true); } }, { key: ':cars', tail: 1, icon: 'car', name: 'Cars', run: function () { Cars.open(); } }];
   function drawSwitches() {
     var T = tiles().concat(EXTRA), a = Alarms.next(); EXTRA[2].word = a ? Faces.clock(a.at) : '';
     Bubbles.draw(T);
@@ -225,6 +225,7 @@
     if (Home.state()) R.push(['Apple Home', Home.state() === 'ok' ? Home.all().length + ' switches' : Home.state(), function () { if (Home.state() !== 'ok') PAD.send({ act: 'settings' }); else Home.refresh(); }]);
     Home.all().forEach(shows);
     R.push(['Athan at prayer times', Athan.word(), function () { $('settings').querySelector('.done').click(); Athan.open(true); }]);
+    R.push(Cars.row());
     if (window.TV) TV.rows(esc).forEach(function (r) { R.push(r); });
     Voice.rows(esc).forEach(function (r) { R.push(r); });
     Watch.rows().forEach(function (r) { R.push(r); });
@@ -259,6 +260,7 @@
   Alarms.start({ say: say, draw: drawSwitches });
   Athan.start({ say: say });
   TV.start({ say: say, look: function () { if (open) rows(); } });
+  Cars.start({ say: say, look: function () { if (open) rows(); }, closed: function () { size(); if (open) rows(); } });
   Voice.start({ tiles: mine, say: say, closed: function () { size(); if (open) rows(); }, place: function () { return (CITIES[cfg.city] || CITIES[0])[0]; }, set: function (d, on, done) { d.busy = true; drawSwitches(); svc(d).set(d, on, function (e) { d.busy = false; drawSwitches(); done(e); }, true); } });
   var tick = 0;
   setInterval(function () { if (++tick % 3) refresh(); else keepUp(); }, 100000);

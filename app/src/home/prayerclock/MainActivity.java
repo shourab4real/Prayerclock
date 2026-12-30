@@ -45,6 +45,7 @@ public class MainActivity extends Activity {
   private Center center;
   private Eufy eufy;
   private Tv tv;
+  private Cars cars;
   private Code code;
   private Voice voice;
   private long owner; // the PIN was just typed: the clock's Settings may be used until then
@@ -74,6 +75,10 @@ public class MainActivity extends Activity {
     tv = new Tv(new Tv.Safe() {
       public String get() { return store.hidden("tv"); }
       public void put(String v) { store.put("_tv", v); }
+    }, js -> ui.post(() -> run(js)));
+    cars = new Cars(new Cars.Safe() {
+      public String get() { return store.hidden("cars"); }
+      public void put(String v) { store.put("_cars", v); }
     }, js -> ui.post(() -> run(js)));
     /* so the other tablet's "the TV is being used" gets through */
     try { android.net.wifi.WifiManager.MulticastLock l = ((android.net.wifi.WifiManager) getApplicationContext().getSystemService(WIFI_SERVICE)).createMulticastLock("tv"); l.setReferenceCounted(false); l.acquire(); } catch (Exception e) { /* it works without on most */ }
@@ -112,6 +117,8 @@ public class MainActivity extends Activity {
       if (pcm != null) Ear.pretend = new File(getFilesDir(), pcm);
       if (getIntent().getStringExtra("eufy") != null) { Eufy.TEST = getIntent().getStringExtra("eufy"); Eufy.SERVICE = getIntent().getStringExtra("half"); }
       if (getIntent().getStringExtra("tvfast") != null) Tv.MINUTE = 8_000;
+      String fake = getIntent().getStringExtra("cars");
+      if (fake != null) { Cars.LOGIN = Cars.TOKEN = Cars.COGNITO = Cars.API = Cars.MFA = Cars.GMIN = Cars.GMAPI = fake; Cars.EVERY = 700; Cars.WAIT = 8000; }
       if (getIntent().getStringExtra("brain") != null) Brain.from = getIntent().getStringExtra("brain");
       if (getIntent().getStringExtra("live") != null) Talk.from = getIntent().getStringExtra("live");
       if (set == null) return;
@@ -182,7 +189,7 @@ public class MainActivity extends Activity {
 
   private final class Port {
     @JavascriptInterface public String start() {
-      try { return new JSONObject().put("ip", Net.address()).put("saved", store.all()).put("version", updater.appVersion + "." + running).put("pinned", pinned()).put("code", code.set()).put("tv", tv.state()).put("mute", voice.muted()).put("taught", voice.taught()).put("mine", voice.knows()).put("only", voice.only()).put("live", voice.live()).put("two", link.state()).put("brain", !store.hidden("brain").isEmpty()).put("mic", checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) == android.content.pm.PackageManager.PERMISSION_GRANTED).toString(); } catch (Exception e) { return "{\"saved\":{}}"; }
+      try { return new JSONObject().put("ip", Net.address()).put("saved", store.all()).put("version", updater.appVersion + "." + running).put("pinned", pinned()).put("code", code.set()).put("tv", tv.state()).put("cars", cars.state()).put("mute", voice.muted()).put("taught", voice.taught()).put("mine", voice.knows()).put("only", voice.only()).put("live", voice.live()).put("two", link.state()).put("brain", !store.hidden("brain").isEmpty()).put("mic", checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) == android.content.pm.PackageManager.PERMISSION_GRANTED).toString(); } catch (Exception e) { return "{\"saved\":{}}"; }
     }
     @JavascriptInterface public void post(String text) {
       try {
@@ -263,6 +270,7 @@ public class MainActivity extends Activity {
         mayHear();
         break;
       case "tv": tv.ask(m); break;
+      case "car": car(m); break;
       case "think": {
         int id = m.getInt("id");
         JSONObject body = m.getJSONObject("body");
@@ -496,7 +504,76 @@ public class MainActivity extends Activity {
     if (p != toldPinned) { toldPinned = p; bars(); if (opened != null) center.close(); }
     run("window.PAD&&PAD.pin&&PAD.pin(" + p + "," + code.set() + ")");
   }
+  /** The cars. The page cannot ask for "unlock" here: that goes only together with the owner's PIN, which this app checks itself. */
+  private void car(JSONObject m) throws Exception {
+    String c = m.optString("car"), what = m.optString("do");
+    switch (what) {
+      case "lock": case "start": case "stop": cars.go(c, what); break;
+      case "look": cars.look(); break;
+      case "out": cars.out(c); break;
+      case "dodge": if (code.set()) cars.dodgeIn(m.getString("mail"), m.getString("pass"), m.getString("pin")); break;
+      case "gm": if (code.set()) garage(true); break;
+      default:
+    }
+  }
+  private void unlock(String c, String pin) {
+    work.execute(() -> {
+      boolean ok = code.set() && code.right(pin);
+      int wait = code.wait_();
+      ui.post(() -> { run("Lock.answer(" + ok + "," + wait + ")"); if (ok) for (String x : c.split(",")) if (Cars.known(x)) cars.go(x, "unlock"); });
+    });
+  }
+
+  // --- Chevrolet's own sign-in page, inside the clock ---
+
+  private LinearLayout garage;
+  private WebView garageWeb;
+  private void garage(boolean on) {
+    if (on == (garage != null)) return;
+    if (!on) {
+      root.removeView(garage);
+      garageWeb.destroy();
+      garage = null; garageWeb = null;
+      return;
+    }
+    String at;
+    try { at = cars.gmPage(); } catch (Exception e) { return; }
+    TextView where = text("Chevrolet", 16);
+    where.setBackground(null);
+    garageWeb = new WebView(this);
+    garageWeb.getSettings().setJavaScriptEnabled(true);
+    garageWeb.getSettings().setDomStorageEnabled(true);
+    garageWeb.getSettings().setAllowFileAccess(false);
+    garageWeb.setWebViewClient(new WebViewClient() {
+      private boolean back(Uri u) {
+        if (!Cars.gmBack(String.valueOf(u))) return false;
+        String q = u.getEncodedQuery() == null ? u.getEncodedFragment() : u.getEncodedQuery();
+        Uri p = Uri.parse("https://x/?" + q);
+        cars.gmIn(p.getQueryParameter("code"), p.getQueryParameter("state"));
+        ui.post(() -> garage(false));
+        return true;
+      }
+      @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) { return back(r.getUrl()) || r.isForMainFrame() && !Cars.gmMay(r.getUrl().getScheme(), r.getUrl().getHost()); }
+      @Override public void onPageStarted(WebView v, String u, Bitmap b) { if (!back(Uri.parse(u))) where.setText(Uri.parse(u).getHost()); }
+      @Override public boolean onRenderProcessGone(WebView v, RenderProcessGoneDetail d) { if (v == garageWeb) garage(false); return true; }
+    });
+    garage = new LinearLayout(this);
+    garage.setOrientation(LinearLayout.VERTICAL);
+    garage.setBackgroundColor(0xff1a0b04);
+    LinearLayout top = new LinearLayout(this);
+    top.setPadding(dp(14), dp(7), dp(14), dp(7));
+    TextView x = text("\u2039  Cancel", 18);
+    x.setOnClickListener(v -> garage(false));
+    top.addView(x);
+    top.addView(where);
+    garage.addView(top, new LinearLayout.LayoutParams(-1, -2));
+    garage.addView(garageWeb, new LinearLayout.LayoutParams(-1, 0, 1));
+    root.addView(garage, full());
+    garageWeb.loadUrl(at);
+  }
+
   private void code(JSONObject m) {
+    if (m.has("car")) { unlock(m.optString("car"), m.optString("code")); return; }
     String c = m.optString("code"), old = m.optString("old");
     boolean make = m.optBoolean("make"), pin = m.optBoolean("pin");
     work.execute(() -> {
@@ -833,7 +910,7 @@ public class MainActivity extends Activity {
 
   /** New screens are shown when nobody is using the clock. */
   private void swap(boolean now) {
-    if (ringing != null || !now && (System.currentTimeMillis() - touched < 20_000 || tube != null || book != null || !onStage.isEmpty())) { ui.postDelayed(() -> swap(false), 5000); return; }
+    if (ringing != null || !now && (System.currentTimeMillis() - touched < 20_000 || tube != null || book != null || garage != null || !onStage.isEmpty())) { ui.postDelayed(() -> swap(false), 5000); return; }
     load();
   }
 
@@ -852,7 +929,7 @@ public class MainActivity extends Activity {
         android.util.Log.w("PrayerClock", "install " + m);
         if (i.getIntExtra(PackageInstaller.EXTRA_STATUS, 0) != PackageInstaller.STATUS_SUCCESS) say("Android did not install the update: " + m);
       }
-    } else if (Intent.ACTION_MAIN.equals(i.getAction()) && i.hasCategory(Intent.CATEGORY_HOME)) { tube(false); book(false); center.close(); run("window.Nav&&Nav.home()"); }
+    } else if (Intent.ACTION_MAIN.equals(i.getAction()) && i.hasCategory(Intent.CATEGORY_HOME)) { garage(false); tube(false); book(false); center.close(); run("window.Nav&&Nav.home()"); }
   }
 
   // --- the screen ---
@@ -894,11 +971,12 @@ public class MainActivity extends Activity {
   @Override protected void onStart() { super.onStart(); front = true; tv.front(true); registerReceiver(power, new android.content.IntentFilter(Intent.ACTION_BATTERY_CHANGED)); mayHear(); center.run(true); run("window.PAD&&(PAD.ip=" + q(Net.address()) + ",PAD.awake&&PAD.awake())"); if (web != null) web.onResume(); ui.removeCallbacks(every); ui.postDelayed(every, 5000); ui.removeCallbacks(watchPin); ui.postDelayed(watchPin, 800); }
   @Override protected void onStop() { super.onStop(); front = false; tv.front(false); try { unregisterReceiver(power); } catch (Exception e) { /* was not on */ } owner = 0; voice.hush(); mayHear(); run("window.Voice&&Voice.close()"); center.run(false); store.flush(); if (web != null) web.onPause(); if (tubeWeb != null) tubeWeb.onPause(); if (bookWeb != null) bookWeb.onPause(); if (!calling && athan.on()) athan.stop(); }
   @Override protected void onResume() { super.onResume(); allowed(); if (tubeWeb != null) tubeWeb.onResume(); if (bookWeb != null) bookWeb.onResume(); }
-  @Override protected void onDestroy() { super.onDestroy(); athan.stop(); voice.end(); if (bell != null) bell.release(); if (bookWeb != null) bookWeb.destroy(); center.clear(); if (web != null) { web.destroy(); web = null; } if (tubeWeb != null) tubeWeb.destroy(); }
+  @Override protected void onDestroy() { super.onDestroy(); athan.stop(); voice.end(); if (bell != null) bell.release(); if (bookWeb != null) bookWeb.destroy(); center.clear(); if (web != null) { web.destroy(); web = null; } if (tubeWeb != null) tubeWeb.destroy(); if (garageWeb != null) garageWeb.destroy(); }
   @Override public void onConfigurationChanged(Configuration c) { super.onConfigurationChanged(c); }
   @Override @SuppressWarnings("deprecation") public void onBackPressed() {
     if (ringing != null) { if (calling) rung(false); return; }
     if (!onStage.isEmpty()) center.close();
+    else if (garageWeb != null) { if (garageWeb.canGoBack()) garageWeb.goBack(); else garage(false); }
     else if (tubeFull != null) tubeFull.post(() -> { if (tubeWeb != null) tubeWeb.evaluateJavascript("document.exitFullscreen&&document.exitFullscreen()", null); });
     else if (tubeWeb != null) { if (tubeWeb.canGoBack()) tubeWeb.goBack(); else tube(false); }
     else if (bookWeb != null) bookWeb.evaluateJavascript("!!(window.clockBack&&clockBack())", r -> { if (bookWeb == null || "true".equals(r)) return; if (Pages.mine(Uri.parse(String.valueOf(bookWeb.getUrl())))) book(false); else if (bookWeb.canGoBack()) bookWeb.goBack(); else bookWeb.loadUrl(Pages.START); });

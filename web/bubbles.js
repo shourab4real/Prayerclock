@@ -16,6 +16,7 @@ var Bubbles = (function () {
     plug: '<path d="M9 3v5M15 3v5M6 8h12v3a6 6 0 0 1-12 0zM12 17v4"/>',
     cam: '<rect x="3" y="7" width="12" height="10" rx="2.500"/><path d="M15 11l6-3v8l-6-3"/>',
     lock: '<rect x="5" y="10.500" width="14" height="10" rx="2.500"/><path d="M8 10.500V7.500a4 4 0 0 1 8 0v3M12 14.500v2"/>',
+    car: '<path d="M3 16v-3.200c0-.8.500-1.400 1.300-1.600L7 10.500l2.600-3.200c.4-.5 1-.8 1.700-.8h4c.8 0 1.500.4 1.900 1l1.900 3 1 .3c.7.2 1.100.8 1.100 1.500V16h-2M9.500 16h5M3 16h1.500"/><circle cx="7" cy="16.500" r="2.300"/><circle cx="17" cy="16.500" r="2.300"/>',
     garage: '<path d="M3 21V9l9-5 9 5v12M7 21v-9h10v9M7 15h10M7 18h10"/>',
     play: '<rect x="3" y="5.500" width="18" height="13" rx="4"/><path d="M10.500 9.500v5l4.200-2.500z"/>',
     time: '<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.500 2M9.500 2.500h5"/>',
