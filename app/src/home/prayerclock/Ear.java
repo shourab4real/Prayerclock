@@ -128,6 +128,7 @@ final class Ear extends Thread {
     boolean calm = usual(.5) <= c * .12, clear = calm || c > usual(.85) * 1.3;
     return again() && clear ? 1.1 : calm ? 1.5 : over(at) ? 1.6 : 2.1;
   }
+  private double voiced(int at) { double[] now = new double[Math.min(Math.min(at, levels.length), 50)]; for (int i = 0; i < now.length; i++) now[i] = levels[(at - 1 - i) % levels.length]; java.util.Arrays.sort(now); return now[now.length * 4 / 5]; }
   private double smooth(int at) { return (levels[(at - 1) % levels.length] + levels[(at + levels.length - 2) % levels.length] + levels[(at + levels.length - 3) % levels.length]) / 3; }
 
   /* while it talks itself, the tablet takes its own voice out of what the microphone hears, if it can */
@@ -242,7 +243,7 @@ final class Ear extends Thread {
         if (like < (again() ? 1.1 : Called.MAYBE)) continue;
         if (out == null) { open(before, 100); length = quiet = 0; }
         if (rest == 0 && like < bar(at)) { if (peakAt < 0 || like > peak) { peakAt = at; peak = like; peakRow = called.now(); } continue; }
-        if (rest == 0) { rest = 75; peakAt = -1; boolean second = again(), plain = like >= 3; heard.sounded(called.now(), second ? missedRow : null); missedRow = null; length = quiet = 0; calledNow(at); java.util.Arrays.fill(wait, -1); most = 0; double u = usual(.85); boolean noisy = usual(.5) > caller * .12; if (noisy || second || !stranger(before)) { tried = caller > u * 1.4 ? 0 : System.nanoTime(); heard.name(plain || caller > u * (second ? 1 : 1.3), noisy); } else { spoke = -1; missed("other"); android.util.Log.i("PrayerClock", "another voice"); } }
+        if (rest == 0) { rest = 75; peakAt = -1; boolean second = again(), plain = usual(.85) < ear.floor * 1.8 || like >= 3 && voiced(at) > usual(.85) * 1.1; /* a fan hums all the time: whoever calls over it is no TV */ heard.sounded(called.now(), second ? missedRow : null); missedRow = null; length = quiet = 0; calledNow(at); java.util.Arrays.fill(wait, -1); most = 0; double u = usual(.85); boolean noisy = usual(.5) > caller * .12; if (noisy || second || !stranger(before)) { tried = caller > u * 1.4 ? 0 : System.nanoTime(); heard.name(plain || caller > u * (second ? 1 : 1.3), noisy); } else { spoke = -1; missed("other"); android.util.Log.i("PrayerClock", "another voice"); } }
       }
     } catch (Exception e) { failed = true; android.util.Log.w("PrayerClock", "ear", e); } finally {
       still(null);
