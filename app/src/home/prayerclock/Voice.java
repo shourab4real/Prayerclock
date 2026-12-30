@@ -345,6 +345,7 @@ final class Voice implements RecognitionListener {
   private JSONArray names;
   private int bad;
   private long hold;
+  private long deaf; // the recognizer has trouble until then; its name is heard without it, so the microphone stays open
 
   private File mine() { return new File(a.getFilesDir(), "name.bin"); }
   private File whoseFile() { return new File(a.getFilesDir(), "voice.bin"); }
@@ -418,7 +419,7 @@ final class Voice implements RecognitionListener {
     talking = false;
     asking = true;
     if (hints != null && names == null) names = hints;
-    plain = !(want && can() && System.currentTimeMillis() > hold);
+    plain = !(want && can() && System.currentTimeMillis() > Math.max(hold, deaf));
     if (plain) {
       stopMic();
       boolean any = SpeechRecognizer.isRecognitionAvailable(a);
@@ -444,7 +445,7 @@ final class Voice implements RecognitionListener {
     int job = teaching ? Ear.TEACH : asking ? Ear.ASK : Ear.NAME;
     if (mic != null && !mic.failed && ears == job) return;
     if (mic != null) stopMic();
-    if (!teaching && !can()) { want = false; page.run("Voice.trouble('name')"); return; }
+    if (!teaching && !can() && !(called != null && kind >= 0 && !key.isEmpty())) { want = false; page.run("Voice.trouble('name')"); return; }
     Ear[] me = new Ear[1];
     ears = job;
     me[0] = mic = new Ear(job, job == Ear.NAME ? called : null, new Ear.Heard() {
@@ -475,7 +476,7 @@ final class Voice implements RecognitionListener {
 
   /** Someone started talking. */
   private void speech(Ear from, ParcelFileDescriptor p) {
-    if (from != mic || talk != null && ears != Ear.NAME || Build.VERSION.SDK_INT < 33) { shut(p); return; }
+    if (from != mic || talk != null && ears != Ear.NAME || Build.VERSION.SDK_INT < 33 || !can() || System.currentTimeMillis() < deaf) { shut(p); return; }
     if (busy) { shut(next); next = p; return; }
     if (ear == null || !inside) { drop(); ear = SpeechRecognizer.createOnDeviceSpeechRecognizer(a); ear.setRecognitionListener(this); inside = true; }
     sound = p;
@@ -579,9 +580,8 @@ final class Voice implements RecognitionListener {
           if (Build.VERSION.SDK_INT >= 33 && ear != null) try { ear.triggerModelDownload(words(true)); } catch (Exception x) { /* later */ }
           page.run("Voice.trouble('words')");
         }
-        hold = System.currentTimeMillis() + 30_000;
-        tend();
-      } else if (++bad > 3) { drop(); hold = System.currentTimeMillis() + Math.min(60_000, 2000L * bad); tend(); }
+        rest(30_000);
+      } else if (++bad > 3) { drop(); rest(Math.min(60_000, 2000L * bad)); }
       return;
     }
     if (!asking) return;
@@ -590,6 +590,7 @@ final class Voice implements RecognitionListener {
     page.run("Voice.trouble('" + (e == SpeechRecognizer.ERROR_NO_MATCH || e == SpeechRecognizer.ERROR_SPEECH_TIMEOUT ? "quiet" : e == SpeechRecognizer.ERROR_NETWORK || e == SpeechRecognizer.ERROR_NETWORK_TIMEOUT ? "net" : e == SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS ? "may" : "" + e) + "')");
     tend();
   }
+  private void rest(long ms) { long t = System.currentTimeMillis() + ms; if (called != null) { deaf = t; return; } hold = t; tend(); }
   @Override public void onReadyForSpeech(Bundle b) { if (asking && !inside) page.run("Voice.ready()"); }
   @Override public void onBeginningOfSpeech() { }
   @Override public void onRmsChanged(float v) { }
