@@ -50,6 +50,8 @@ public class MainActivity extends Activity {
   private Tile tile;
   private Speakers speakers;
   private Reader reader;
+  private Hands hands;
+  private boolean wantHands;
   private Code code;
   private Voice voice;
   private long owner; // the PIN was just typed: the clock's Settings may be used until then
@@ -113,6 +115,7 @@ public class MainActivity extends Activity {
     cameras.setVisibility(View.GONE);
     cameras.setOnClickListener(v -> center.close());
     root.addView(cameras, full());
+    hands = new Hands(this, root, j -> run("window.Music&&Music.hand(" + j + ")"));
     reader = new Reader(this, root, (id, list, in, all) -> {
       if (id == null) { if (in && list.length() > 0) music.mineAre(list, all); if (all) run("window.Music&&Music.read(" + list.length() + "," + in + ")"); }
       else if (list.length() > 0 || all) run("window.Music&&Music.songs(" + q(id) + "," + (list.length() > 0 || in ? list : "null") + "," + all + "," + in + ")");
@@ -191,7 +194,7 @@ public class MainActivity extends Activity {
       @Override public boolean onConsoleMessage(ConsoleMessage m) { android.util.Log.i("PrayerClock", m.message() + " " + m.lineNumber()); return true; }
     });
     web.addJavascriptInterface(new Port(), "ClockPort");
-    root.addView(web, reader != null && reader.there() ? 1 : 0, full());
+    root.addView(web, (reader != null && reader.there() ? 1 : 0) + (hands != null && hands.there() ? 1 : 0), full());
     if (tile != null) tile.over(web);
     try {
       File d = updater.screens();
@@ -584,6 +587,11 @@ public class MainActivity extends Activity {
         run("window.Music&&Music.volume(" + s.getStreamVolume(android.media.AudioManager.STREAM_MUSIC) / (float) Math.max(1, s.getStreamMaxVolume(android.media.AudioManager.STREAM_MUSIC)) + ")");
         break;
       }
+      case "hands":
+        wantHands = m.optBoolean("on");
+        if (wantHands && m.optBoolean("ask") && checkSelfPermission(android.Manifest.permission.CAMERA) != android.content.pm.PackageManager.PERMISSION_GRANTED) requestPermissions(new String[] {android.Manifest.permission.CAMERA}, 8);
+        handsNow();
+        break;
       case "wake": speakers.wake(); break;
       case "rest": speakers.rest(); break;
       case "find": speakers.find(); break;
@@ -593,6 +601,8 @@ public class MainActivity extends Activity {
       default:
     }
   }
+  /** The front camera is on only while there is music, the clock is in front, and the owner has said yes. */
+  private void handsNow() { if (hands != null) hands.watch(wantHands && front && tile.there() && ringing == null && checkSelfPermission(android.Manifest.permission.CAMERA) == android.content.pm.PackageManager.PERMISSION_GRANTED); }
   private void uncover() { tube(false); book(false); }
   private void bassNow() { tile.bars(wantBars && front && tile.playing() && checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) == android.content.pm.PackageManager.PERMISSION_GRANTED); }
   private void bluetooth() {
@@ -609,6 +619,7 @@ public class MainActivity extends Activity {
     at.setMargins(dp(8), dp(8), dp(8), dp(8));
     tile.aside(beside, at);
     cameras.setPadding(0, 0, beside && wide ? dp(216) : 0, beside && !wide ? dp(216) : 0);
+    handsNow();
     tile.hold(over || cam && !beside, !(ringing != null && !calling) && tube == null && book == null);
   }
 
@@ -696,7 +707,8 @@ public class MainActivity extends Activity {
     requestPermissions(new String[] {permission}, code);
   }
   @Override public void onRequestPermissionsResult(int code, String[] p, int[] r) {
-    if (code == 7) { speakers.show(); speakers.again(); }
+    if (code == 8) { boolean yes = checkSelfPermission(android.Manifest.permission.CAMERA) == android.content.pm.PackageManager.PERMISSION_GRANTED; if (!yes) run("window.Music&&Music.hand({e:'no',why:'NotAllowedError'})"); handsNow(); }
+    else if (code == 7) { speakers.show(); speakers.again(); }
     else if (code == 4) { if (r.length > 0 && r[0] == android.content.pm.PackageManager.PERMISSION_GRANTED) { run("PAD.mic=true"); voice.wait_(waits, names, true); mayHear(); } else run("Voice.trouble('may')"); }
     else if (code == 3) { if (r.length > 0 && r[0] == android.content.pm.PackageManager.PERMISSION_GRANTED) run("Voice.allowed()"); else run("Voice.trouble('may')"); }
     else if (code == 1) calendar(); else photo(getResources().getDisplayMetrics().widthPixels); }
@@ -1072,7 +1084,7 @@ public class MainActivity extends Activity {
   @Override protected void onStart() { super.onStart(); front = true; tv.front(true); tile.front(true); still(); bassNow(); registerReceiver(power, new android.content.IntentFilter(Intent.ACTION_BATTERY_CHANGED)); mayHear(); center.run(true); run("window.PAD&&(PAD.ip=" + q(Net.address()) + ",PAD.awake&&PAD.awake())"); if (web != null) web.onResume(); ui.removeCallbacks(every); ui.postDelayed(every, 5000); ui.removeCallbacks(watchPin); ui.postDelayed(watchPin, 800); }
   @Override protected void onStop() { super.onStop(); front = false; tv.front(false); still(); tile.front(false); bassNow(); try { unregisterReceiver(power); } catch (Exception e) { /* was not on */ } owner = 0; voice.hush(); mayHear(); run("window.Voice&&Voice.close()"); center.run(false); store.flush(); if (web != null) web.onPause(); if (tubeWeb != null) tubeWeb.onPause(); if (bookWeb != null) bookWeb.onPause(); if (!calling && athan.on()) athan.stop(); }
   @Override protected void onResume() { super.onResume(); allowed(); if (tubeWeb != null) tubeWeb.onResume(); if (bookWeb != null) bookWeb.onResume(); }
-  @Override protected void onDestroy() { super.onDestroy(); athan.stop(); tile.close(); tile.bars(false); speakers.end(); music.end(); reader.end(); voice.end(); if (bell != null) bell.release(); if (bookWeb != null) bookWeb.destroy(); center.clear(); if (web != null) { web.destroy(); web = null; } if (tubeWeb != null) tubeWeb.destroy(); if (garageWeb != null) garageWeb.destroy(); }
+  @Override protected void onDestroy() { super.onDestroy(); athan.stop(); tile.close(); tile.bars(false); speakers.end(); music.end(); reader.end(); hands.end(); voice.end(); if (bell != null) bell.release(); if (bookWeb != null) bookWeb.destroy(); center.clear(); if (web != null) { web.destroy(); web = null; } if (tubeWeb != null) tubeWeb.destroy(); if (garageWeb != null) garageWeb.destroy(); }
   @Override public void onConfigurationChanged(Configuration c) { super.onConfigurationChanged(c); }
   @Override @SuppressWarnings("deprecation") public void onBackPressed() {
     if (ringing != null) { if (calling) rung(false); return; }
