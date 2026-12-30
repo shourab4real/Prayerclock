@@ -4,7 +4,7 @@ self.document = { createElement: function (k) { if (k === 'canvas') return new O
   body: { appendChild: function (x) { x.go && setTimeout(function () { x.go(); }, 0); } }, addEventListener: function () {}, removeEventListener: function () {}, getElementById: function () { return null; }, querySelector: function () { return null; } };
 importScripts('hands.js', 'signs.js');
 var W = 1280, H = 720, S = 720, C = 288, crop = new OffscreenCanvas(288, 288), g = crop.getContext('2d', { alpha: false }), small = new OffscreenCanvas(64, 36), s = small.getContext('2d', { alpha: false, willReadFrequently: true });
-var net = null, pts = null, back = null, heat = new Float32Array(64 * 36), at = null, way = null, lost = 0, bored = 0, n = 0, stats = { looks: 0, ms: 0, found: 0 };
+var net = null, pts = null, back = null, heat = new Float32Array(64 * 36), at = null, way = null, lost = 0, bored = 0, light = 90, known = null, n = 0, m = 0, stats = { looks: 0, ms: 0, found: 0 };
 function say(o) { postMessage({ say: o }); }
 var signs = Signs(say);
 async function ready() {
@@ -25,14 +25,19 @@ function warm(k) {
     var X = w % 64, Y = w / 64 | 0; L.push({ x: (X + .5) * W / 64, y: (Y + .5) * H / 36 }); for (y = Math.max(0, Y - 5); y < Math.min(36, Y + 6); y++) for (x = Math.max(0, X - 5); x < Math.min(64, X + 6); x++) h[y * 64 + x] = 0; } return L;
 }
 async function look(src, t) {
-  var z, light = moved(src);
-  var held = signs.armed();
+  var z, held = signs.armed(); if (!held || n++ % 6 === 0) light = moved(src);
   if (at && lost < (held ? 3 : 5)) z = at;
   /* lost in the middle of a circle: look around the same place, wider and wider, instead of starting over */
   else if (at && held && lost % 4 !== 3) z = { x: at.x, y: at.y, w: Math.min(S * 1.7, at.w * [1.5, 1, 2.2][lost % 4]) };
   else if (held && at) { var o = warm(1)[0]; z = { x: o ? o.x : at.x, y: o ? o.y : at.y, w: at.w * 1.3 }; }
-  else { at = null; var L = warm(3); if (!L.length) { signs.see(t, null); return; } var i = n++ % 7, q = L[(i % 3) % L.length]; z = { x: q.x, y: q.y, w: [330, 330, 330, 190, 190, 620, 1000][i] * S / 720 }; }
-  g.fillStyle = '#000'; g.fillRect(0, 0, C, C); g.imageSmoothingQuality = 'high'; g.drawImage(src, z.x - z.w / 2, z.y - z.w / 2, z.w, z.w, 0, 0, C, C);
+  else {
+    /* looks where something moves, wide enough to take in a hand that is not in the middle of it; also where a hand was last, and now and then everywhere, for one that is held still */
+    at = null; var L = warm(2), k = S / 720, i = m++ % 6, q = L[0], c2 = L[1] || q; var A = [q && [q, 520], c2 && [c2, 520], known && t - known.t < 60000 && [known, 520], q && [q, 860], c2 && [c2, 300], null], o = A[i] || (q && i !== 5 ? [q, 520] : null);
+    if (!o) { var e = (m / 2 | 0) % 3; o = [{ x: W * [.5, .25, .75][e], y: H * .5 }, 760]; }
+    z = { x: o[0].x, y: o[0].y, w: o[1] * k }; z.y = Math.max(z.w * .3, Math.min(H - z.w * .3, z.y));
+  }
+  g.fillStyle = '#000'; g.fillRect(0, 0, C, C); g.imageSmoothingQuality = 'medium'; g.filter = light < 70 ? 'brightness(' + Math.min(3, 90 / Math.max(light, 8)).toFixed(1) + ')' : 'none'; /* a dark room */
+  g.drawImage(src, z.x - z.w / 2, z.y - z.w / 2, z.w, z.w, 0, 0, C, C); g.filter = 'none';
   var a = performance.now(); await net.send({ image: crop }); if (!pts && held && lost < 3) await net.send({ image: crop }); /* it lets go first and searches the second time */ stats.looks++; stats.ms += performance.now() - a;
   if (!pts) { lost++; if (lost > 40) bored = 0; signs.see(t, null); return; }
   stats.found++; lost = 0;
@@ -40,9 +45,10 @@ async function look(src, t) {
   var h = pts.map(function (p) { return { x: (W - (z.x + (p.x - .5) * z.w)) / S, y: (z.y + (p.y - .5) * z.w) / S }; });
   var x0 = 9, x1 = -9, y0 = 9, y1 = -9; h.forEach(function (p) { x0 = Math.min(x0, p.x); x1 = Math.max(x1, p.x); y0 = Math.min(y0, p.y); y1 = Math.max(y1, p.y); });
   var cx = W - (x0 + x1) / 2 * S, cy = (y0 + y1) / 2 * S, big = Math.max(x1 - x0, y1 - y0) * S, w = Math.max(120, Math.min(S * 1.7, big * 3.2));
+  known = { x: cx, y: cy, t: t };
   if (held && at) {
     /* the finder looks for the hand where it was in the last picture. In a circle it never is, so the zoom rides along with it, a step ahead: inside the zoom the hand then hardly moves */
-    var q = way, v = q && t - q.t < 260 ? { x: (cx - q.x) / (t - q.t), y: (cy - q.y) / (t - q.t) } : { x: 0, y: 0 }, f = Math.min(200, q ? t - q.t : 0) * .9; way = { t: t, x: cx, y: cy };
+    var q = way, v = q && t - q.t < 420 ? { x: (cx - q.x) / (t - q.t), y: (cy - q.y) / (t - q.t) } : { x: 0, y: 0 }, f = Math.min(320, q ? t - q.t : 0) * .9; way = { t: t, x: cx, y: cy };
     at = { x: cx + v.x * f, y: cy + v.y * f, w: z !== at || w > at.w * 1.35 || w < at.w * .65 ? w : at.w };
   } else {
     way = null;
@@ -59,6 +65,6 @@ onmessage = async function (e) {
   if (m.end) { at = null; signs.see(m.end, null); return; }
   try { await ready(); if (m.pic) await look(m.pic, m.t); } catch (x) { say({ e: 'bad', why: String(x && x.message || x).slice(0, 160) }); }
   if (m.pic) m.pic.close();
-  if (stats.looks >= 100) { say({ e: 'pace', ms: Math.round(stats.ms / stats.looks), found: stats.found }); stats = { looks: 0, ms: 0, found: 0 }; }
+  if (stats.looks >= 60) { var nw = performance.now(); say({ e: 'pace', ms: Math.round(stats.ms / stats.looks), every: Math.round((nw - (stats.from || nw)) / stats.looks), found: stats.found }); stats = { looks: 0, ms: 0, found: 0, from: performance.now() }; }
   postMessage({ next: 1, near: !!at });
 };
