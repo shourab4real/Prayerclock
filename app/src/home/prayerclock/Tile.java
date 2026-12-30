@@ -28,6 +28,8 @@ final class Tile {
   private String last = "", list = "", first = "";
   private boolean playing, held, again;
 
+  private View over; // the clock's page
+  void over(View v) { over = v; if (view != null) { root.removeView(view); root.addView(view, root.indexOfChild(v) + 1, place); } }
   Tile(Context at, FrameLayout root, Out out) { this.at = at; this.root = root; this.out = out; }
 
   boolean there() { return view != null; }
@@ -58,7 +60,7 @@ final class Tile {
     });
     v.loadDataWithBaseURL(HOME, PAGE.replace("SCRIPT", SCRIPT).replace("HOME", HOME), "text/html", "utf-8", null);
     /* just above the clock's page, below cameras, alarms and YouTube */
-    root.addView(v, 1, place);
+    root.addView(v, Math.min(root.getChildCount(), root.indexOfChild(over) + 1), place);
     last = "";
     look();
   }

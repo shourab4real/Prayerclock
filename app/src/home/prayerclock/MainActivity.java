@@ -49,6 +49,7 @@ public class MainActivity extends Activity {
   private Music music;
   private Tile tile;
   private Speakers speakers;
+  private Reader reader;
   private Code code;
   private Voice voice;
   private long owner; // the PIN was just typed: the clock's Settings may be used until then
@@ -112,6 +113,10 @@ public class MainActivity extends Activity {
     cameras.setVisibility(View.GONE);
     cameras.setOnClickListener(v -> center.close());
     root.addView(cameras, full());
+    reader = new Reader(this, root, (id, list, in, all) -> {
+      if (id == null) { if (in && list.length() > 0) music.mineAre(list, all); if (all) run("window.Music&&Music.read(" + list.length() + "," + in + ")"); }
+      else if (list.length() > 0 || all) run("window.Music&&Music.songs(" + q(id) + "," + (list.length() > 0 || in ? list : "null") + "," + all + "," + in + ")");
+    });
     tile = new Tile(this, root, new Tile.Out() {
       public void run(String js) { if (android.os.Looper.myLooper() == android.os.Looper.getMainLooper()) MainActivity.this.run(js); else ui.post(() -> MainActivity.this.run(js)); }
       public void list(String id, JSONArray videos) { music.named(id, videos); }
@@ -137,7 +142,7 @@ public class MainActivity extends Activity {
       String fake = getIntent().getStringExtra("cars");
       if (fake != null) { Cars.LOGIN = Cars.TOKEN = Cars.COGNITO = Cars.API = Cars.MFA = Cars.GMIN = Cars.GMAPI = fake; Cars.EVERY = 700; Cars.WAIT = 8000; }
       String mus = getIntent().getStringExtra("music");
-      if (mus != null) { Music.AUTH = Music.API = Music.OEMBED = mus; Tile.SCRIPT = mus + "/iframe_api"; LISTS = mus + "/feed"; }
+      if (mus != null) { Music.AUTH = Music.API = Music.OEMBED = mus; Tile.SCRIPT = mus + "/iframe_api"; Reader.BASE = mus; SIGN = mus + "/signin"; }
       if (getIntent().getStringExtra("brain") != null) Brain.from = getIntent().getStringExtra("brain");
       if (getIntent().getStringExtra("live") != null) Talk.from = getIntent().getStringExtra("live");
       if (set == null) return;
@@ -186,7 +191,8 @@ public class MainActivity extends Activity {
       @Override public boolean onConsoleMessage(ConsoleMessage m) { android.util.Log.i("PrayerClock", m.message() + " " + m.lineNumber()); return true; }
     });
     web.addJavascriptInterface(new Port(), "ClockPort");
-    root.addView(web, 0, full());
+    root.addView(web, reader != null && reader.there() ? 1 : 0, full());
+    if (tile != null) tile.over(web);
     try {
       File d = updater.screens();
       running = Integer.parseInt(d.getName());
@@ -563,10 +569,10 @@ public class MainActivity extends Activity {
       case "close": tile.close(); break;
       case "bars": wantBars = m.optBoolean("on"); bassNow(); break;
       case "look": music.look(); break;
-      case "songs": music.open(m.getString("id")); break;
+      case "songs": if (music.knows(m.getString("id"))) music.open(m.getString("id")); else if (Music.number(m.getString("id"))) reader.read(m.getString("id")); break;
       case "forget": music.forget(m.getString("id")); break;
-      case "pick": pick(); break;
-      case "own": tube(true); if (Music.number(m.getString("id"))) tubeWeb.loadUrl("https://m.youtube.com/playlist?list=" + m.getString("id")); break;
+      case "sign": signIn(); break;
+      case "mine": reader.read(null); break;
       case "login": music.login(); break;
       case "door": if (m.optBoolean("on")) music.openDoor(); else music.closeDoor(); break;
       case "out": music.out(); break;
@@ -872,30 +878,21 @@ public class MainActivity extends Activity {
     return false;
   }
 
-  /** Choosing a playlist on YouTube's own page, where the owner is signed in: the one that is opened there plays on the clock's Music page. */
-  static String LISTS = "https://www.youtube.com/feed/playlists"; // changed only in the test build
-  private boolean picking;
-  private void pick() { tube(true); if (tubeWeb == null) return; picking = true; tubeWeb.loadUrl(LISTS); say("Tap a playlist. It then plays on your Music page."); }
-  private void picked(String url) {
-    String id = Music.listOf(url);
-    if (!picking || id.isEmpty()) return;
-    picking = false;
-    WebView from = tubeWeb;
-    /* its name is on the page a moment later */
-    ui.postDelayed(() -> {
-      if (from == null || from != tubeWeb) return;
-      String n = String.valueOf(from.getTitle()).replaceFirst("^\\(\\d+\\) ", "").replaceFirst(" - YouTube$", "").trim();
-      music.add(id, n.isEmpty() || n.equals("YouTube") || n.startsWith("http") ? "" : n);
-      tube(false);
-      ui.post(() -> run("window.Music&&Music.picked(" + q(id) + ")")); // after the page has heard of it
-    }, 1500);
+  /** Signing in happens on Google's own page, once; the tablet keeps it, and the clock goes back to Music by itself. */
+  static String SIGN = "https://accounts.google.com/ServiceLogin?service=youtube&continue=https%3A%2F%2Fwww.youtube.com%2Ffeed%2Fplaylists"; // changed only in the test build
+  private boolean signing;
+  private void signIn() { tube(true); if (tubeWeb == null) return; signing = true; tubeWeb.loadUrl(SIGN); }
+  private void signed(String url) {
+    if (!signing || !Uri.parse(url).buildUpon().clearQuery().build().toString().endsWith("/feed/playlists")) return;
+    signing = false;
+    ui.postDelayed(() -> { if (tubeWeb == null) return; CookieManager.getInstance().flush(); tube(false); run("window.Music&&Music.signed()"); }, 1200);
   }
 
   private void tube(boolean on) {
     if (on == (tube != null)) return;
     if (on) book(false);
     center.close(); // a camera opened by hand does not stay behind it
-    picking = false;
+    signing = false;
     if (!on) {
       tubeWeb.loadUrl("about:blank"); // stops the sound
       root.removeView(tube);
@@ -911,7 +908,7 @@ public class MainActivity extends Activity {
       tubeWeb.getSettings().setMediaPlaybackRequiresUserGesture(false);
       tubeWeb.setWebViewClient(new WebViewClient() {
         @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) { return !youtube(r.getUrl()); }
-        @Override public void doUpdateVisitedHistory(WebView v, String u, boolean again) { if (v == tubeWeb) picked(u); }
+        @Override public void doUpdateVisitedHistory(WebView v, String u, boolean again) { if (v == tubeWeb) signed(u); }
         @Override public boolean onRenderProcessGone(WebView v, RenderProcessGoneDetail d) { if (v == tubeWeb) { root.removeView(tube); v.destroy(); tube = null; tubeWeb = null; tubeFull = null; covered(); } return true; }
       });
       tubeWeb.setWebChromeClient(new WebChromeClient() {
@@ -1068,7 +1065,7 @@ public class MainActivity extends Activity {
   @Override protected void onStart() { super.onStart(); front = true; tv.front(true); tile.front(true); still(); bassNow(); registerReceiver(power, new android.content.IntentFilter(Intent.ACTION_BATTERY_CHANGED)); mayHear(); center.run(true); run("window.PAD&&(PAD.ip=" + q(Net.address()) + ",PAD.awake&&PAD.awake())"); if (web != null) web.onResume(); ui.removeCallbacks(every); ui.postDelayed(every, 5000); ui.removeCallbacks(watchPin); ui.postDelayed(watchPin, 800); }
   @Override protected void onStop() { super.onStop(); front = false; tv.front(false); still(); tile.front(false); bassNow(); try { unregisterReceiver(power); } catch (Exception e) { /* was not on */ } owner = 0; voice.hush(); mayHear(); run("window.Voice&&Voice.close()"); center.run(false); store.flush(); if (web != null) web.onPause(); if (tubeWeb != null) tubeWeb.onPause(); if (bookWeb != null) bookWeb.onPause(); if (!calling && athan.on()) athan.stop(); }
   @Override protected void onResume() { super.onResume(); allowed(); if (tubeWeb != null) tubeWeb.onResume(); if (bookWeb != null) bookWeb.onResume(); }
-  @Override protected void onDestroy() { super.onDestroy(); athan.stop(); tile.close(); tile.bars(false); speakers.end(); music.end(); voice.end(); if (bell != null) bell.release(); if (bookWeb != null) bookWeb.destroy(); center.clear(); if (web != null) { web.destroy(); web = null; } if (tubeWeb != null) tubeWeb.destroy(); if (garageWeb != null) garageWeb.destroy(); }
+  @Override protected void onDestroy() { super.onDestroy(); athan.stop(); tile.close(); tile.bars(false); speakers.end(); music.end(); reader.end(); voice.end(); if (bell != null) bell.release(); if (bookWeb != null) bookWeb.destroy(); center.clear(); if (web != null) { web.destroy(); web = null; } if (tubeWeb != null) tubeWeb.destroy(); if (garageWeb != null) garageWeb.destroy(); }
   @Override public void onConfigurationChanged(Configuration c) { super.onConfigurationChanged(c); }
   @Override @SuppressWarnings("deprecation") public void onBackPressed() {
     if (ringing != null) { if (calling) rung(false); return; }

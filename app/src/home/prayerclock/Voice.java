@@ -223,8 +223,9 @@ final class Voice implements RecognitionListener {
     t.renameTo(f);
   }
   /** yes: it was really called, and a call missed just before it counts too. Otherwise it only sounded like it. */
+  private static final boolean LEARNS = false; // a call that was none made it easier to wake by mistake, again and again: it keeps to what the owner taught it
   private void real(boolean yes) {
-    if (fresh.isEmpty() || called == null) return;
+    if (!LEARNS || fresh.isEmpty() || called == null) { fresh.clear(); return; }
     List<float[]> l = new ArrayList<>(yes ? fresh : fresh.subList(0, 1));
     fresh.clear();
     news += l.size();
@@ -245,6 +246,8 @@ final class Voice implements RecognitionListener {
       ui.post(() -> { if (now) learning = false; if (d == null || called != c) return; called = d; lendName(); if (talk == null && !teaching) { stopMic(); tend(); } });
     }, "better").start();
   }
+  /** What it learned by itself goes; its name sounds again as the owner taught it. */
+  private void asTaught() { try { if (taughtFile().length() > 0) java.nio.file.Files.copy(taughtFile().toPath(), mine().toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING); taughtFile().delete(); heardFile(true).delete(); heardFile(false).delete(); } catch (Exception e) { log("not as taught"); } }
   private File lessons() { return new File(a.getFilesDir(), "lessons.bin"); }
   private File taughtFile() { return new File(a.getFilesDir(), "taught.bin"); } // as it was taught, before it learned more by itself
   private void forgetCalls() { heardFile(true).delete(); heardFile(false).delete(); taughtFile().delete(); lessons().delete(); fresh.clear(); news = 0; }
@@ -407,7 +410,7 @@ final class Voice implements RecognitionListener {
     loading = true;
     new Thread(() -> {
       Called c = null;
-      try { c = Called.kept(numbers(), mine()); whose = Whose.kept(whoseFile()); } catch (Exception e) { android.util.Log.w("PrayerClock", "name", e); }
+      try { asTaught(); c = Called.kept(numbers(), mine()); whose = Whose.kept(whoseFile()); } catch (Exception e) { android.util.Log.w("PrayerClock", "name", e); }
       Called d = c;
       ui.post(() -> { loading = false; called = d; if (d != null) { stopMic(); tend(); } });
     }, "load").start();

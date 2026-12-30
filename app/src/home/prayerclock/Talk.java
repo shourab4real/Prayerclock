@@ -108,7 +108,7 @@ final class Talk implements Guest {
     if (c != null) {
       if (c.optBoolean("interrupted")) { sound.clear(); flush = true; skip = false; more = false; }
       JSONObject t = c.optJSONObject("inputTranscription");
-      if (t != null && !t.optString("text").isEmpty()) { you.append(t.optString("text")); tell("you", new JSONObject().put("t", you.toString().trim())); }
+      if (t != null && !t.optString("text").isEmpty()) { you.append(t.optString("text")); if (follow && itself(you.toString(), before)) { log("live heard itself"); finish(); return; } tell("you", new JSONObject().put("t", you.toString().trim())); }
       t = c.optJSONObject("outputTranscription");
       if (t != null && !skip && !t.optString("text").isEmpty()) { say.append(t.optString("text")); tell("say", new JSONObject().put("t", say.toString().trim())); }
       t = c.optJSONObject("modelTurn");
@@ -144,12 +144,26 @@ final class Talk implements Guest {
 
   // --- its voice ---
 
+  /** Over Bluetooth its voice is heard long after it was sent. Until it has really been heard, what the microphone hears is itself. */
+  private volatile int late = 150;
+  private static int late(AudioTrack a) {
+    try { android.media.AudioDeviceInfo d = a.getRoutedDevice(); int t = d == null ? 0 : d.getType(); return t == 8 || t == 7 || t == 26 || t == 27 || t == 30 ? 900 : 150; } catch (Exception e) { return 150; }
+  }
+  /** The words it was just asked are the words it just said: it heard itself, and that ends the talk. */
+  static boolean itself(String you, String it) {
+    String[] a = you.toLowerCase(Locale.ROOT).replaceAll("[^\\p{L}\\p{N} ]", "").trim().split("\\s+"), b = it.toLowerCase(Locale.ROOT).replaceAll("[^\\p{L}\\p{N} ]", "").trim().split("\\s+");
+    if (a.length < 3 || b.length < 3 || it.trim().endsWith("?") && a.length < 5) return false; // a choice it offered may be repeated
+    int[][] n = new int[a.length + 1][b.length + 1];
+    for (int i = 1; i <= a.length; i++) for (int k = 1; k <= b.length; k++) n[i][k] = a[i - 1].equals(b[k - 1]) ? n[i - 1][k - 1] + 1 : Math.max(n[i - 1][k], n[i][k - 1]);
+    return n[a.length][b.length] >= a.length * .75;
+  }
+  private String before = ""; // what it said before the owner's last words
   private volatile boolean flush, turnDone;
   private volatile boolean speaking;
   private volatile long quietAt = System.nanoTime(); // when it was last heard
   private void play() {
     AudioTrack a = null;
-    long wrote = 0;
+    long wrote = 0, sentAt = 0;
     try {
       int min = AudioTrack.getMinBufferSize(24000, AudioFormat.CHANNEL_OUT_MONO, AudioFormat.ENCODING_PCM_16BIT);
       a = new AudioTrack(new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ASSISTANT).setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build(),
@@ -162,14 +176,14 @@ final class Talk implements Guest {
         byte[] b = sound.poll(30, TimeUnit.MILLISECONDS);
         if (b == STOP) break;
         if (b != null) {
-          if (!speaking) { speaking = true; echo = 0; spokeAt = System.nanoTime(); tell("turn", new JSONObject().put("who", "it")); }
+          if (!speaking) { speaking = true; echo = 0; late = late(a); spokeAt = System.nanoTime(); tell("turn", new JSONObject().put("who", "it")); }
           padded = false;
           /* small bites, so that it can be interrupted at once */
           for (int i = 0; i < b.length && !flush && !over; i += 1920) { int n = Math.min(1920, b.length - i); a.write(b, i, n); wrote += n / 2; }
           continue;
         }
         if (!padded && !more) { a.write(new byte[14400], 0, 14400); wrote += 7200; padded = true; }
-        if (speaking && !more && padded && (a.getPlaybackHeadPosition() & 0xffffffffL) >= wrote - 7000) { speaking = false; quietAt = System.nanoTime(); }
+        if (speaking && !more && padded && (a.getPlaybackHeadPosition() & 0xffffffffL) >= wrote - 7000) { if (sentAt == 0) { sentAt = System.nanoTime(); late = late(a); } if (ms(sentAt) >= late) { speaking = false; quietAt = System.nanoTime(); } } else sentAt = 0;
         if (!speaking && !more && sound.isEmpty()) after();
       }
       if (!flush && text != null) Thread.sleep(150);
@@ -193,6 +207,8 @@ final class Talk implements Guest {
       its = turnDone = false;
       quietAt = System.nanoTime();
       if (bye || text != null) { finish(); return; }
+      /* it answered a sound in which there were no words */
+      if (follow && you.toString().replaceAll("[^\\p{L}\\p{N}]", "").length() < 2) { log("live answered nothing"); finish(); return; }
       question = say.toString().trim().endsWith("?");
       tell("turn", new JSONObject().put("who", "you"));
     }
@@ -205,6 +221,7 @@ final class Talk implements Guest {
     if (!said && ms(began) > 9000) finish();
   }
   private boolean question, said;
+  private volatile boolean follow; // what is heard now was said without its name
   private boolean answeredSince() { return quietAt > asked; }
 
   // --- the owner's voice ---
@@ -243,10 +260,10 @@ final class Talk implements Guest {
     boolean loud;
     if (speaking) {
       /* its own voice comes back through the microphone: only a clearly louder one interrupts it */
-      if (ms(spokeAt) < 700) { echo = Math.max(echo, is); high = 0; return; }
+      if (ms(spokeAt) < 700 + late) { echo = Math.max(echo, is); high = 0; return; }
       loud = is > Math.max(need * 1.2, echo * 1.5) && is > 24;
       echo += (is - echo) * (is > echo ? loud ? .004 : .05 : .002);
-    } else { loud = is > need; if (ms(quietAt) < 120) { high = 0; return; } }
+    } else { loud = is > need && voice; if (ms(quietAt) < 200) { high = 0; return; } }
     high = loud ? high + 1 : Math.max(0, high - 1);
     if (high < (speaking ? 11 : loudRoom ? 9 : 6)) return;
     begin();
@@ -266,6 +283,8 @@ final class Talk implements Guest {
     words = talking = said = true;
     its = turnDone = false;
     you.setLength(0);
+    before = say.toString();
+    follow = turns > 0;
     out.add("{\"realtimeInput\":{\"activityStart\":{}}}");
     for (byte[] x : lead) send(x);
     lead.clear();

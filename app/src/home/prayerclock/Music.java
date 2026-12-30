@@ -265,20 +265,20 @@ final class Music {
   }
   private static JSONObject embed(String url) throws Exception { JSONObject r = web(OEMBED + "?format=json&url=" + enc(url), null, null); return r.optInt("_s") == 200 ? r : null; }
 
-  /** One that the owner opened on YouTube's own page. */
-  void add(String id, String name) {
-    if (!number(id) || mine(id)) return;
+  boolean knows(String id) { return !kept("refresh").isEmpty() && mine(id); }
+  /** The owner's playlists as his own page on YouTube shows them, with the liked ones first. */
+  void mineAre(JSONArray l, boolean all) {
     try {
-      synchronized (this) {
-        JSONArray a = links();
-        JSONObject o = null;
-        for (int i = 0; i < a.length(); i++) if (a.getJSONObject(i).optString("id").equals(id)) o = a.getJSONObject(i);
-        if (o == null) a.put(o = new JSONObject().put("id", id).put("n", "Playlist " + (a.length() + 1)).put("c", 0));
-        if (!name.isEmpty()) o.put("n", name);
-        keep("links", a);
-      }
+      JSONArray a = new JSONArray().put(new JSONObject().put("id", "LL").put("n", "Liked").put("c", 0));
+      Set<String> have = new HashSet<>(Collections.singleton("LL"));
+      for (int i = 0; i < l.length(); i++) { JSONObject o = l.getJSONObject(i); if (number(o.optString("id")) && have.add(o.getString("id"))) a.put(new JSONObject().put("id", o.getString("id")).put("n", o.optString("n")).put("c", o.optInt("c"))); }
+      /* until the whole page was read, the ones known before stay */
+      JSONArray was = links();
+      for (int i = 0; !all && i < was.length(); i++) if (have.add(was.getJSONObject(i).optString("id"))) a.put(was.get(i));
+      if (a.toString().equals(was.toString())) return;
+      keep("links", a);
       show();
-    } catch (Exception e) { /* not possible */ }
+    } catch (Exception e) { android.util.Log.w("PrayerClock", "playlists", e); }
   }
   void forget(String id) {
     JSONArray a = links(), b = new JSONArray();

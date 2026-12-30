@@ -1,7 +1,7 @@
 """A pretend Google login, playlists and YouTube player for the tests. python3 tools/music.py PORT"""
 import json, sys, time, urllib.parse as U
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-S = {'polls': 0, 'mode': '', 'extra': 0, 'bad': 0, 'revoked': 0, 'refresh': 0}
+S = {'in': 0, 'polls': 0, 'mode': '', 'extra': 0, 'bad': 0, 'revoked': 0, 'refresh': 0}
 JS = r'''
 window.YT={Player:function(id,o){var me=this,n=document.getElementById(id),T,ac=null,q=[],qi=0;n.style.background='#235';n.style.color='#fff';n.textContent='player '+o.playerVars.origin+' '+location.href;
 function say(s){console.log('TILE '+s)}function st(s){me.s=s;o.events.onStateChange({data:s})}
@@ -12,6 +12,12 @@ me.playVideo=function(){say('play');beep(true);st(1)};me.pauseVideo=function(){s
 setTimeout(function(){o.events.onReady({target:me})},150)}};setTimeout(function(){onYouTubeIframeAPIReady()},50);'''
 L = [('PLdriving001', 'Driving', 60), ('PLchill00001', 'Chill', 3), ('PLempty00001', 'Empty', 0)]
 def songs(p): n = dict([(a, c) for a, _, c in L] + [('LL', 5)])[p] + (S['extra'] if p == 'PLchill00001' else 0); return [('BLOCKED%04d' % i if i == 1 else 'SONG%s%05d' % (p[2:4], i), i) for i in range(n)]
+MINE = [('PLgym0000001', 'Gym mix', 45), ('PLnight00001', 'Night &amp; day', 3), ('PLempty00009', 'Empty', 0)] + [('PLmore%06d' % i, 'More %d' % i, 2) for i in range(30)]
+SIDE = '<ytd-guide-renderer><a href="/playlist?list=LL">Liked videos</a><a href="/playlist?list=PLside000001"><h3>Side</h3></a></ytd-guide-renderer>'
+# built like YouTube's own pages: a picture link, a heading with a link, small print; more is added when it is scrolled down
+PAGE = '<!doctype html><title>YouTube</title><body style="margin:0"><div>YouTube Home Shorts Subscriptions Library History</div>%s%s<main id=m></main><div id=e style="height:900px"></div><script>var A=%s,n=0;function more(){for(var i=0;i<20&&n<A.length;i++,n++){var d=document.createElement("div");d.innerHTML=A[n];m.appendChild(d.firstChild)}}setTimeout(more,900);addEventListener("scroll",function(){setTimeout(more,500)})</script>'
+def card(i, n, c): return '<div><a href="/watch?v=abcdefghijk&list=%s&pp=x"><span>%d videos</span></a><div><h3 title="x"><a href="/watch?v=abcdefghijk&list=%s"><span>%s</span></a></h3><a href="/@me">Private</a><a href="/playlist?list=%s">View full playlist</a></div></div>' % (i, c, i, n, i)
+def row(k, i): return '<div><a href="/watch?v=SONG%s%05d&list=%s&index=%d&pp=x"><span>3:%02d</span></a><div><h3><a href="/watch?v=SONG%s%05d&list=%s&index=%d">%s</a></h3><a href="/@a"></a><a href="/@a">Artist %d - Topic</a><span>582K 9mo ago</span></div></div>' % (k[2:4], i, k, i + 1, i, k[2:4], i, k, i + 1, '[Private video]' if i == 1 else 'Song %d' % (i + 1), i)
 class H(BaseHTTPRequestHandler):
     def log_message(self, *a): pass
     def send(self, o, code=200, kind='application/json'):
@@ -20,7 +26,9 @@ class H(BaseHTTPRequestHandler):
     def do_POST(self): self.go(dict(U.parse_qsl(self.rfile.read(int(self.headers.get('Content-Length', 0))).decode())))
     def go(self, f):
         u = U.urlsplit(self.path); q = dict(U.parse_qsl(u.query)); p = u.path; print(self.command, p, {k: v for k, v in list(q.items()) + list(f.items()) if k in ('mine', 'playlistId', 'pageToken', 'grant_type', 'url')}, flush=True)
-        if p == '/feed': return self.send('<title>YouTube</title><body style="font-size:60px">My playlists<script>setTimeout(function(){history.pushState({},"","/playlist?list=PLpicked12345");document.title="(3) Gym mix - YouTube"},2500)</script>', kind='text/html')
+        if p == '/signin': S['in'] = 1; return self.send('<script>setTimeout(function(){location.href="/feed/playlists"},1500)</script>signing in', kind='text/html')
+        if p == '/feed/playlists': return self.send(PAGE % (SIDE, '' if S['in'] else '<a href="https://accounts.google.com/ServiceLogin?x">Sign in</a>', json.dumps([card(i, n, c) for i, n, c in MINE] if S['in'] else [])), kind='text/html')
+        if p == '/playlist': k = q['list']; n = dict((i, c) for i, _, c in MINE).get(k, 5); return self.send(PAGE % (SIDE, '', json.dumps([row(k, i) for i in range(n)])), kind='text/html')
         if p == '/set': S.update({k: int(v) if v.isdigit() else v for k, v in q.items()}); return self.send(S)
         if p == '/iframe_api': return self.send(JS, kind='text/javascript')
         if p == '/device/code':
