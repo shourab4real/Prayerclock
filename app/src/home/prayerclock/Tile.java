@@ -39,7 +39,17 @@ final class Tile {
     place = new FrameLayout.LayoutParams(w, h);
     place.leftMargin = x;
     place.topMargin = y;
-    if (view != null) view.setLayoutParams(place);
+    if (view != null && !aside) view.setLayoutParams(place);
+  }
+  private boolean aside;
+  private FrameLayout.LayoutParams corner;
+  boolean aside() { return aside; }
+  /** While a camera is on the screen the little window stands beside it, so that the music goes on. */
+  void aside(boolean on, FrameLayout.LayoutParams where) {
+    if (on) corner = where;
+    if (on == aside) return;
+    aside = on;
+    if (view != null) { view.setElevation(on ? 8 : 0); view.setLayoutParams(on ? corner : place); }
   }
 
   @SuppressLint("SetJavaScriptEnabled") private void make() {
@@ -61,6 +71,7 @@ final class Tile {
     v.loadDataWithBaseURL(HOME, PAGE.replace("SCRIPT", SCRIPT).replace("HOME", HOME), "text/html", "utf-8", null);
     /* just above the clock's page, below cameras, alarms and YouTube */
     root.addView(v, Math.min(root.getChildCount(), root.indexOfChild(over) + 1), place);
+    if (aside) { v.setElevation(8); v.setLayoutParams(corner); }
     last = "";
     look();
   }

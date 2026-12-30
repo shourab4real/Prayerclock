@@ -120,7 +120,7 @@ public class MainActivity extends Activity {
     tile = new Tile(this, root, new Tile.Out() {
       public void run(String js) { if (android.os.Looper.myLooper() == android.os.Looper.getMainLooper()) MainActivity.this.run(js); else ui.post(() -> MainActivity.this.run(js)); }
       public void list(String id, JSONArray videos) { music.named(id, videos); }
-      public void on(boolean playing) { bassNow(); }
+      public void on(boolean playing) { bassNow(); if (playing && !onStage.isEmpty()) still(); }
     });
     setContentView(root);
     /* make room for the keyboard */
@@ -602,8 +602,14 @@ public class MainActivity extends Activity {
   /** The music waits while something covers its little window. After an alarm or YouTube it stays off. */
   private void still() {
     if (tile == null) return;
-    boolean over = ringing != null || !onStage.isEmpty() || tube != null || book != null || garage != null || !front;
-    tile.hold(over, !(ringing != null && !calling) && tube == null && book == null);
+    boolean over = ringing != null || tube != null || book != null || garage != null || !front, cam = !onStage.isEmpty();
+    boolean beside = cam && !over && tile.there() && (tile.playing() || tile.aside());
+    boolean wide = getResources().getConfiguration().orientation == Configuration.ORIENTATION_LANDSCAPE;
+    FrameLayout.LayoutParams at = new FrameLayout.LayoutParams(dp(200), dp(200), wide ? Gravity.TOP | Gravity.END : Gravity.BOTTOM | Gravity.END);
+    at.setMargins(dp(8), dp(8), dp(8), dp(8));
+    tile.aside(beside, at);
+    cameras.setPadding(0, 0, beside && wide ? dp(216) : 0, beside && !wide ? dp(216) : 0);
+    tile.hold(over || cam && !beside, !(ringing != null && !calling) && tube == null && book == null);
   }
 
   // --- Chevrolet's own sign-in page, inside the clock ---
