@@ -56,6 +56,14 @@ final class Whose {
     return new Whose(s, new double[] {mid, k - z < 3 ? 0 : wide}, most);
   }
 
+  /** How different two recordings of a call sound: the same words in the same voice are close, other talk is not. -1 when it cannot tell. */
+  static double unlike(Sound.Numbers n, short[] a, short[] b) {
+    int[] p = Called.words(a), q = Called.words(b);
+    if (p == null || q == null) return -1;
+    float[][] x = shape(n, a, p[0], p[1]), y = shape(n, b, q[0], q[1]);
+    return x == null || y == null ? -1 : apart(x, y);
+  }
+
   /** The words as a row of moments, each 13 numbers for the shape of the mouth; the room and the distance are taken out. */
   private static float[][] shape(Sound.Numbers n, short[] x, int from, int to) {
     int m = (Math.min(to, x.length) - from - Sound.WIN) / 160;

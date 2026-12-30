@@ -48,20 +48,31 @@ final class Called {
   List<float[]> taught; // some of what it was taught, right after learning
   // --- learning ---
 
-  /** Where the words are in a recording, in samples: {from, to}; null when nothing clear was said. */
+  /** Where the words are in a recording, in samples: {from, to}; null when nothing clear was said. A fan or the like may be running. */
   static int[] words(short[] x) {
     int n = x.length / 160;
     if (n < 30) return null;
-    double[] s = new double[n];
-    for (int i = 0; i < n; i++) { double q = 0; for (int k = 0; k < 160; k++) { double v = x[i * 160 + k]; q += v * v; } s[i] = Math.sqrt(q / 160); }
-    double[] m = s.clone(), o = s.clone();
-    for (int i = 1; i < n - 1; i++) m[i] = (s[i - 1] + s[i] + s[i + 1]) / 3;
+    Bands h = new Bands();
+    h.of(x, 0, 320); // it needs a moment to settle
+    double[][] all = new double[n][];
+    for (int i = 0; i < n; i++) all[i] = h.of(x, i * 160, 160);
+    double[] room = Bands.room(all, n, .12), s = new double[n], m = new double[n];
+    for (int i = 0; i < n; i++) s[i] = Bands.over(all[i], room);
+    for (int i = 0; i < n; i++) { double q = 0; int c = 0; for (int k = Math.max(0, i - 4); k <= Math.min(n - 1, i + 4); k++) { q += s[k]; c++; } m[i] = q / c; }
+    double[] o = m.clone();
     java.util.Arrays.sort(o);
-    double top = o[n - 1 - n / 50], low = Math.max(o[n / 10] * 2.2, top * .07);
-    int a = 0, b = n;
-    while (a < b && m[a] < low) a++;
-    while (b > a && m[b - 1] < low) b--;
-    return b - a < 20 || top < 12 || top < o[n / 10] * 3 ? null : new int[] {a * 160, b * 160};
+    double top = o[n - 1 - n / 50], low = Math.max(1.2, 1 + (top - 1) * .05);
+    if (top < 1.38) return null;
+    /* the pieces that stand out, joined over the small gaps between words; the one with the most voice in it counts */
+    int a = -1, z = -1, best = -1, end = -1;
+    double sum = 0, most = 0;
+    for (int i = 0; i <= n + 45; i++) {
+      boolean on = i < n && m[i] > low;
+      if (on) { if (a < 0) { a = i; sum = 0; } z = i + 1; sum += m[i] - low; }
+      else if (a >= 0 && i - z >= 45) { if (sum > most) { most = sum; best = a; end = z; } a = -1; }
+    }
+    if (best < 0 || end - best < 20) return null;
+    return new int[] {best * 160, Math.min(n, end) * 160};
   }
   /** Good enough to learn a name from: one short call, not a sentence and not a click. */
   static boolean name(short[] x) { int[] w = words(x); return w != null && w[1] - w[0] > 16000 * .35 && w[1] - w[0] < 16000 * 2.1; }

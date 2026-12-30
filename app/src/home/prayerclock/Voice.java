@@ -388,12 +388,20 @@ final class Voice implements RecognitionListener {
   }
   /** Another name: what was learned about the old one goes. */
   void unlearn() { forgetCalls(); mine().delete(); whoseFile().delete(); whose = null; called = null; stopMic(); tend(); }
+  private boolean odd1;
   private void clip(short[] x) {
     if (!teaching) return;
     int[] w = Called.words(x);
     boolean ok = talkNow ? w != null && w[1] - w[0] > 16000 : Called.name(x);
+    /* all five have to be the same words; a cough or somebody else is asked for again, once */
+    boolean odd = false;
+    if (ok && !talkNow && !names5.isEmpty() && !odd1) try { double d = 99; for (short[] y : names5) d = Math.min(d, Whose.unlike(numbers(), y, x)); odd = d > 9.4; } catch (Exception e) { /* taken as it is */ }
+    odd1 = odd;
+    if (odd) ok = false;
     if (ok) (talkNow ? talk3 : names5).add(x);
-    page.run("Voice.got(" + ok + "," + talkNow + ")");
+    String why = ok ? "" : odd ? "odd" : w == null ? "soft" : talkNow || w[1] - w[0] < 16000 * .4 ? "short" : "loud";
+    log("heard " + (w == null ? 0 : (w[1] - w[0]) / 16) + " ms of " + x.length / 16 + (ok ? "" : ", " + why));
+    page.run("Voice.got(" + ok + "," + talkNow + ",'" + why + "')");
   }
 
   void wait_(boolean on, JSONArray n, boolean asked) { want = on; names = n; bad = 0; hold = 0; if (asked) fetch = true; tend(); }

@@ -31,6 +31,11 @@ final class Ear extends Thread {
     void sounded(float[] now, float[] missed);
   }
   static final int RATE = 16000, STEP = 320; // 20 ms
+  private final Bands bands = new Bands();
+  private final double[][] parts = new double[150][];
+  private double[] hush;
+  private int softs, rise, fall;
+  private double recent, top;
   static final int NAME = 0, ASK = 1, TEACH = 2;
   private static InputStream playing;
   private static int steps;
@@ -212,10 +217,18 @@ final class Ear extends Thread {
         if (rest > 0) rest--;
 
         if (mode == TEACH) {
-          if (clip == null) { if (loud >= 6) { clip = new java.util.ArrayList<>(); int skip = Math.max(0, before.size() - 40); for (short[] y : before) if (skip-- <= 0) clip.add(y); } }
+          /* the same measure as words(), against the quiet moments of the last three seconds; while a piece is taken the room stays as it was */
+          double[] b5 = bands.of(x, 0, STEP);
+          if (clip == null) { parts[softs++ % parts.length] = b5; if (softs > 15 && softs % 5 == 0 || hush == null) hush = Bands.room(parts, Math.min(softs, parts.length), .2); }
+          recent = recent * .6 + Bands.over(b5, hush) * .4;
+          if (clip == null) top = 0; else top = Math.max(top, recent);
+          boolean up = softs > 25 && recent > (clip == null ? 1.3 : Math.max(1.18, 1 + (top - 1) * .05));
+          rise = up ? rise + 1 : Math.max(0, rise - 1);
+          fall = up ? 0 : fall + 1;
+          if (clip == null) { if (rise >= 7) { clip = new java.util.ArrayList<>(); int skip = Math.max(0, before.size() - 40); for (short[] y : before) if (skip-- <= 0) clip.add(y); } }
           else {
             clip.add(x);
-            if (quiet > 32 || clip.size() > 500) { short[] y = new short[clip.size() * STEP]; for (int i = 0; i < clip.size(); i++) System.arraycopy(clip.get(i), 0, y, i * STEP, STEP); clip = null; loud = 0; heard.clip(y); }
+            if (fall > 38 || clip.size() > 330) { short[] y = new short[clip.size() * STEP]; for (int i = 0; i < clip.size(); i++) System.arraycopy(clip.get(i), 0, y, i * STEP, STEP); clip = null; rise = fall = 0; heard.clip(y); }
           }
           continue;
         }

@@ -611,11 +611,11 @@ var Voice = (function () {
   var READ = ['Hey, how was your day today?', 'Hey everyone, who wants some dinner?', 'I am going to the store to get some milk and bread.'];
   function ask3(no) {
     var s = teach.n >= 5; $('tt').textContent = s ? 'Now read this: “' + READ[teach.n - 5] + '”' : 'Say “Hey ' + name() + '”' + (teach.n ? ' again' : '');
-    $('th').textContent = (no ? (s ? 'I did not get all of it. Read it once more. ' : 'I did not get that. Say it once more, a bit louder. ') : teach.n === 2 ? 'Good. Now step back a few steps. ' : teach.n === 3 || teach.n === 4 ? 'Good. Now from across the room, in your normal voice. ' : teach.n ? 'Good. ' : 'Wait for the count to change before saying it again. ') + (s ? teach.n - 4 + ' of 3' : teach.n + ' of 5');
+    $('th').textContent = (no ? (no === 'loud' ? 'Something else is talking or playing. Turn it off for a minute, then say it again. ' : no === 'odd' ? 'That sounded different from before. Say it once more. ' : no === 'soft' ? 'That was too soft next to the other sounds here. Come closer' + (teach.no > 1 ? ', or turn the fan off for a minute' : '') + '. ' : s ? 'I did not get all of it. Read it once more. ' : 'I only got a part of it. Say it once more. ') : teach.n === 2 ? 'Good. Now step back a few steps. ' : teach.n === 3 || teach.n === 4 ? 'Good. Now from across the room, in your normal voice. ' : teach.n ? 'Good. ' : 'Wait for the count to change before saying it again. ') + (s ? teach.n - 4 + ' of 3' : teach.n + ' of 5');
   }
   function begin() { $('agent').hidden = false; $('agform').hidden = true; $('teach').hidden = false; $('tskip').hidden = false; teach = { n: 0 }; ask3(); if (!PAD.mic) waitName(true); if (PAD.mute) { mute(false); PAD.send({ act: 'mute', on: false }); } PAD.send({ act: 'teach', step: 'name' }); }
-  function got(ok, talk) {
-    if (!teach || talk !== teach.n >= 5) return; if (!ok) return ask3(true);
+  function got(ok, talk, why) {
+    if (!teach || talk !== teach.n >= 5) return; if (!ok) { teach.no = (teach.no || 0) + 1; return ask3(why || true); } teach.no = 0;
     if (++teach.n === 5) PAD.send({ act: 'teach', step: 'talk' }); if (teach.n < 8) return ask3();
     $('tt').textContent = 'Learning your voice…'; $('th').textContent = 'This can take up to a minute.'; $('tskip').hidden = true; PAD.send({ act: 'teach', step: 'learn' });
   }
