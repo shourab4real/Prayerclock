@@ -21,7 +21,7 @@ async function step() {
   if (!on || !video) return; var a = performance.now(), near = false;
   if (video.videoWidth !== W || video.videoHeight !== H) fresh(video.videoWidth, video.videoHeight);
   try { near = await look(video, a); } catch (e) {}
-  clearTimeout(timer); timer = setTimeout(step, Math.max(12, (near ? 55 : 95) - (performance.now() - a)));
+  clearTimeout(timer); timer = setTimeout(step, Math.max(near ? 12 : (performance.now() - a) * .8, (near ? 55 : 95) - (performance.now() - a)));
 }
 function stop() { on = false; clearTimeout(timer); if (stream) stream.getTracks().forEach(function (t) { t.stop(); }); stream = null; if (video) { video.srcObject = null; video = null; } helper.postMessage({ end: performance.now() + 5000 }); }
 </script>
