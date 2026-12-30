@@ -570,6 +570,11 @@ public class MainActivity extends Activity {
       case "out": music.out(); break;
       case "speakers": if (m.optBoolean("ask") && !speakers.may()) requestPermissions(Speakers.needs(), 7); else speakers.show(); break;
       case "again": speakers.again(); break;
+      case "volume": {
+        android.media.AudioManager s = getSystemService(android.media.AudioManager.class);
+        run("window.Music&&Music.volume(" + s.getStreamVolume(android.media.AudioManager.STREAM_MUSIC) / (float) Math.max(1, s.getStreamMaxVolume(android.media.AudioManager.STREAM_MUSIC)) + ")");
+        break;
+      }
       case "wake": speakers.wake(); break;
       case "rest": speakers.rest(); break;
       case "find": speakers.find(); break;

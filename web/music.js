@@ -58,7 +58,7 @@ var Music = (function () {
       /* what was added on YouTube shows up by itself */
       tick = setInterval(function () { if (!document.hidden && S.in) { send({ do: 'look' }); if (list(seen) && !list(seen).link) send({ do: 'songs', id: seen }); } }, 300000);
     } else { setup = false; send({ do: 'door', on: false }); send({ do: 'quiet' }); }
-    send({ do: 'bars', on: v_ }); paint(); if (v_) { bars_(); setTimeout(place, 60); }
+    send({ do: 'bars', on: v_ }); if (v_) askLoud(); paint(); if (v_) { bars_(); setTimeout(place, 60); }
   }
   function open_(id, quiet) {
     seen = id; var p = list(id); if (!p) return; if (p.link && !L[id]) { if (!quiet) start(id); return paint(); }
@@ -134,6 +134,14 @@ var Music = (function () {
     env.set(d, v_, function (e) { if (e) goal = 0; else if (v_) { send({ do: 'wake' }); setTimeout(paint, 76000); } else send({ do: 'rest' }); paint(); if (done) done(e); }); paint();
   }
   $('msw').onclick = function () { var d = amp(); if (!d || d.busy) return; if (d.off) return env.say(d.name + ' is offline.'); sound(!d.on); };
+  /* --- how loud: the tablet's own music volume, so it also works on a Bluetooth speaker --- */
+  var loudAt = 0, dragging = false;
+  function level(x) { x = Math.max(0, Math.min(1, x)); $('mvol').querySelector('i').style.width = x * 100 + '%'; $('mvol').setAttribute('aria-valuenow', Math.round(x * 100)); return x; }
+  function slide(e) { var r = $('mvol').querySelector('div').getBoundingClientRect(), x = level((e.clientX - r.left) / r.width); loudAt = Date.now(); if (slide.was !== Math.round(x * 50)) { slide.was = Math.round(x * 50); PAD.send({ act: 'volume', v: x }); } }
+  $('mvol').addEventListener('pointerdown', function (e) { dragging = true; slide.was = -1; try { $('mvol').setPointerCapture(e.pointerId); } catch (x) {} slide(e); });
+  $('mvol').addEventListener('pointermove', function (e) { if (dragging) slide(e); });
+  ['pointerup', 'pointercancel'].forEach(function (k) { $('mvol').addEventListener(k, function () { dragging = false; }); });
+  function askLoud() { if (on && !document.hidden) send({ do: 'volume' }); } setInterval(askLoud, 2000);
   /* --- speakers --- */
   function speakers(n) { SP = n; paint(); }
   function speakers_() {
@@ -167,7 +175,7 @@ var Music = (function () {
     if (m.do === 'open') { env.shut(); show(true); return 'Here is your music.'; } if (m.do === 'none') return 'I do not see that playlist. You have ' + S.lists.slice(0, 6).map(function (x) { return x.n; }).join(', ') + '.';
     if (m.shuffle) shuffle = true; start(m.m.list, m.m.i); return 'Playing ' + (m.m.i === undefined ? list(m.m.list).n : L[m.m.list][m.m.i].n) + '.';
   }
-  return { start: function (e) { env = e; paint(); }, open: function () { show(true); }, close: function () { if (side) { side = ''; send({ do: 'quiet' }); return paint(); } if (setup && any()) { setup = false; send({ do: 'door', on: false }); return paint(); } show(false); }, sent: sent, switched: function () { if (on) power(); }, noSound: function (k) { goal = 0; paint(); env.say(k ? 'The sound system is on, but it did not connect. Tap the speaker button and pick it.' : 'Tap the speaker button and pick your sound system once. After that it connects by itself.'); }, state: state, songs: songs, now: now_, bars: bars, speakers: speakers, speakerNo: function (n) { no_ = n; paint(); },
+  return { start: function (e) { env = e; paint(); }, open: function () { show(true); }, close: function () { if (side) { side = ''; send({ do: 'quiet' }); return paint(); } if (setup && any()) { setup = false; send({ do: 'door', on: false }); return paint(); } show(false); }, volume: function (x) { if (!dragging && Date.now() - loudAt > 1500) level(x); }, sent: sent, switched: function () { if (on) power(); }, noSound: function (k) { goal = 0; paint(); env.say(k ? 'The sound system is on, but it did not connect. Tap the speaker button and pick it.' : 'Tap the speaker button and pick your sound system once. After that it connects by itself.'); }, state: state, songs: songs, now: now_, bars: bars, speakers: speakers, speakerNo: function (n) { no_ = n; paint(); },
     place: function () { place.was = ''; place(); }, width: function () { return docked ? 216 : 0; }, stay: function () { return on && (playing() || B.classList.contains('mset')); }, showing: function () { return on; }, dark: function () { if (on) { side = ''; show(false); } }, any: any, names: function () { return S.lists.map(function (x) { return x.n; }); }, meant: meant, act: act,
     row: function () { return ['Music from YouTube', S.ended ? 'Log in again' : S.in ? S.lists.length + ' playlists' : 'Log in', function () { env.shut(); show(true); }]; }, rowBass: function () { return noBass ? [['Bass bars', 'This tablet does not share its sound', function () {}]] : []; } };
 })();
