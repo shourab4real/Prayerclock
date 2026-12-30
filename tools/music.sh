@@ -1,5 +1,6 @@
 # Music, against a pretend Google and YouTube: the phone's page, the login, the lists, what plays, what stops it, and the speakers.
 python3 tools/music.py 8044 > $O/music.txt 2>&1 & sleep 1; at() { curl -s "http://127.0.0.1:8044/$1"; echo; }
+SET=$(python3 -c "import sys,json,base64;d=json.loads(base64.b64decode(sys.argv[1]));d['_link']=base64.b64encode(bytes(range(32))).decode();print(base64.b64encode(json.dumps(d).encode()).decode())" "$SET")
 begin() { adb shell am force-stop home.prayerclock; sleep 1; adb shell am start -W -n home.prayerclock/.MainActivity "$@" --es from http://10.0.2.2:8000/ --es music http://10.0.2.2:8044; sleep 14
 js '["state","songs","now","sent","speakers","speakerNo","hand"].forEach(function(k){var f=Music[k];Music[k]=function(){console.log("MUSIC "+k+" "+JSON.stringify([].slice.call(arguments)).slice(0,300));return f.apply(null,arguments)}});var bn=0,bf=Music.bars;Music.bars=function(t){if(bn++%40==0||t===null)console.log("BARS "+t);bf(t)};1'; }
 adb shell pm grant home.prayerclock android.permission.RECORD_AUDIO; adb forward tcp:47914 tcp:47814
@@ -26,6 +27,15 @@ js 'Music.act({do:"resume"});1' 3; js 'console.log("MARK Quran");PAD.send({act:"
 at "set?x=1"; SH=$(grep -o '/play/[A-Za-z0-9_-]*' $O/phone.html | head -1); js 'console.log("MARK from the phone");1' 1
 note "share: $(curl -s "$P$SH?v=https://youtu.be/dQw4w9WgXcQ?si=abc&t=42") / $(curl -s "$P$SH?v=https://example.com/watch?v=dQw4w9WgXcQ") / $(curl -s "$P/play/wrong?v=https://youtu.be/dQw4w9WgXcQ" | tail -c 60)"; sleep 5; shot m11
 js 'console.log("MARK speakers");Music.open();document.querySelector("[data-k=sp]").click();1' 4; shot m12; adb shell pm grant home.prayerclock android.permission.BLUETOOTH_CONNECT; adb shell pm grant home.prayerclock android.permission.BLUETOOTH_SCAN; adb shell input keyevent 4; sleep 2; js 'PAD.send({act:"music",do:"speakers"});PAD.send({act:"music",do:"find"});1' 5; shot m13
+# Tablet 2, the real app beside this one, joined by the locked line
+T2=home.prayerclock.two; adb install -r out-debug/PrayerClock-Tablet2.apk; for p in CAMERA RECORD_AUDIO; do adb shell pm grant $T2 android.permission.$p; done; adb logcat -v time Tablet2:V '*:S' > $O/two.txt & sleep 1
+S5=$(python3 -c "
+import json,base64
+print(base64.b64encode(json.dumps({'kasa':json.dumps({'id':'i','token':'T','list':[]}),'_link':base64.b64encode(bytes(range(32))).decode()}).encode()).decode())")
+js 'console.log("MARK Tablet 2");Music.act({do:"resume"});Nav.home();1' 4; adb shell am start -W -n $T2/.MainActivity --es set "$S5" --es from http://10.0.2.2:8000/ --es one 127.0.0.1; sleep 60; shot t1
+sg() { adb shell "am start -n $T2/.MainActivity --es sign '$1'" > /dev/null; sleep ${2:-1}; }
+sg '{"e":"ring","on":true}' 2; for i in 1 2 3 4 5; do sg '{"e":"turn","by":0.4}'; done; sleep 2; shot t2; sg '{"e":"ring","on":false}' 2; sg '{"e":"palm"}' 3; shot t3; sg '{"e":"palm"}' 3; sg '{"e":"swipe","right":true}' 4
+grep -E "hands|link|sign|E/" $O/two.txt | cut -c1-200 >> $O/results.txt; adb shell am force-stop $T2; js 'console.log("volume now "+document.getElementById("mvol").getAttribute("aria-valuenow"));1' 2
 js 'console.log("MARK off");Music.act({do:"stop"});1' 3; at "set?mode=ended"; begin; js 'console.log("MARK login ran out");Music.open();1' 6; shot m14; sleep 8; shot m15; js 'console.log("MARK log out");PAD.send({act:"music",do:"out"});1' 4; at "set?x=2" >> $O/results.txt
 grep -E "MUSIC|BARS|MARK|TILE|key in|js \"|bars|music" "$L" | cut -c1-420 >> $O/results.txt; cat $O/music.txt | sort | uniq -c | sort -rn | head -40 >> $O/results.txt
 sleep 3; adb shell dumpsys media.camera | grep -iE 'Active Camera|home.prayer' | head -4 | sed 's/^/HANDS after /' >> $O/results.txt

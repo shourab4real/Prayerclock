@@ -1,10 +1,10 @@
 <!doctype html><meta charset="utf-8"><script>
 /* Watches the front camera for the owner's hand while music is on. The picture stays in this page and its helper (look.js): it is not kept and not sent. */
-var W = 1280, H = 720, stream = null, video = null, on = false, timer = 0, sent = 0, helper = new Worker('look.js'), then = null;
+var W = 1280, H = 720, stream = null, video = null, on = false, timer = 0, fine = 0, pos = -1, sent = 0, helper = new Worker('look.js'), then = null;
 function say(o) { try { Clock.sign(JSON.stringify(o)); } catch (e) { if (window.said) said(o); } }
 helper.onmessage = function (e) { if (e.data.say) { say(e.data.say); return; } var f = then; then = null; if (f) f(e.data.near); };
 helper.onerror = function (e) { say({ e: 'bad', why: String(e.message).slice(0, 160) }); };
-function ask(m, tr) { return new Promise(function (r) { then = r; helper.postMessage(m, tr || []); }); }
+function ask(m, tr) { return new Promise(function (r) { then = r; sent = performance.now(); helper.postMessage(m, tr || []); }); }
 function ready() { return ask({ get: 1 }); }
 function fresh(w, h) { W = w; H = h; helper.postMessage({ fresh: [w, h] }); }
 async function look(src, t) { var b = await createImageBitmap(src); return ask({ pic: b, t: t }, [b]); }
@@ -14,7 +14,7 @@ async function start() {
     var s = stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: 'user', width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 24, max: 30 } } });
     if (!on) { s.getTracks().forEach(function (t) { t.stop(); }); return; }
     video = document.createElement('video'); video.muted = true; video.playsInline = true; video.srcObject = s; await video.play(); if (!on) return stop();
-    fresh(video.videoWidth, video.videoHeight); say({ e: 'on', w: W, h: H }); await ready(); step();
+    fresh(video.videoWidth, video.videoHeight); say({ e: 'on', w: W, h: H }); fine = performance.now() + 60000; await ready(); fine = performance.now(); step();
   } catch (e) { say({ e: 'no', why: String(e && e.name || e) }); stop(); }
 }
 async function step() {
@@ -23,5 +23,7 @@ async function step() {
   try { near = await look(video, a); } catch (e) {}
   clearTimeout(timer); timer = setTimeout(step, Math.max(near ? 12 : (performance.now() - a) * .8, (near ? 55 : 95) - (performance.now() - a)));
 }
+/* the camera sometimes stands still (another app had it, or the tablet was busy): start over */
+setInterval(function () { if (!on || !video) return; var a = performance.now(); if (video.currentTime !== pos) { pos = video.currentTime; if (!then || a - sent < 8000) fine = a; } if (a - fine > 5000) { fine = a; then = null; stop(); start(); } }, 1000);
 function stop() { on = false; clearTimeout(timer); if (stream) stream.getTracks().forEach(function (t) { t.stop(); }); stream = null; if (video) { video.srcObject = null; video = null; } helper.postMessage({ end: performance.now() + 5000 }); }
 </script>

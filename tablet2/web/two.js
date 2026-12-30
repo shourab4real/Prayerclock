@@ -288,7 +288,7 @@
     R.push(['Spots', 'Put in A to Z order', function () { var N = {}; Kasa.all().concat(Dreo.all()).forEach(function (d) { N[d.key] = d.name.toLowerCase(); }); spots.sort(function (a, b) { return (N[a] || '~') < (N[b] || '~') ? -1 : 1; }); keep('spots', spots); draw(); say('Your switches are in A to Z order.'); }]);
     if (Kasa.all().concat(Dreo.all()).filter(isLed).length > 1) R.push(['Both LEDs on one switch', cfg.apart ? 'No' : 'Yes', function () { cfg.apart = !cfg.apart; keep('two', cfg); known = null; draw(); }]);
     R.push(['TV']); TV.rows(esc).forEach(function (x) { R.push(x); });
-    R.push(['Voice']); Ears.rows(esc).forEach(function (x) { R.push(x); });
+    R.push(['Music on Tablet 1'], Signs2.row()); R.push(['Voice']); Ears.rows(esc).forEach(function (x) { R.push(x); });
     R.push(['Accounts']);
     R.push(Kasa.ready() ? ['Kasa', 'Sign out', out('Kasa', Kasa)] : ['Kasa', 'Sign in', function () { openLogin('kasa'); }], Dreo.ready() ? ['Dreo', 'Sign out', out('Dreo', Dreo)] : ['Dreo', 'Sign in', function () { openLogin('dreo'); }]);
     R.push(['Screen']);
@@ -320,6 +320,7 @@
   PAD.awake = function () { draw(); quick(true); };
   document.addEventListener('visibilitychange', function () { if (!document.hidden) PAD.awake(); });
   Ears.start({ say: say, look: function () { if (open) rows(); } });
+  Signs2.start();
   TV.start({ say: say, look: function () { draw(); if (open) rows(); } });
   draw(); light(); PAD.send({ act: 'ready' }); quick(true); setTimeout(keepUp, 4000);
 })();

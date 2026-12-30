@@ -10,11 +10,12 @@ SDK=${ANDROID_HOME:?}
 T=$(ls -d "$SDK"/build-tools/3[4-9]* | sort -V | tail -1)
 P=$(ls -d "$SDK"/platforms/android-3[5-9]* | sort -V | head -1)/android.jar
 WEB=${WEB_VERSION:-$(git rev-list --count HEAD -- .)}
-APP=${APP_VERSION:-$(git rev-list --count HEAD -- app build.sh)}
+APP=${APP_VERSION:-$(git rev-list --count HEAD -- app build.sh ../app/assets/hands)}
 W=$(mktemp -d)
 mkdir -p "$W"/{res,gen,cls,dex,assets}
 cp -r web "$W/assets/web"
 cp ../app/assets/ear.bin "$W/assets/"
+cp -r ../app/assets/hands "$W/assets/hands"
 echo "$WEB" > "$W/assets/web/version.txt"
 "$T/aapt2" compile --dir app/res -o "$W/res/r.zip"
 "$T/aapt2" link -I "$P" --manifest app/AndroidManifest.xml -A "$W/assets" \

@@ -251,7 +251,7 @@ public class MainActivity extends Activity {
     link = new Link(true, new Link.Safe() { public String get() { return store.hidden("link"); } public void put(String v) { store.put("_link", v); } }, new Link.Heard() {
       @Override public void got(JSONObject m) { ui.post(() -> { try { fromTwo(m); } catch (Exception e) { android.util.Log.w("PrayerClock", "from Tablet 2", e); } }); }
       @Override public void sound(byte[] b, double is, double need, boolean v) { voice.farSound(b, is, need, v); }
-      @Override public void state(String s, String code) { ui.post(() -> { run("PAD.two=" + q(s) + ";window.Voice&&Voice.two&&Voice.two(" + q(s) + "," + q(code) + ")"); if (s.equals("here")) voice.lendName(); if (s.equals("away")) voice.farGone(); }); }
+      @Override public void state(String s, String code) { ui.post(() -> { run("PAD.two=" + q(s) + ";window.Voice&&Voice.two&&Voice.two(" + q(s) + "," + q(code) + ")"); if (s.equals("here")) voice.lendName(); if (s.equals("away")) voice.farGone(); run("window.Music&&Music.hand({e:'" + (s.equals("here") ? "hello" : "gone") + "'},2)"); }); }
     });
     voice.link(link);
     link.start();
@@ -267,13 +267,19 @@ public class MainActivity extends Activity {
       default:
     }
   }
-  /** Only these four things may be asked from there. */
+  /** Only these few things may be asked from there. */
   private void fromTwo(JSONObject m) throws Exception {
     switch (m.optString("t")) {
       case "wake": voice.farWake(m.optBoolean("noisy")); break;
       case "setup": run("Voice.lend(" + m.optInt("id") + "," + q(m.optString("name")) + "," + q(m.optString("voice")) + "," + q(m.optString("said")) + ")"); break;
       case "do": run("Voice.lendDo(" + q(m.optString("id")) + "," + m.optJSONObject("args") + ")"); break;
       case "name": voice.lendName(); break;
+      case "hand": {
+        JSONObject s = m.getJSONObject("s");
+        String e = s.optString("e");
+        if (e.equals("ring") || e.equals("turn") && Math.abs(s.optDouble("by", 9)) < 1 || e.equals("palm") || e.equals("swipe")) run("window.Music&&Music.hand(" + s + ",2)");
+        break;
+      }
       default:
     }
   }
@@ -587,6 +593,7 @@ public class MainActivity extends Activity {
         run("window.Music&&Music.volume(" + s.getStreamVolume(android.media.AudioManager.STREAM_MUSIC) / (float) Math.max(1, s.getStreamMaxVolume(android.media.AudioManager.STREAM_MUSIC)) + ")");
         break;
       }
+      case "two": link.send(new JSONObject().put("t", "hands").put("on", m.optBoolean("on")).put("v", m.optDouble("v")).put("up", m.optBoolean("up")).put("p", m.optBoolean("p"))); break;
       case "hands":
         wantHands = m.optBoolean("on");
         if (wantHands && m.optBoolean("ask") && checkSelfPermission(android.Manifest.permission.CAMERA) != android.content.pm.PackageManager.PERMISSION_GRANTED) requestPermissions(new String[] {android.Manifest.permission.CAMERA}, 8);

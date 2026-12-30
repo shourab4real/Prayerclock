@@ -4,7 +4,7 @@ self.document = { createElement: function (k) { if (k === 'canvas') return new O
   body: { appendChild: function (x) { x.go && setTimeout(function () { x.go(); }, 0); } }, addEventListener: function () {}, removeEventListener: function () {}, getElementById: function () { return null; }, querySelector: function () { return null; } };
 importScripts('hands.js', 'signs.js');
 var W = 1280, H = 720, S = 720, C = 288, crop = new OffscreenCanvas(288, 288), g = crop.getContext('2d', { alpha: false }), small = new OffscreenCanvas(64, 36), s = small.getContext('2d', { alpha: false, willReadFrequently: true });
-var net = null, pts = null, back = null, heat = new Float32Array(64 * 36), at = null, way = null, lost = 0, n = 0, stats = { looks: 0, ms: 0, found: 0 };
+var net = null, pts = null, back = null, heat = new Float32Array(64 * 36), at = null, way = null, lost = 0, bored = 0, n = 0, stats = { looks: 0, ms: 0, found: 0 };
 function say(o) { postMessage({ say: o }); }
 var signs = Signs(say);
 async function ready() {
@@ -31,10 +31,10 @@ async function look(src, t) {
   /* lost in the middle of a circle: look around the same place, wider and wider, instead of starting over */
   else if (at && held && lost % 4 !== 3) z = { x: at.x, y: at.y, w: Math.min(S * 1.7, at.w * [1.5, 1, 2.2][lost % 4]) };
   else if (held && at) { var o = warm(1)[0]; z = { x: o ? o.x : at.x, y: o ? o.y : at.y, w: at.w * 1.3 }; }
-  else { at = null; var L = warm(3); if (!L.length) { signs.see(t, null); return; } var i = n++ % 6, q = L[(i % 3) % L.length]; z = { x: q.x, y: q.y, w: [330, 330, 330, 190, 190, 620][i] * S / 720 }; }
+  else { at = null; var L = warm(3); if (!L.length) { signs.see(t, null); return; } var i = n++ % 7, q = L[(i % 3) % L.length]; z = { x: q.x, y: q.y, w: [330, 330, 330, 190, 190, 620, 1000][i] * S / 720 }; }
   g.fillStyle = '#000'; g.fillRect(0, 0, C, C); g.imageSmoothingQuality = 'high'; g.drawImage(src, z.x - z.w / 2, z.y - z.w / 2, z.w, z.w, 0, 0, C, C);
   var a = performance.now(); await net.send({ image: crop }); if (!pts && held && lost < 3) await net.send({ image: crop }); /* it lets go first and searches the second time */ stats.looks++; stats.ms += performance.now() - a;
-  if (!pts) { lost++; signs.see(t, null); return; }
+  if (!pts) { lost++; if (lost > 40) bored = 0; signs.see(t, null); return; }
   stats.found++; lost = 0;
   /* as the owner sees it: left and right swapped, in the picture's short side */
   var h = pts.map(function (p) { return { x: (W - (z.x + (p.x - .5) * z.w)) / S, y: (z.y + (p.y - .5) * z.w) / S }; });
@@ -50,6 +50,8 @@ async function look(src, t) {
     if (!at || Math.abs(cx - at.x) > at.w * .2 || Math.abs(cy - at.y) > at.w * .2 || w > at.w * 1.5 || w < at.w * .6) at = { x: cx, y: cy, w: w };
   }
   signs.see(t, h);
+  /* a hand at rest must not keep the eye: after a second it looks around again, and stays only with a hand that means something */
+  if (!signs.dull(t)) bored = 0; else { if (!bored) bored = t; if (t - bored > 1000) at = null; }
 }
 onmessage = async function (e) {
   var m = e.data;

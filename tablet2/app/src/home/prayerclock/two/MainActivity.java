@@ -37,6 +37,8 @@ public class MainActivity extends Activity {
   private Tv tv;
   private Link link;
   private Listen listen;
+  private Hands hands;
+  private boolean wantHands, music, askedHands;
   private long owner; // the PIN was just typed: Settings may be used until then
   private boolean toldPinned, ready, front, checking, resting, typing;
   private int running, tries, calm;
@@ -58,13 +60,14 @@ public class MainActivity extends Activity {
     }, js -> ui.post(() -> run(js)));
     if (debug()) testing();
     link = new Link(false, new Link.Safe() { public String get() { return store.hidden("link"); } public void put(String v) { store.put("_link", v); } }, new Link.Heard() {
-      @Override public void got(JSONObject m) { ui.post(() -> { try { listen.got(m); } catch (Exception e) { android.util.Log.w(TAG, "from Tablet 1", e); } }); }
+      @Override public void got(JSONObject m) { ui.post(() -> { try { if (m.optString("t").equals("hands")) music(m); else listen.got(m); } catch (Exception e) { android.util.Log.w(TAG, "from Tablet 1", e); } }); }
       @Override public void sound(byte[] b, double is, double need, boolean v) { }
-      @Override public void state(String s, String c) { ui.post(() -> { run("window.Ears&&Ears.two(" + q(s) + "," + q(c) + ")"); listen.linked(s.equals("here")); }); }
+      @Override public void state(String s, String c) { ui.post(() -> { run("window.Ears&&Ears.two(" + q(s) + "," + q(c) + ")"); listen.linked(s.equals("here")); if (!s.equals("here") && music) { music = false; handsNow(); run("window.Signs2&&Signs2.gone()"); } }); }
     });
     listen = new Listen(this, this::run, link);
     link.start();
     root = new FrameLayout(this);
+    hands = new Hands(this, root, j -> { try { hand(new JSONObject(j)); } catch (Exception e) { /* not a sign */ } });
     root.setBackgroundColor(Color.BLACK);
     setContentView(root);
     /* make room for the keyboard */
@@ -112,7 +115,7 @@ public class MainActivity extends Activity {
       @Override public boolean onConsoleMessage(ConsoleMessage m) { android.util.Log.i(TAG, m.message() + " " + m.lineNumber()); return true; }
     });
     web.addJavascriptInterface(new Port(), "ClockPort");
-    root.addView(web, 0, new FrameLayout.LayoutParams(-1, -1));
+    root.addView(web, hands.there() ? 1 : 0, new FrameLayout.LayoutParams(-1, -1));
     try {
       File d = updater.screens();
       running = Integer.parseInt(d.getName());
@@ -147,6 +150,24 @@ public class MainActivity extends Activity {
     }
   }
 
+  // --- hands: this tablet's front camera watches too while Tablet 1 has music, and passes on what it sees ---
+
+  private boolean camera() { return checkSelfPermission(android.Manifest.permission.CAMERA) == android.content.pm.PackageManager.PERMISSION_GRANTED; }
+  private void handsNow() { if (hands != null) hands.watch(wantHands && music && front && camera()); }
+  private void music(JSONObject m) {
+    boolean was = music;
+    music = m.optBoolean("on");
+    if (music && !was && wantHands && front && !camera() && !askedHands) { askedHands = true; requestPermissions(new String[] {android.Manifest.permission.CAMERA}, 8); }
+    handsNow();
+    run("window.Signs2&&Signs2.is(" + m + ")");
+  }
+  private void hand(JSONObject o) throws Exception {
+    String e = o.optString("e");
+    if (e.equals("ring") || e.equals("turn") || e.equals("palm") || e.equals("swipe")) { link.send(new JSONObject().put("t", "hand").put("s", o)); if (!e.equals("turn")) { touched = System.currentTimeMillis(); rest(false); } }
+    else android.util.Log.i(TAG, "hands " + o);
+    run("window.Signs2&&Signs2.saw(" + o + ")");
+  }
+
   private void handle(String act, JSONObject m) throws Exception {
     switch (act) {
       case "ready": { ready = true; battery = ""; int v = running; work.execute(() -> updater.worked(v)); break; }
@@ -154,6 +175,11 @@ public class MainActivity extends Activity {
       case "code": code(m); break;
       case "tv": tv.ask(m); break;
       case "ears": ears(m); break;
+      case "hands":
+        wantHands = m.optBoolean("on");
+        if (wantHands && m.optBoolean("ask") && !camera()) requestPermissions(new String[] {android.Manifest.permission.CAMERA}, 8);
+        handsNow();
+        break;
       case "ownerDone": owner = 0; break;
       case "light": light = m.isNull("v") ? -1 : (float) Math.min(1, Math.max(.05, m.getDouble("v"))); restAfter = m.optLong("rest", 60_000); touched = System.currentTimeMillis(); rest(false); break;
       case "pin":
@@ -193,6 +219,7 @@ public class MainActivity extends Activity {
     }
   }
   @Override public void onRequestPermissionsResult(int code, String[] n, int[] r) {
+    if (code == 8) { if (!camera()) run("window.Signs2&&Signs2.saw({e:'no',why:'NotAllowedError'})"); handsNow(); return; }
     boolean ok = r.length > 0 && r[0] == android.content.pm.PackageManager.PERMISSION_GRANTED;
     listen.tend();
     run("window.Ears&&Ears.may(" + ok + "," + (code == 4) + ")");
@@ -311,6 +338,7 @@ public class MainActivity extends Activity {
   @Override protected void onNewIntent(Intent i) {
     super.onNewIntent(i);
     if (i.hasExtra("js") && web != null && debug()) web.evaluateJavascript(i.getStringExtra("js"), r -> android.util.Log.i(TAG, "js " + r));
+    if (i.hasExtra("sign") && debug()) try { hand(new JSONObject(i.getStringExtra("sign"))); } catch (Exception e) { android.util.Log.w(TAG, "sign", e); }
     if (!"installed".equals(i.getAction())) return;
     int st = i.getIntExtra(PackageInstaller.EXTRA_STATUS, 0);
     if (st == PackageInstaller.STATUS_PENDING_USER_ACTION) {
@@ -352,7 +380,7 @@ public class MainActivity extends Activity {
   }
   @Override protected void onStart() {
     super.onStart(); tv.front(true); listen.front(true);
-    front = true; touched = System.currentTimeMillis(); battery = "";
+    front = true; handsNow(); touched = System.currentTimeMillis(); battery = "";
     rest(false);
     registerReceiver(power, new android.content.IntentFilter(Intent.ACTION_BATTERY_CHANGED));
     if (web != null) web.onResume();
@@ -360,8 +388,8 @@ public class MainActivity extends Activity {
     ui.removeCallbacks(every); ui.postDelayed(every, 5000);
     ui.removeCallbacks(watchPin); ui.postDelayed(watchPin, 800);
   }
-  @Override protected void onStop() { super.onStop(); tv.front(false); listen.front(false); front = false; try { unregisterReceiver(power); } catch (Exception e) { /* was not on */ } owner = 0; store.flush(); if (web != null) web.onPause(); }
+  @Override protected void onStop() { super.onStop(); tv.front(false); listen.front(false); front = false; handsNow(); try { unregisterReceiver(power); } catch (Exception e) { /* was not on */ } owner = 0; store.flush(); if (web != null) web.onPause(); }
   @Override protected void onResume() { super.onResume(); allowed(); }
-  @Override protected void onDestroy() { super.onDestroy(); if (web != null) { web.destroy(); web = null; } }
+  @Override protected void onDestroy() { super.onDestroy(); if (hands != null) hands.end(); if (web != null) { web.destroy(); web = null; } }
   @Override @SuppressWarnings("deprecation") public void onBackPressed() { run("window.PAD&&PAD.back&&PAD.back()"); }
 }
