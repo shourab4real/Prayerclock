@@ -134,11 +134,29 @@ var Music = (function () {
   $('mseek').addEventListener('pointerup', function () { if (part >= 0) { var t = part * long(); part = -1; to(t); } });
   $('mseek').addEventListener('pointercancel', function () { part = -1; where(); });
   /* --- the bass: the real sound, in the middle the lowest --- */
+  var top_ = .5, caps = [], fall = [], beat = 0;
   function bars_() {
-    raf = 0; if (!on) return; var c = $('mbass'), W = c.width = c.clientWidth, H = c.height = c.clientHeight, g = c.getContext('2d'), N = 64, w = W / N, f = g.createLinearGradient(0, 0, 0, H);
-    f.addColorStop(0, '#6b320d'); f.addColorStop(.45, '#401d08'); f.addColorStop(1, '#241005'); g.fillStyle = f; var moving = false;
-    for (var k = 0; k < 32; k++) { var goal = playing() ? bass[k] || 0 : 0, h = shown[k] || 0; h += (goal - h) * (goal > h ? .55 : .16); if (h < .004) h = 0; shown[k] = h; if (h) moving = true; var e = ((shown[k - 1] || h) + 2 * h + (shown[k + 1] || h)) / 4, y = Math.max(12, Math.min(1, Math.pow(e, 1.7) * (.92 + .5 * k / 32)) * H * .97); [31 - k, 32 + k].forEach(function (i) { g.beginPath(); g.roundRect(i * w + w * .22, H - y, w * .56, y + 20, w * .2); g.fill(); }); }
-    if (moving || playing() && !noBass) raf = requestAnimationFrame(bars_);
+    raf = 0; if (!on) return; var c = $('mbass'), W = c.clientWidth, H = c.clientHeight, g = c.getContext('2d'), M = 24, w = W / (2 * M), live = playing(), moving = false, k, v = [];
+    if (c.width !== W || c.height !== H) { c.width = W; c.height = H; } g.clearRect(0, 0, W, H);
+    /* 24 out of the 32 parts, evened out with their neighbors; quiet songs reach as high as loud ones */
+    for (k = 0; k < M; k++) { var q = k * 31 / (M - 1), a = Math.floor(q), x = (bass[a] || 0) * (1 - q + a) + (bass[a + 1] || 0) * (q - a); v[k] = live ? x * (1 + .55 * k / M) : 0; }
+    var m = Math.max.apply(null, v); top_ = Math.max(.3, m > top_ ? top_ + (m - top_) * .4 : top_ - (top_ - m) * .004);
+    var low_ = live ? Math.min(1, ((bass[1] || 0) + (bass[2] || 0) + (bass[3] || 0)) / 3 / top_) : 0; beat += (low_ * low_ * low_ - beat) * (low_ * low_ * low_ > beat ? .5 : .12);
+    if (beat > .01) { var r = g.createRadialGradient(W / 2, H, 0, W / 2, H, W * .62); r.addColorStop(0, 'rgba(255,120,24,' + .34 * beat + ')'); r.addColorStop(.5, 'rgba(190,70,10,' + .15 * beat + ')'); r.addColorStop(1, 'rgba(120,40,4,0)'); g.fillStyle = r; g.fillRect(0, 0, W, H); moving = true; }
+    for (k = 0; k < M; k++) {
+      var e = 0, n = 0; for (var z = -2; z <= 2; z++) if (v[k + z] !== undefined) { e += v[k + z] * (3 - Math.abs(z)); n += 3 - Math.abs(z); }
+      var goal_ = Math.pow(Math.min(1, e / n / top_), 1.7), h = shown[k] || 0, o = caps[k] || 0, u = fall[k] || 0;
+      shown[k] = h += (goal_ - h) * (goal_ > h ? .5 : .14); caps[k] = o += (h - o) * (h > o ? .3 : .06); fall[k] = u += (h - u) * (h > u ? .14 : .03); if (h + o + u > .008) moving = true; else shown[k] = caps[k] = fall[k] = 0;
+    }
+    /* three soft waves, one behind the other: the last ones sink more slowly */
+    if (moving) [[fall, 1, 'rgba(120,48,8,.5)', 0], [caps, .93, 'rgba(176,78,14,.5)', 0], [shown, .84, 'rgba(236,122,30,.55)', 1]].forEach(function (A) {
+      var P = [], N = 2 * M, y = function (a) { return H - 6 - a * H * .93 * A[1]; }; for (var i = 0; i < N; i++) P.push([(i + .5) * W / N, y(A[0][i < M ? M - 1 - i : i - M])]); P.unshift([0, P[0][1]]); P.push([W, P[N][1]]);
+      function line() { g.moveTo(0, P[0][1]); for (var i = 1; i < P.length - 1; i++) g.quadraticCurveTo(P[i][0], P[i][1], (P[i][0] + P[i + 1][0]) / 2, (P[i][1] + P[i + 1][1]) / 2); g.lineTo(W, P[P.length - 1][1]); }
+      var f = g.createLinearGradient(0, H * .06, 0, H); f.addColorStop(0, A[2]); f.addColorStop(.55, A[2].replace(/[\d.]+\)$/, '.26)')); f.addColorStop(1, A[2].replace(/[\d.]+\)$/, '.1)'));
+      g.beginPath(); line(); g.lineTo(W, H); g.lineTo(0, H); g.closePath(); g.fillStyle = f; g.fill();
+      if (A[3]) { g.beginPath(); line(); g.lineJoin = 'round'; g.strokeStyle = 'rgba(255,140,40,.13)'; g.lineWidth = 22; g.stroke(); g.strokeStyle = 'rgba(255,160,56,.2)'; g.lineWidth = 11; g.stroke(); g.strokeStyle = 'rgba(255,186,84,.5)'; g.lineWidth = 3; g.stroke(); }
+    });
+    if (moving || live && !noBass) raf = requestAnimationFrame(bars_);
   }
   function bars(t) { if (t === null) { noBass = true; bass = []; return; } noBass = false; for (var i = 0; i < 32; i++) bass[i] = (t.charCodeAt(i) - 97) / 25; if (!raf && on) raf = requestAnimationFrame(bars_); }
   /* --- the sound system: its switch goes on, then the tablet connects to it by itself --- */

@@ -25,7 +25,7 @@ final class Reader {
   private final ArrayDeque<String> line = new ArrayDeque<>();
   private WebView view;
   private String now; // "" is the list of playlists
-  private int count, same, turn, out;
+  private int count, same, turn, out, toldAt;
   private long began;
 
   Reader(Context at, FrameLayout root, Got got) { this.at = at; this.root = root; this.got = got; }
@@ -59,7 +59,7 @@ final class Reader {
       view.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
       root.addView(view, 0, new FrameLayout.LayoutParams(-1, -1)); // behind the clock's own page, which covers all of it
     }
-    count = same = out = 0;
+    count = same = out = toldAt = 0;
     began = System.currentTimeMillis();
     turn++;
     view.loadUrl(BASE + (now.isEmpty() ? "/feed/playlists" : "/playlist?list=" + now));
@@ -77,8 +77,8 @@ final class Reader {
         try { JSONObject o = new JSONObject(new JSONArray("[" + r + "]").getString(0)); l = o.getJSONArray("l"); in = o.getBoolean("in"); here = o.getBoolean("here"); } catch (Exception e) { /* the page is not there yet */ }
         long ms = System.currentTimeMillis() - began;
         if (here && !in && l.length() == 0) { if (++out > 4) { done(l, false); return; } }
-        if (l.length() > count) { boolean first = count == 0; count = l.length(); same = 0; if (first || count % 100 == 0) { got.got(now.isEmpty() ? null : now, l, true, false); if (mine != turn) return; } } else if (count > 0) same++;
-        if (count > 0 && same >= 5 || count >= 500 || ms > (count > 0 ? 45_000 : 25_000)) { android.util.Log.i("PrayerClock", "read " + (now.isEmpty() ? "playlists" : "songs") + " " + count + " in " + ms + " ms"); done(l, true); return; }
+        if (l.length() > count) { boolean first = count == 0; count = l.length(); same = 0; if (first || count - toldAt >= 200) { toldAt = count; got.got(now.isEmpty() ? null : now, l, true, false); if (mine != turn) return; } } else if (count > 0) same++;
+        if (count > 0 && same >= 5 || count >= 3000 || ms > (count > 0 ? 120_000 : 25_000)) { android.util.Log.i("PrayerClock", "read " + (now.isEmpty() ? "playlists" : "songs") + " " + count + " in " + ms + " ms"); done(l, true); return; }
         look(mine);
       });
     }, 600);
@@ -91,6 +91,6 @@ final class Reader {
       /* the largest box around a link that belongs to it alone */
       + "function box(a,k){var b=a;for(var i=0;i<12&&b.parentElement&&b.parentElement!==document.body;i++){var o=b.parentElement.querySelectorAll('a[href*=\"list=\"]'),x=false;for(var j=0;j<o.length&&!x;j++){var q=key(o[j]);if(q&&q!==k)x=true}if(x)break;b=b.parentElement}return b}"
       + "document.querySelectorAll('a[href*=\"list=\"]').forEach(function(a){var k=key(a);if(!k||a.closest('ytd-guide-renderer,ytd-mini-guide-renderer,tp-yt-app-drawer'))return;var e=M[k];if(!e){e=M[k]={k:k,a:a,n:'',i:+P(a).get('index')||0};L.push(e)}var h=a.closest(H)||a.querySelector(H);if(!e.n&&h)e.n=T(h)});"
-      + "var R=L.map(function(e){var b=box(e.a,e.k),t=T(b);if(!e.n)e.n=T(b.querySelector(H));var r={n:e.n};if(!W){r.id=e.k;var c=/([\\d,.]+)\\s*(videos?|songs?|episodes?|tracks?)\\b/i.exec(t);r.c=c?+c[1].replace(/\\D/g,''):0}else{r.v=e.k;var d=/(?:^|\\s)((?:\\d+:)?\\d{1,2}:\\d\\d)(?=\\s|$)/.exec(t);if(d)r.t=d[1].split(':').reduce(function(s,x){return s*60+ +x},0);var w=[].filter.call(b.querySelectorAll('a[href^=\"/@\"],a[href^=\"/channel/\"],a[href^=\"/user/\"]'),function(x){return T(x)})[0];r.a=T(w).replace(/ - Topic$/,'')}return r}).filter(function(r){return r.n&&!/^\\[?(Private|Deleted) video\\]?$/.test(r.n)});"
+      + "var K=window.__read=window.__read||{};var R=L.map(function(e){var o=K[W+e.k];if(o&&(!W||o.t||o.z>6))return o;var b=box(e.a,e.k),t=T(b);if(!e.n)e.n=T(b.querySelector(H));var r={n:e.n};if(!W){r.id=e.k;var c=/([\\d,.]+)\\s*(videos?|songs?|episodes?|tracks?)\\b/i.exec(t);r.c=c?+c[1].replace(/\\D/g,''):0}else{r.v=e.k;var d=/(?:^|\\s)((?:\\d+:)?\\d{1,2}:\\d\\d)(?=\\s|$)/.exec(t);if(d)r.t=d[1].split(':').reduce(function(s,x){return s*60+ +x},0);var w=[].filter.call(b.querySelectorAll('a[href^=\"/@\"],a[href^=\"/channel/\"],a[href^=\"/user/\"]'),function(x){return T(x)})[0];r.a=T(w).replace(/ - Topic$/,'')}r.z=(o?o.z:0)+1;K[W+e.k]=r;return r}).filter(function(r){return r.n&&!/^\\[?(Private|Deleted) video\\]?$/.test(r.n)});"
       + "scrollTo(0,document.documentElement.scrollHeight);var s=!!document.querySelector('a[href*=\"ServiceLogin\"]');return JSON.stringify({l:R,in:!s,here:document.readyState!=='loading'&&!!document.body&&document.body.innerText.length>40})})()";
 }
