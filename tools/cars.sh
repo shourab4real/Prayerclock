@@ -14,6 +14,7 @@ js 'console.log("key in page: "+/good|4321|MS|h\./.test(JSON.stringify(localStor
 js 'console.log("MARK by voice");1' 1; ask "lock the corvette"; ask "start the charger" 4; js 'Voice.hear(["yes"]);1' 9; shot c5-running
 js 'console.log("MARK unlock without a PIN");PAD.send({act:"car",car:"gm",do:"unlock"});PAD.send({act:"code",code:"9999",car:"gm"});1' 5
 js 'console.log("MARK unlock with it");1' 1; ask "unlock the charger" 3; shot c6-pin; js '"1357".split("").concat("OK").forEach(function(k){[].filter.call(document.querySelectorAll("#kp b"),function(b){return b.textContent==k})[0].click()});1' 8; shot c7-unlocked
+at "set?mode=rel"; js 'console.log("MARK other address");1' 1; ask "lock the corvette" 8; at "set?mode=none"; ask "lock the corvette" 8; js 'Cars.setup();1' 3; shot c7b; js 'kgsaid.textContent'; js 'carset.querySelector(".done").click();1' 1
 at "set?mode=refuse"; js 'console.log("MARK refused");1' 1; ask "start the corvette" 4; js 'Voice.hear(["yes"]);1' 9; shot c8-refused
 at "set?mode=silent"; js 'console.log("MARK silent");1' 1; ask "lock the charger" 16; at "set?mode=gone"
 begin; js 'console.log("MARK after a restart "+JSON.stringify(PAD.cars));1'; at "set?mode="; ask "lock both cars" 9; js 'console.log("MARK off");Cars.setup();kdout.click();kdout.click();1' 3; js 'JSON.stringify(PAD.cars)'; shot c9

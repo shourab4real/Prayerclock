@@ -52,6 +52,7 @@ var Cars = (function () {
     switch (how) {
       case 'ok': return n + { lock: ' is locked.', unlock: ' is unlocked.', start: ' is running.', stop: ' is off.' }[a];
       case 'late': return 'I sent it, but the ' + N[c] + ' did not answer. I am not sure ' + unsure + ', so please check the car.';
+      case 'sent': return maker + ' took the request, but cannot tell me how it went. Please check that ' + { lock: 'the ' + N[c] + ' is locked', unlock: 'the ' + N[c] + ' is unlocked', start: 'the ' + N[c] + ' started', stop: 'the ' + N[c] + ' stopped' }[a] + '.';
       case 'net': return 'I could not reach ' + maker + ', so the ' + N[c] + ' did not ' + did + '. Check the internet.';
       case 'down': return maker + ' had a problem just now. I am not sure ' + unsure + ', so please check the car.';
       case 'no': return n + ' did not ' + did + '.' + (why ? ' It said: ' + why.replace(/\.$/, '') + '.' : a === 'start' ? ' Check that the doors, the hood and the trunk are closed.' : a === 'lock' ? ' Check that every door is closed.' : '');
@@ -84,7 +85,7 @@ var Cars = (function () {
   /* --- signing in --- */
   function setup() { if (PAD.pinned && PAD.code) return Lock.ask(setup_); setup_(); }
   function setup_() { $('kn0').value = N.gm; $('kn1').value = N.dodge; $('kpass').value = $('kpin').value = $('kwhy').textContent = $('kgwhy').textContent = ''; hide(true); buttons(); $('carset').hidden = false; }
-  function buttons() { IDS.forEach(function (c) { var x = s(c), n = c === 'gm' ? 'Chevrolet' : 'Dodge'; $(c === 'gm' ? 'kgm' : 'kdodge').textContent = x.in ? 'Sign in again' : 'Sign in to ' + n; $(c === 'gm' ? 'kgout' : 'kdout').hidden = !x.in; }); }
+  function buttons() { IDS.forEach(function (c) { var x = s(c), n = c === 'gm' ? 'Chevrolet' : 'Dodge'; $(c === 'gm' ? 'kgm' : 'kdodge').textContent = x.in ? 'Sign in again' : 'Sign in to ' + n; $(c === 'gm' ? 'kgout' : 'kdout').hidden = !x.in; }); $('kgsaid').textContent = s('gm').said ? 'Chevrolet’s last answer: ' + s('gm').said : ''; }
   function hide(on) { $('kpass').type = $('kpin').type = on ? 'password' : 'text'; $('kshow').textContent = on ? 'Show what I type' : 'Hide what I type'; }
   function blur() { ['kn0', 'kn1', 'kmail', 'kpass', 'kpin'].forEach(function (i) { $(i).blur(); }); }
   function name_() { ['gm', 'dodge'].forEach(function (c, i) { var v = $('kn' + i).value.replace(/[^A-Za-z0-9' -]/g, '').trim(); if (v.length > 1) N[c] = v.slice(0, 20); }); keep(); }

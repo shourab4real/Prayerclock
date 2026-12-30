@@ -78,7 +78,8 @@ class H(BaseHTTPRequestHandler):
             if '/job-' in p: r = self.result(p.split('/')[-1]); return self.send({'requestId': '1', 'requestTime': 'x', 'status': 'IN_PROGRESS' if r == 'pending' else r, 'url': me + p, 'error': {'code': 'X', 'description': 'Vehicle hood is open'} if r == 'FAILURE' else None})
             if S['mode'] == 'plan': return self.send({}, 403)
             if S['v1'] and p.startswith('/veh/cmd/v3'): return self.send({'message': 'Bad Request'}, 400)
-            i = self.job('gm', p.split('/')[-2] if p.startswith('/veh') else p.split('/')[-1]); r = {'requestId': '1', 'requestTime': 'x', 'status': 'IN_PROGRESS', 'url': me + '/veh/cmd/requests/' + i}
+            i = self.job('gm', p.split('/')[-2] if p.startswith('/veh') else p.split('/')[-1]); r = {'requestId': '1', 'requestTime': 'x', 'status': 'IN_PROGRESS', 'url': {'rel': '/veh/cmd/requests/' + i, 'none': None, 'evil': 'https://evil.example/x', 'gone404': me + '/nothing'}.get(S['mode'], me + '/veh/cmd/requests/' + i)}
+            if S['mode'] == 'empty': return self.send(b'', 200)
             return self.send(r if p.startswith('/veh') else {'commandResponse': dict(r, status='inProgress')})
         print('?', self.command, self.path[:120], flush=True); self.send({}, 404)
 if __name__ == '__main__': ThreadingHTTPServer(('0.0.0.0', int(sys.argv[1])), H).serve_forever()

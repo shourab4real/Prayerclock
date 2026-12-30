@@ -73,7 +73,7 @@ final class Cars {
       for (String c : new String[] {"gm", "dodge"}) {
         JSONObject o = car(c);
         r.put(c, new JSONObject().put("in", o.has("vin")).put("ended", o.optBoolean("ended")).put("lock", o.optString("lock")).put("lockAt", o.optLong("lockAt")).put("told", o.optBoolean("told"))
-            .put("run", o.optBoolean("run")).put("runAt", o.optLong("runAt")).put("busy", busy.getOrDefault(c, "")));
+            .put("run", o.optBoolean("run")).put("runAt", o.optLong("runAt")).put("busy", busy.getOrDefault(c, "")).put("said", o.optString("said")));
       }
     } catch (Exception e) { /* not possible */ }
     return r;
@@ -467,31 +467,71 @@ final class Cars {
     String vin = car("gm").getString("vin"), c = what.equals("stop") ? "cancelStart" : what, body = what.equals("lock") ? "{\"lockDoorRequest\":{\"delay\":0}}" : what.equals("unlock") ? "{\"unlockDoorRequest\":{\"delay\":0}}" : "{}";
     boolean old = car("gm").optBoolean("v1");
     String now = GMAPI + "/veh/cmd/v3/" + c + "/" + vin, was = GMAPI + "/api/v1/account/vehicles/" + vin + "/commands/" + c;
-    Said s = post(old ? was : now, gmHeads(), body, null, true);
+    Said s;
+    try { s = post(old ? was : now, gmHeads(), body, null, true); } catch (No e) { said(what, null, e.getMessage()); throw e; }
     /* some cars know only the older way; a 400 means that nothing was sent to the car */
-    if (!old && s.status == 400) { Said o = post(was, gmHeads(), body, null, true); if (o.status < 300) { s = o; keep("gm", "v1", true); } }
+    if (!old && s.status == 400) { said(what, s, "new way"); Said o = post(was, gmHeads(), body, null, true); if (o.status < 300) { s = o; keep("gm", "v1", true); } }
     /* the key was too old and nothing was done: once more with a new one */
     if (s.status == 401) { gmToken = null; s = post(car("gm").optBoolean("v1") ? was : now, gmHeads(), body, null, true); }
+    said(what, s, "");
     if (s.status == 401) { gmToken = null; throw new No("ended", ""); }
     if (s.status == 403) throw new No("plan", "");
+    if (s.status == 429 || s.status >= 500) throw new No("down", "");
+    if (s.status >= 400) throw new No("no", why(s.json()));
+    /* Chevrolet took it. From here on trouble with asking how it went says nothing about the car. */
+    String at = "";
     for (long end = System.currentTimeMillis() + WAIT; ; ) {
-      if (s.status == 429 || s.status >= 500) throw new No("down", "");
-      if (s.status >= 400) throw new No("no", why(s.json()));
-      JSONObject r = s.json();
+      JSONObject r = s == null ? new JSONObject() : s.json();
       if (r.optJSONObject("commandResponse") != null) r = r.getJSONObject("commandResponse");
-      String st = r.optString("status"), at = r.optString("url");
+      String st = r.optString("status");
       if (done(st)) return;
       if (bad(st)) throw new No("no", why(r));
-      if (st.isEmpty() || !ours(at)) throw new No("late", "");
-      do {
-        if (System.currentTimeMillis() > end) throw new No("late", "");
-        rest();
-        try { s = ask("GET", at, gmHeads(), null, null, false); } catch (No e) { s = null; }
-      } while (s == null || s.status == 429 || s.status >= 500);
+      String next = r.isNull("url") ? null : place(r.optString("url"));
+      if (next != null) at = next;
+      if (at.isEmpty()) throw new No("sent", "");
+      if (System.currentTimeMillis() > end) throw new No("late", "");
+      rest();
+      try { s = ask("GET", at, gmHeads(), null, null, false); said(what, s, "asking how it went"); if (s.status >= 400 && s.status < 500 && s.status != 429 && s.status != 401) throw new No("sent", ""); if (s.status >= 400) { if (s.status == 401) gmToken = null; s = null; } }
+      catch (No e) { if (e.kind.equals("sent")) throw e; s = null; }
     }
   }
-  /** The key to the car goes only to Chevrolet. */
-  static boolean ours(String url) { try { URL u = new URL(url), g = new URL(GMAPI); return u.getProtocol().equals(g.getProtocol()) && u.getPort() == g.getPort() && (u.getHost().equals(g.getHost()) || g.getHost().endsWith("gm.com") && u.getHost().endsWith(".gm.com")); } catch (Exception e) { return false; } }
+  /** Where to ask how it went, however Chevrolet writes the address: whole, without https, or only its end. Null when it is not Chevrolet's: the key to the car goes nowhere else. */
+  static String place(String url) {
+    try {
+      String u = url.trim();
+      if (u.isEmpty()) return null;
+      if (u.startsWith("//")) u = "https:" + u;
+      else if (u.matches("[A-Za-z0-9.-]+\\.gm\\.com(:443)?/.*")) u = "https://" + u;
+      if (GMAPI.startsWith("https:") && u.startsWith("http://")) u = "https://" + u.substring(7).replaceFirst("^([^/:]+):80(?=/)", "$1");
+      u = new URL(new URL(GMAPI + "/"), u).toString();
+      return ours(u) ? u : null;
+    } catch (Exception e) { return null; }
+  }
+  static boolean ours(String url) {
+    try {
+      URL u = new URL(url), g = new URL(GMAPI);
+      int a = u.getPort() < 0 ? u.getDefaultPort() : u.getPort(), b = g.getPort() < 0 ? g.getDefaultPort() : g.getPort();
+      return u.getUserInfo() == null && u.getProtocol().equals(g.getProtocol()) && a == b && (u.getHost().equals(g.getHost()) || g.getHost().endsWith("gm.com") && u.getHost().endsWith(".gm.com"));
+    } catch (Exception e) { return false; }
+  }
+  /** The shape of Chevrolet's last answer, for Settings, so that a photo of it helps when something fails. No car number, no key, no names. */
+  private void said(String what, Said s, String how) {
+    StringBuilder b = new StringBuilder(what).append(how == null || how.isEmpty() ? "" : ", " + how).append(": ");
+    if (s == null) b.append("the line broke"); else { b.append(s.status).append(' '); shape(b, s.json(), 0); if (s.json().length() == 0) b.append(s.text.length()).append(" letters"); }
+    keep("gm", "said", b.length() > 420 ? b.substring(0, 420) : b.toString());
+  }
+  static void shape(StringBuilder b, JSONObject o, int deep) {
+    for (Iterator<String> i = o.keys(); i.hasNext(); ) {
+      String k = i.next();
+      Object v = o.opt(k);
+      b.append(hide(k)).append('=');
+      if (v instanceof JSONObject && deep < 2) { b.append('('); shape(b, (JSONObject) v, deep + 1); b.append(") "); }
+      else if (v instanceof JSONObject || v instanceof JSONArray) b.append("… ");
+      else if (k.toLowerCase(Locale.ROOT).matches(".*(status|url|code|type|message|description|error).*")) b.append(hide(String.valueOf(v))).append(' ');
+      else b.append(o.isNull(k) ? "null " : "… ");
+    }
+  }
+  private static String hide(String s) { s = s.replaceAll("[A-Za-z0-9_-]*[0-9][A-Za-z0-9_-]{6,}|[A-Za-z0-9_-]{6,}[0-9][A-Za-z0-9_-]*", "#").replaceAll("\\S+@\\S+", "#"); return s.length() > 130 ? s.substring(0, 130) : s; }
   private static String why(JSONObject r) {
     JSONObject e = r.optJSONObject("error");
     if (e == null && r.optJSONObject("body") != null) e = r.optJSONObject("body").optJSONObject("error");
