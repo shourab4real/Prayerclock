@@ -37,7 +37,7 @@ final class Link {
   private volatile long open; // until then Tablet 1 may be introduced
   private volatile Meeting meeting;
   private volatile String now = "";
-  private volatile boolean meet;
+  private volatile boolean meet, joined;
 
   Link(boolean one, Safe safe, Heard heard) { this.one = one; this.safe = safe; this.heard = heard; }
   void start() {
@@ -127,7 +127,8 @@ final class Link {
           c.setSoTimeout(6000);
           if (m) meetOne(c); else hello(c);
           fails = 0;
-        } catch (Exception e) { if (m) state("failed", "" + e.getMessage()); if (++fails > 1) at = null; }
+        } catch (Exception e) { if (m) state("failed", "" + e.getMessage()); if (joined) fails = 0; if (++fails > 1) at = null; }
+        joined = false;
       }
       synchronized (this) { if (!meet) try { wait(key() == null ? 600_000 : Math.min(20_000, 1500L * (fails + 1))); } catch (InterruptedException e) { return; } }
     }
@@ -228,7 +229,7 @@ final class Link {
       while (!over) {
         byte[] m = w.read(); // only the other tablet can lock something that opens here
         if (m == null) return;
-        if (!in) { in = true; c.setSoTimeout(25_000); Wire was = wire; wire = w; if (was != null) was.close(); log("together"); state("here", ""); }
+        if (!in) { in = true; c.setSoTimeout(25_000); Wire was = wire; wire = w; if (was != null) was.close(); joined = true; log("together"); state("here", ""); }
         if (m.length == 0 || m[0] == 2) continue;
         if (m[0] == 0) heard.got(new JSONObject(new String(m, 1, m.length - 1, StandardCharsets.UTF_8)));
         else if (m[0] == 1 && m.length > 10) { ByteBuffer b = ByteBuffer.wrap(m); b.get(); double is = b.getFloat(), need = b.getFloat(); boolean v = b.get() != 0; heard.sound(Arrays.copyOfRange(m, 10, m.length), is, need, v); }

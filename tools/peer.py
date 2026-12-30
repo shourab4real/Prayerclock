@@ -30,7 +30,13 @@ SET={"generationConfig":{"responseModalities":["AUDIO"],"speechConfig":{"voiceCo
 def one(c):
     m=rd(c)
     if 'hi' not in m:log('asked to meet');return
-    n1=os.urandom(16);line(c,hi=base64.b64encode(n1).decode());w=W(c,True,n1,base64.b64decode(m['hi']));w.send(b'\2');w.say(t='name');log('together');snd=0
+    n1=os.urandom(16);line(c,hi=base64.b64encode(n1).decode());w=W(c,True,n1,base64.b64decode(m['hi']));w.send(b'\2');w.say(t='name');log('together')
+    def ping():
+        while 1:
+            time.sleep(8)
+            try:w.send(b'\2')
+            except Exception:return
+    threading.Thread(target=ping,daemon=True).start()
     while 1:
         b=w.read()
         if b is None:log('gone');return
