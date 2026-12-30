@@ -3,7 +3,7 @@ var Ears = (function () {
   var $ = function (i) { return document.getElementById(i); }, B = document.body, env = null, st = PAD.ears || {}, state = st.link || 'none', me = { name: '', voice: 'Puck' }, teach = null, on = false, who = '', you = '', it = '', gone, log = [], logAt = 0, sure = 0;
   try { var o = JSON.parse(localStorage.getItem('ears')); if (o) for (var k in o) me[k] = o[k]; } catch (e) {}
   var VOICES = [['Puck', 'upbeat'], ['Aoede', 'easygoing'], ['Kore', 'firm'], ['Charon', 'calm and deep'], ['Leda', 'young'], ['Fenrir', 'lively'], ['Orus', 'steady'], ['Zephyr', 'bright'], ['Sulafat', 'warm'], ['Achird', 'friendly']];
-  var READ = ['Hey, how was your day today?', 'Hey everyone, who wants some dinner?', 'I am going to the store to get some milk and bread.'];
+  var READ = ['I have to wake up early tomorrow, so do not stay up too late.', 'Hey, how was your day today? Mine was pretty good.', 'I am going to the store to get some milk and bread.'];
   function keep() { try { localStorage.setItem('ears', JSON.stringify(me)); } catch (e) {} }
   function send(d, m) { m = m || {}; m.act = 'ears'; m.do = d; PAD.send(m); }
   function name() { return me.name || 'Tablet 2'; }
@@ -36,19 +36,20 @@ var Ears = (function () {
   }
   function begin() { if (!me.name) return rename(); teach = { n: 0, no: 0 }; ask3(); send('teach', { step: 'name' }); }
   function ask3(why) {
-    var s = teach.n >= 5; sheet(s ? 'Now read this: “' + READ[teach.n - 5] + '”' : 'Say “Hey ' + name() + '”' + (teach.n ? ' again' : ''),
+    var s = teach.n >= 5; sheet(s ? 'Now read this: “' + READ[teach.n - 5] + '”' : 'Say “Wake up ' + name() + '”' + (teach.n ? ' again' : ''),
       (why ? why === 'loud' ? 'Something else is talking or playing. Turn it off for a minute, then say it again. ' : why === 'odd' ? 'That sounded different from before. Say it once more. ' : why === 'soft' ? 'That was too soft next to the other sounds here. Come closer' + (teach.no > 1 ? ', or turn the fan off for a minute' : '') + '. ' : 'I only got a part of it. Say it once more. ' : teach.n === 2 ? 'Good. Now step back a few steps. ' : teach.n === 3 || teach.n === 4 ? 'Good. Now from across the room, in your normal voice. ' : teach.n ? 'Good. ' : 'Wait for the count to change before saying it again. ') + (s ? teach.n - 4 + ' of 3' : teach.n + ' of 5'));
   }
   function got(ok, talk, why) {
     if (!teach || talk !== teach.n >= 5) return; if (!ok) { teach.no++; return ask3(why || 'short'); } teach.no = 0;
     if (++teach.n === 5) send('teach', { step: 'talk' }); if (teach.n < 8) return ask3(); sheet('Learning your voice…', 'This can take up to a minute.').querySelector('.no').remove(); send('teach', { step: 'learn' });
   }
-  function learned(ok) { if (!teach) return; if (!ok) { begin(); return; } teach = null; st.taught = true; var d = $('teach'); if (d) d.remove(); env.say('Got it. Say “Hey ' + name() + '” any time.'); env.look(); }
+  function learned(ok) { if (!teach) return; if (!ok) { begin(); return; } teach = null; st.taught = true; var d = $('teach'); if (d) d.remove(); env.say('Got it. Say “Wake up ' + name() + '” any time.'); env.look(); }
   function rows(esc) {
     var R = [], v = VOICES.filter(function (x) { return x[0] === me.voice; })[0] || VOICES[0];
     R.push(['Tablet 1', { none: 'Tap to connect', failed: 'Tap to connect', open: 'Tap to connect', code: 'Check the number', away: 'Looking for it…', here: 'Connected' }[state] || 'Tap to connect', function () {
       if (state === 'here' || state === 'away') { if (Date.now() - sure > 6000) { sure = Date.now(); return env.say('Tap again to disconnect from Tablet 1.'); } sure = 0; return send('forget'); } env.say('Looking for Tablet 1…'); send('meet'); }]);
     R.push(['This tablet’s own name', me.name ? esc(me.name) : 'Choose one', rename]); if (me.name) R.push(['Teach it your voice', st.taught ? 'Done. Tap to do it again' : 'Not done yet', begin], ['Its voice', v[0] + ' <small>' + v[1] + '</small>', function () { me.voice = VOICES[(VOICES.indexOf(v) + 1) % VOICES.length][0]; keep(); if (state === 'here') send('sample', { text: 'Say: Hi, it is ' + name() + '. How do I sound?' }); }]);
+    if (me.name || state === 'here') R.push(['How easily it wakes', ['Careful', 'Normal', 'Easy'][st.easy === undefined ? 1 : st.easy], function () { send('easy', { n: ((st.easy === undefined ? 1 : st.easy) + 1) % 3 }); }]);
     R.push(['Listening', st.on === false ? 'Off, the microphone is closed' : st.mic ? 'On' : 'Tap to allow the microphone', function () { if (st.on !== false && !st.mic) return send('tap'); st.on = st.on === false; send('on', { on: st.on }); }]); return R;
   }
   return { start: function (e) { env = e; $('ears').onclick = close; }, rows: rows, is: function (s) { st = s; state = s.link || state; if (env) env.look(); }, two: two, woke: woke, ask: ask, live: live, fail: fail, got: got, learned: learned, may: function (ok, teaching) { st.mic = ok; if (!ok && teaching) { teach = null; var d = $('teach'); if (d) d.remove(); env.say('It needs the microphone to hear you.'); } env.look(); }, back: function () { var d = $('teach'); if (d) { var n = d.querySelector('.no'); if (n) n.click(); return true; } if (on) { close(); return true; } return false; } };

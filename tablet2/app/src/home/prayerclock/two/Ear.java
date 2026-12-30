@@ -123,7 +123,7 @@ final class Ear extends Thread {
   }
   /* Someone who was not answered calls again. The second time within twenty seconds it needs much less to answer, and never asks whose voice it is. */
   private static long tried;
-  private int peakAt = -1;
+  private int peakAt = -1, nearAt = -100;
   private double peak;
   private float[] peakRow;
   private static float[] missedRow;
@@ -259,6 +259,7 @@ final class Ear extends Thread {
         double like = called.feed(four);
         int which = 0;
         if (other != null) { double l = other.feed(called); if (l > like) { like = l; which = 1; } }
+        if (rest == 0 && at - nearAt > 100 && (called.near || other != null && other.near)) { nearAt = at; heard.almost("far"); }
         if (peakAt >= 0 && at - peakAt > 45) { peakAt = -1; if (rest == 0) missed("far"); }
         if (like < (again() ? 1.1 : Called.MAYBE)) continue;
         if (words && out == null) { open(before, 100); length = quiet = 0; }

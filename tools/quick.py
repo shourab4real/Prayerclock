@@ -8,12 +8,12 @@ def tts(t,tempo=1,vol=.6):
     return x[i:j]
 Z=lambda s:array.array('h',[0]*int(s*16000))
 # the recording stands still while it speaks, so gaps are only listening time
-LINES=[('Hey Noor.',4,1.02),('Turn on the shelf light.',12,1),('Hey Noor. Turn off the shelf light.',12,1),('Hey Noor.',4,.97),('When is Maghrib?',12,1),('Hey Noor. Why is the sky blue?',14,1),('Hey Noor, turn on the shelf light.',12,1),('Hey Noor.',4,1.05),('Turn off all the lights.',10,1)]
+LINES=[('Wake up Noor.',4,1.02),('Turn on the shelf light.',12,1),('Wake up Noor. Turn off the shelf light.',12,1),('Wake up Noor.',4,.97),('When is Maghrib?',12,1),('Wake up Noor. Why is the sky blue?',14,1),('Wake up Noor, turn on the shelf light.',12,1),('Wake up Noor.',4,1.05),('Turn off all the lights.',10,1)]
 def make():
     random.seed(4);n=lambda x,a:array.array('h',[max(-32768,min(32767,int(v+random.gauss(0,a)))) for v in x])
     x=Z(20)
-    for v in [1,.93,1.08,1.03,.96]:x+=tts('Hey Noor.',v)+Z(3)
-    for t in ['Hey, how was your day today?','Hey everyone, who wants some dinner?','I am going to the store to get some milk and bread.']:x+=tts(t)+Z(3)
+    for v in [1,.93,1.08,1.03,.96]:x+=tts('Wake up Noor.',v)+Z(3)
+    for t in ['I have to wake up early tomorrow, so do not stay up too late.','Hey, how was your day today? Mine was pretty good.','I am going to the store to get some milk and bread.']:x+=tts(t)+Z(3)
     open('/tmp/q0.pcm','wb').write(n(x+Z(200),6).tobytes())
     tv=array.array('h')
     for t in ['Tonight on the evening news, the city council voted to build a new bridge across the river.','Officials said that the work will begin early next year and should take about eighteen months.','In sports, the home team won again last night after a very close game that went into overtime.']:tv+=tts(t,1.05)+Z(.15)
@@ -26,7 +26,7 @@ def make():
     # the TV alone, with talk that sounds like its name; nobody calls it
     x=Z(12)
     for r in range(2):
-        for t in ['Hey more people came to the store today.','Tonight on the evening news, the city council voted to build a new bridge.','Hey nurse, are you there?','Hey, nor did he call his mother.','Officials said that the work will begin early next year.','Hey Noah, what time is it?','They normally turn off the lights at ten.','Hey Moore, come over here and look at this.','In sports, the home team won again last night.']:x+=tts(t,1.03)+Z(.4)
+        for t in ['Hey Noor, turn on the shelf light.','Wake up, it is late already.','I woke up at noon today.','Do not wake up the neighbors.','Hey more people came to the store today.','Tonight on the evening news, the city council voted to build a new bridge.','Hey nurse, are you there?','Hey, nor did he call his mother.','Officials said that the work will begin early next year.','Hey Noah, what time is it?','They normally turn off the lights at ten.','Hey Moore, come over here and look at this.','In sports, the home team won again last night.']:x+=tts(t,1.03)+Z(.4)
     x=array.array('h',[int(v*.25) for v in x]);open('/tmp/q3.pcm','wb').write(n(x+Z(8),6).tobytes());cues[3]={'c':[],'s':len(x)/16000+8}
     # another person, two claps, several things at once, later, and the web
     x=Z(16);c=[]
@@ -37,7 +37,7 @@ def make():
         for i in range(5600):q=.55*q+random.gauss(0,1);h=q-p;p=q;o.append(max(-32000,min(32000,int(h*9000*(math.exp(-i/112)+.07*math.exp(-i/1440))))))
         return array.array('h',o)
     A=array.array('h');K1=clap();A+=K1;A+=Z(.1);A+=clap()
-    for t,v,gap in [('CHILD: Hey Noor. Turn on the shelf light.',other('Hey Noor. Turn on the shelf light.',6),12),('MAN: Hey Noor. Turn on the shelf light.',other('Hey Noor. Turn on the shelf light.',-7),12),('TWO CLAPS',A,8),('Hey Noor. Turn on the shelf light and turn on the bathroom light.',None,12),('Hey Noor. Turn off the shelf light in one minute.',None,12),('Hey Noor. Did the Lions win?',None,16),('TWO CLAPS again',A,8),('Hey Noor. Remember that my passport is in the top drawer.',None,12),('Hey Noor. What do you remember?',None,45)]:x+=v or tts(t);c.append((t,len(x)/320));x+=Z(gap)
+    for t,v,gap in [('CHILD: Wake up Noor. Turn on the shelf light.',other('Wake up Noor. Turn on the shelf light.',6),12),('MAN: Wake up Noor. Turn on the shelf light.',other('Wake up Noor. Turn on the shelf light.',-7),12),('TWO CLAPS',A,8),('Wake up Noor. Turn on the shelf light and turn on the bathroom light.',None,12),('Wake up Noor. Turn off the shelf light in one minute.',None,12),('Wake up Noor. Did the Lions win?',None,16),('TWO CLAPS again',A,8),('Wake up Noor. Remember that my passport is in the top drawer.',None,12),('Wake up Noor. What do you remember?',None,45)]:x+=v or tts(t);c.append((t,len(x)/320));x+=Z(gap)
     open('/tmp/q4.pcm','wb').write(n(x,6).tobytes());cues[4]={'c':c,'s':len(x)/16000}
     json.dump(cues,open('/tmp/cues.json','w'))
 def read(f):

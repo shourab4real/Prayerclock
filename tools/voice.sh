@@ -12,7 +12,7 @@ P
 )
 adb shell am force-stop home.prayerclock; sleep 2
 adb shell am start -W -n home.prayerclock/.MainActivity --es set "$S2" --es from http://10.0.2.2:8000/ --es pcm talk.pcm; sleep 12
-js 'PAD.send({act:"waitName",on:true,ask:true,names:["Hey Noor"]});1' 22; shot 50-words
+js 'PAD.send({act:"waitName",on:true,ask:true,names:["Wake up Noor"]});1' 22; shot 50-words
 for i in $(seq 14); do taptext 'Download' && break; sleep 3; done; sleep 100; shot 51-downloaded
 adb shell am force-stop home.prayerclock; sleep 2
 # say <text> <seconds after> <speed> <filter>

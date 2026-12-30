@@ -24,7 +24,7 @@ final class Voice implements RecognitionListener {
   private final Page page;
   private final Handler ui = new Handler(Looper.getMainLooper());
 
-  Voice(Activity a, Page p) { this.a = a; page = p; mute = a.getSharedPreferences("clock-voice", 0).getBoolean("mute", false); only = a.getSharedPreferences("clock-voice", 0).getBoolean("only2", false); }
+  Voice(Activity a, Page p) { this.a = a; page = p; mute = a.getSharedPreferences("clock-voice", 0).getBoolean("mute", false); only = a.getSharedPreferences("clock-voice", 0).getBoolean("only2", false); Called.limit = Called.LIMITS[easy()]; }
 
   // --- speaking: answers are made into sound once and kept, so the short ones start at once ---
 
@@ -397,7 +397,10 @@ final class Voice implements RecognitionListener {
   boolean only() { return only; }
   void only(boolean on) { only = on; a.getSharedPreferences("clock-voice", 0).edit().putBoolean("only2", on).apply(); stopMic(); tend(); }
   void claps(boolean on) { if (claps == on) return; claps = on; stopMic(); tend(); }
-  boolean taught() { return mine().exists(); }
+  boolean taught() { return Called.ours(mine()); }
+  /** 0: only when it is very sure, 1, 2: sooner. */
+  int easy() { return a.getSharedPreferences("clock-voice", 0).getInt("easy", 1); }
+  void easy(int n) { n = Math.max(0, Math.min(2, n)); a.getSharedPreferences("clock-voice", 0).edit().putInt("easy", n).apply(); Called.limit = Called.LIMITS[n]; }
   private synchronized Sound.Numbers numbers() throws java.io.IOException { if (numbers == null) numbers = new Sound.Numbers(a.getAssets().open("ear.bin")); return numbers; }
   private void load() {
     if (called != null || loading || !taught()) return;

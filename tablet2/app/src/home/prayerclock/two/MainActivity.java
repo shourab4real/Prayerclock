@@ -181,6 +181,7 @@ public class MainActivity extends Activity {
       case "same": link.same(m.optBoolean("yes")); break;
       case "forget": link.forget(); break;
       case "on": listen.on(m.optBoolean("on")); break;
+      case "easy": listen.easy(m.optInt("n", 1)); break;
       case "teach": if (!mic && m.optString("step").equals("name")) { requestPermissions(new String[] {android.Manifest.permission.RECORD_AUDIO}, 4); break; } listen.teach(m.optString("step")); break;
       case "newName": listen.forgetName(); break;
       case "setup": link.send(new JSONObject().put("t", "setup").put("id", m.optInt("id")).put("name", m.optString("name")).put("voice", m.optString("voice")).put("said", m.optString("said"))); break;

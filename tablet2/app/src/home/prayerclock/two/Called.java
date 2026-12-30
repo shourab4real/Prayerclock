@@ -9,8 +9,10 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Random;
 
-/** Knows the sound of its owner saying "Hey ..." and its name. It learns from five recordings and three ordinary sentences,
-    practises them as if said across the room and over noise, and keeps only the numbers it learned, not the recordings. */
+/** Knows the sound of its owner saying "Wake up" and its name. It learns from five recordings and three ordinary sentences,
+    practises them as if said across the room and over noise, and keeps only the numbers it learned, not the recordings.
+    Two things have to agree: the line it learned between the call and ordinary talk, and a direct comparison with the way the
+    owner said it. Either alone wakes up in the middle of conversations. */
 final class Called {
   static final double SURE = 2.6, MAYBE = 1.2;
   private static final int[] BACK = {0, 3, 6};
@@ -18,7 +20,12 @@ final class Called {
   private final Sound.Numbers numbers;
   private final double[] w, mid, wide; // w[N] is the constant
   private Sound sound;
-  private final float[][] past = new float[BACK[BACK.length - 1] + 1][];
+  /** How far the sound may be from the way it was taught. Real calls stay under 4.8 and ordinary talk above 5.4. */
+  static volatile double limit = 5.2;
+  static final double[] LIMITS = {4.8, 5.2, 5.7};
+  boolean near; // it sounded like a call, and was only just too far from what it was taught
+  private float[][][] own = {}; // the owner's calls, moment by moment
+  private final float[][] past = new float[40][];
   private int count;
   private double before = -99;
 
@@ -38,7 +45,37 @@ final class Called {
     past[count++ % past.length] = unit(e);
     double s = score(row(k -> past[(Math.max(0, count - 1 - k)) % past.length])), both = (s + before) / 2;
     before = s;
-    return count < 2 ? -99 : both;
+    near = false;
+    if (count < 2) return -99;
+    if (both < 1) return both;
+    double far = far(k -> k < count && k < past.length ? past[(count - 1 - k) % past.length] : null);
+    near = far > limit && far < limit + .25 && both > 1.5;
+    return far > limit ? Math.min(both, .9) : both;
+  }
+  /** How far what was just heard is from the closest of the owner's calls, when it may be said slower or quicker. back(0) is now. */
+  private double far(At back) {
+    double best = 99;
+    for (float[][] t : own) {
+      int m = t.length, w = 0;
+      while (w < m * 2 && back.get(w) != null) w++;
+      double[] q = new double[w], z = new double[w];
+      for (int i = 0; i < m; i++) {
+        float[] a = t[m - 1 - i];
+        for (int j = 0; j < w; j++) {
+          double from = i == 0 ? j <= 1 ? 0 : 1e9 : Math.min(q[j], Math.min(j > 0 ? q[j - 1] : 1e9, j > 1 ? q[j - 2] : 1e9)), d = 0;
+          if (from < 1e8) { float[] b = back.get(j); for (int k = 0; k < a.length; k++) { double v = a[k] - b[k]; d += v * v; } }
+          z[j] = from + Math.sqrt(d);
+        }
+        double[] h = q; q = z; z = h;
+      }
+      for (double v : q) best = Math.min(best, v / m);
+    }
+    return best;
+  }
+  /** The last moments of a call, up to where the words end, from a recording that was put in another place. */
+  private static float[][] shape(List<float[]> l, int said) {
+    int e = Math.min(l.size() - 1, (14400 + said - 76 * 160 - 400) / Sound.STEP + 1), s = Math.max(0, e - Math.max(6, said / Sound.STEP - 4));
+    return l.subList(s, e + 1).toArray(new float[0][]);
   }
   /** What its ear made of the last second, as numbers. */
   float[] now() { return row(k -> past[(Math.max(0, count - 1 - k)) % past.length]); }
@@ -120,7 +157,7 @@ final class Called {
       byte[] t = n.talk[c];
       List<float[]> l = new ArrayList<>();
       for (int i = 0; i < t.length; i += Sound.OUT) { float[] e = new float[Sound.OUT]; for (int k = 0; k < e.length; k++) e[k] = t[i + k]; l.add(unit(e)); }
-      for (int i = c % 2; i < l.size(); i += 2) no.add(row(l, i));
+      for (int i = c % 3; i < l.size(); i += 3) no.add(row(l, i));
     }
     return no;
   }
@@ -139,14 +176,17 @@ final class Called {
       g[i] = i < real.size() ? Math.min(6, 60.0 / real.size()) : i < yes.size() ? 60.0 / taught.size() : i < yes.size() + no.size() ? 100.0 / no.size() : Math.min(.8, 8.0 / not.size());
     }
     Called c = new Called(numbers, solve(f, g, yes.size(), w), mid, wide);
+    c.own = own;
     int was = 0, is = 0;
     for (float[] r : no) { if (score(r) > 1.5) was++; if (c.score(r) > 1.5) is++; }
     return is > was + 1 + no.size() / 2000 ? null : c;
   }
 
+  private static final List<Integer> SHAPES = java.util.Arrays.asList(0, 1, 4);
   static Called learn(Sound.Numbers n, List<short[]> names, List<short[]> talk) {
     long t0 = System.nanoTime();
-    List<float[]> yes = new ArrayList<>(), own = new ArrayList<>(), no = new ArrayList<>();
+    List<float[]> yes = new ArrayList<>(), own = new ArrayList<>(), no = new ArrayList<>(), half = java.util.Collections.synchronizedList(new ArrayList<>());
+    List<float[][]> shapes = java.util.Collections.synchronizedList(new ArrayList<>());
     /* the tablet has several processors: every recording in every place is worked out side by side */
     List<short[]> said = new ArrayList<>(names);
     said.addAll(talk);
@@ -165,6 +205,13 @@ final class Called {
         double late = (i * Sound.STEP + 76 * 160 + 400 - 14400 - (w[1] - from)) / 16000.0;
         if (!name || late >= 0 && late <= .26) o.add(row(l, i));
       }
+      /* only its first words, or only the name, is ordinary talk: people wake each other up, and talk about it */
+      if (name && way < 6 && SHAPES.indexOf(way) >= 0) shapes.add(shape(l, to - from));
+      if (name && way % 3 == 0) for (int e = 0; e < 2; e++) {
+        int cut = from + (to - from) * (e == 0 ? 52 : 48) / 100;
+        l = all(n, place(x, e == 0 ? from : cut, e == 0 ? cut : to, PLACES[spot], new Random(q + 99)));
+        for (int i = 0; i < l.size(); i++) half.add(row(l, i));
+      }
       return o;
     }).collect(java.util.stream.Collectors.toList());
     for (int q = 0; q < rows.size(); q++) (q / WAYS < names.size() ? yes : own).addAll(rows.get(q));
@@ -175,6 +222,7 @@ final class Called {
     for (float[] f : no) for (int i = 0; i < N; i++) mid[i] += f[i] / no.size();
     for (float[] f : no) for (int i = 0; i < N; i++) wide[i] += (f[i] - mid[i]) * (f[i] - mid[i]) / no.size();
     for (int i = 0; i < N; i++) wide[i] = Math.sqrt(wide[i]) + 1e-3;
+    own.addAll(half);
     double part = own.isEmpty() ? 0 : .2;
     List<float[]> x = new ArrayList<>(yes);
     x.addAll(no);
@@ -188,6 +236,7 @@ final class Called {
     double[] w = solve(f, g, yes.size(), null);
     took = (t1 - t0) / 1_000_000 + " + " + (System.nanoTime() - t1) / 1_000_000 + " ms";
     Called c = new Called(n, w, mid, wide);
+    c.own = shapes.toArray(new float[0][][]);
     c.taught = new ArrayList<>();
     for (int i = 0; i < yes.size(); i += Math.max(1, yes.size() / 90)) c.taught.add(yes.get(i));
     return c;
@@ -237,16 +286,28 @@ final class Called {
 
   void keep(File to) throws java.io.IOException {
     File t = new File(to.getPath() + ".new");
-    try (DataOutputStream o = new DataOutputStream(new java.io.BufferedOutputStream(new FileOutputStream(t)))) { o.writeInt(1); for (double[] a : new double[][] {w, mid, wide}) for (double v : a) o.writeDouble(v); }
+    try (DataOutputStream o = new DataOutputStream(new java.io.BufferedOutputStream(new FileOutputStream(t)))) {
+      o.writeInt(KIND);
+      for (double[] a : new double[][] {w, mid, wide}) for (double v : a) o.writeDouble(v);
+      o.writeInt(own.length);
+      for (float[][] s : own) { o.writeInt(s.length); for (float[] e : s) for (float v : e) o.writeFloat(v); }
+    }
     if (!t.renameTo(to)) throw new java.io.IOException("keep");
   }
+  private static final int KIND = 2; // 1 was "Hey" and the name, without the owner's calls
+  /** Was this taught the way it listens now? */
+  static boolean ours(File f) { try (DataInputStream d = new DataInputStream(new FileInputStream(f))) { return d.readInt() == KIND; } catch (Exception e) { return false; } }
   static Called kept(Sound.Numbers n, File f) {
-    if (f.length() != 4 + 8 * (3 * N + 1)) return null;
     try (DataInputStream d = new DataInputStream(new java.io.BufferedInputStream(new FileInputStream(f)))) {
-      if (d.readInt() != 1) return null;
+      if (d.readInt() != KIND) return null;
       double[] w = new double[N + 1], m = new double[N], s = new double[N];
       for (double[] a : new double[][] {w, m, s}) for (int i = 0; i < a.length; i++) a[i] = d.readDouble();
-      return new Called(n, w, m, s);
+      Called c = new Called(n, w, m, s);
+      int k = d.readInt();
+      if (k < 1 || k > 60) return null;
+      c.own = new float[k][][];
+      for (int i = 0; i < k; i++) { int l = d.readInt(); if (l < 1 || l > 40) return null; c.own[i] = new float[l][Sound.OUT]; for (float[] e : c.own[i]) for (int j = 0; j < e.length; j++) e[j] = d.readFloat(); }
+      return c;
     } catch (Exception e) { return null; }
   }
 }

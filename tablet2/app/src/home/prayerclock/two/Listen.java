@@ -32,14 +32,15 @@ final class Listen {
   private final List<short[]> names = new ArrayList<>(), talks = new ArrayList<>();
   private boolean odd1;
 
-  Listen(Activity a, Page page, Link link) { this.a = a; this.page = page; this.link = link; p = a.getSharedPreferences("listen", 0); on = p.getBoolean("on", true); }
+  Listen(Activity a, Page page, Link link) { this.a = a; this.page = page; this.link = link; p = a.getSharedPreferences("listen", 0); on = p.getBoolean("on", true); Called.limit = Called.LIMITS[p.getInt("easy", 1)]; }
+  void easy(int n) { n = Math.max(0, Math.min(2, n)); p.edit().putInt("easy", n).apply(); Called.limit = Called.LIMITS[n]; tell(); }
 
   private File file(String n) { return new File(a.getFilesDir(), n); }
   private synchronized Sound.Numbers numbers() throws java.io.IOException { if (numbers == null) numbers = new Sound.Numbers(a.getAssets().open("ear.bin")); return numbers; }
   private boolean may() { return a.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED; }
   private static void log(String s) { android.util.Log.i("Tablet2", s); }
 
-  JSONObject state() { try { return new JSONObject().put("on", on).put("mic", may()).put("taught", file("own.bin").exists()).put("link", link.state()); } catch (Exception e) { return new JSONObject(); } }
+  JSONObject state() { try { return new JSONObject().put("on", on).put("mic", may()).put("taught", Called.ours(file("own.bin"))).put("easy", p.getInt("easy", 1)).put("link", link.state()); } catch (Exception e) { return new JSONObject(); } }
   private void tell() { page.run("window.Ears&&Ears.is(" + state() + ")"); }
 
   void front(boolean f) { front = f; if (!f) end(); tend(); }
