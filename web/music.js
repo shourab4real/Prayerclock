@@ -18,7 +18,7 @@ var Music = (function () {
   /* --- the screen --- */
   function put(i, h) { var n = $(i); if (n.was !== h) { n.was = h; n.innerHTML = h; } }
   function paint() {
-    var c = song(), s = now.s, need = !!(on && (!any() || setup || S.ended && !S.lists.some(function (x) { return x.link; })) && !(now.s !== -9 && !Q));
+    var c = song(), s = now.s, need = !!(on && (!any() || setup || S.ended) && !(now.s !== -9 && !Q));
     B.classList.toggle('mset', need); if (env && !$('settings').hidden) env.look();
     if (on) {
       put('mlists', S.lists.map(function (x) { return '<div class="it' + (x.id === seen ? ' on' : '') + '" role="button" data-l="' + x.id + '"><span>' + esc(x.n) + '</span><em>' + (x.c || '') + '</em></div>'; }).join('') + (any() ? '<div class="it dim" role="button" data-l="+"><span>' + (S.in ? 'Account' : 'Log in') + '</span></div>' : ''));
