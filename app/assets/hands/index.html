@@ -7,7 +7,7 @@ helper.onerror = function (e) { say({ e: 'bad', why: String(e.message).slice(0, 
 function ask(m, tr) { return new Promise(function (r) { then = r; sent = performance.now(); helper.postMessage(m, tr || []); }); }
 function ready() { return ask({ get: 1 }); }
 function fresh(w, h) { W = w; H = h; helper.postMessage({ fresh: [w, h] }); }
-async function look(src, t) { var b; try { b = new VideoFrame(src, { timestamp: Math.round(t * 1000) }); } catch (e) { b = await createImageBitmap(src); } return ask({ pic: b, t: t }, [b]); }
+async function look(src, t) { var b = await createImageBitmap(src); return ask({ pic: b, t: t }, [b]); }
 async function start() {
   if (on) return; on = true;
   try {
