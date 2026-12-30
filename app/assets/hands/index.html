@@ -2,7 +2,7 @@
 /* Watches the front camera for the owner's hand while music is on. The picture stays in this page and its helper (look.js): it is not kept and not sent. */
 var W = 1280, H = 720, stream = null, video = null, on = false, timer = 0, fine = 0, pos = -1, sent = 0, helper = new Worker('look.js'), then = null;
 function say(o) { try { Clock.sign(JSON.stringify(o)); } catch (e) { if (window.said) said(o); } }
-helper.onmessage = function (e) { if (e.data.say) { say(e.data.say); return; } var f = then; then = null; if (f) f(e.data.near); };
+helper.onmessage = function (e) { if (e.data.say) { say(e.data.say); return; } var f = then; then = null; if (f) f(e.data); };
 helper.onerror = function (e) { say({ e: 'bad', why: String(e.message).slice(0, 160) }); };
 function ask(m, tr) { return new Promise(function (r) { then = r; sent = performance.now(); helper.postMessage(m, tr || []); }); }
 function ready() { return ask({ get: 1 }); }
@@ -18,10 +18,10 @@ async function start() {
   } catch (e) { say({ e: 'no', why: String(e && e.name || e) }); stop(); }
 }
 async function step() {
-  if (!on || !video) return; var a = performance.now(), near = false;
+  if (!on || !video) return; var a = performance.now(), near = false, calm = false;
   if (video.videoWidth !== W || video.videoHeight !== H) fresh(video.videoWidth, video.videoHeight);
-  try { near = await look(video, a); } catch (e) {}
-  clearTimeout(timer); timer = setTimeout(step, Math.max(near ? 4 : 12, (near ? 40 : 90) - (performance.now() - a)));
+  try { var r = await look(video, a); near = r.near; calm = r.calm; } catch (e) {}
+  clearTimeout(timer); timer = setTimeout(step, Math.max(near ? 4 : 12, (near ? 40 : calm ? 300 : 90) - (performance.now() - a)));
 }
 /* the camera sometimes stands still (another app had it, or the tablet was busy): start over */
 setInterval(function () { if (!on || !video) return; var a = performance.now(); if (video.currentTime !== pos) { pos = video.currentTime; if (!then || a - sent < 8000) fine = a; } if (a - fine > 5000) { fine = a; then = null; stop(); start(); } }, 1000);
