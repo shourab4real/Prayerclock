@@ -887,7 +887,7 @@ public class MainActivity extends Activity {
       String n = String.valueOf(from.getTitle()).replaceFirst("^\\(\\d+\\) ", "").replaceFirst(" - YouTube$", "").trim();
       music.add(id, n.isEmpty() || n.equals("YouTube") || n.startsWith("http") ? "" : n);
       tube(false);
-      run("window.Music&&Music.picked(" + q(id) + ")");
+      ui.post(() -> run("window.Music&&Music.picked(" + q(id) + ")")); // after the page has heard of it
     }, 1500);
   }
 
