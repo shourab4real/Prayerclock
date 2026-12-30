@@ -20,7 +20,7 @@ import org.json.JSONObject;
     turning into words and reading aloud in between. The line is opened when its name was called and closed when the talk is over;
     before and after that nothing leaves the tablet. When somebody stops or starts talking is decided here, from how loud the one
     who called is, so a TV does not keep it waiting and does not get answers. */
-final class Talk {
+final class Talk implements Guest {
   interface Page {
     /** up, you (words so far), say (words so far), do (a job), turn ("you" or "it" or "wait"), end (""), fail (why). */
     void tell(String what, JSONObject d);
@@ -87,7 +87,7 @@ final class Talk {
   private void finish() { if (over) return; end(); tell("end", new JSONObject()); }
   void end() { over = true; sound.clear(); sound.add(STOP); shut(); }
   private void shut() { Line l = line; if (l != null) new Thread(l::close).start(); }
-  boolean over() { return over; }
+  @Override public boolean over() { return over; }
   private void tell(String what, JSONObject d) { page.tell(what, d); }
   private static long ms(long from) { return (System.nanoTime() - from) / 1_000_000; }
   private static void log(String s) { android.util.Log.i("PrayerClock", s); }
@@ -221,11 +221,11 @@ final class Talk {
   private byte[] half;
 
   /** It was called: what was said since, starting a moment before the name. */
-  void called(Collection<byte[]> before, boolean noisy) { loudRoom = noisy; talking = said = true; low = long_ = tn = more_ = 0; mine = 0; out.add("{\"realtimeInput\":{\"activityStart\":{}}}"); for (byte[] b : before) send(b); }
+  @Override public void called(Collection<byte[]> before, boolean noisy) { loudRoom = noisy; talking = said = true; low = long_ = tn = more_ = 0; mine = 0; out.add("{\"realtimeInput\":{\"activityStart\":{}}}"); for (byte[] b : before) send(b); }
   /** It was tapped: wait for the first word. */
-  void tapped() { began = System.nanoTime(); }
+  @Override public void tapped() { began = System.nanoTime(); }
   /** 20 ms from the microphone. is: how loud. need: what the voice of the one who called has at least. voice: it sounds like talk. */
-  void hear(byte[] b, double is, double need, boolean voice) {
+  @Override public void hear(byte[] b, double is, double need, boolean voice) {
     if (over || text != null) return;
     if (talking) {
       send(b);
@@ -251,14 +251,14 @@ final class Talk {
     if (high < (speaking ? 11 : loudRoom ? 9 : 6)) return;
     begin();
   }
-  boolean speaking() { return speaking; }
+  @Override public boolean speaking() { return speaking; }
   /** Its name was called while it was talking: that always stops it. */
   int turns() { return turns; }
   /** It ended the talk at once, without a job: that was not meant for it. */
   boolean notForIt() { return bye && turns <= 1 && !did; }
   private volatile int turns;
   private volatile boolean did;
-  void interrupt() { if (!talking && !over) begin(); }
+  @Override public void interrupt() { if (!talking && !over) begin(); }
   private void begin() {
     if (speaking || more) { if (more) skip = true; sound.clear(); flush = true; log("live was interrupted"); }
     high = low = long_ = tn = more_ = 0;

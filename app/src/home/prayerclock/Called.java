@@ -28,8 +28,12 @@ final class Called {
 
   void forget() { sound = new Sound(numbers); count = 0; before = -99; }
   /** 80 ms of sound; more than SURE: that was its name; more than MAYBE: worth checking the words. */
-  double feed(short[] x) {
-    float[] e = sound.hear(x, 0);
+  double feed(short[] x) { return take(sound.hear(x, 0)); }
+  private float[] ear;
+  /** The same moment for another name, without working it out again. */
+  double feed(Called first) { return take(first.ear); }
+  private double take(float[] e) {
+    ear = e;
     if (e == null) return -99;
     past[count++ % past.length] = unit(e);
     double s = score(row(k -> past[(Math.max(0, count - 1 - k)) % past.length])), both = (s + before) / 2;

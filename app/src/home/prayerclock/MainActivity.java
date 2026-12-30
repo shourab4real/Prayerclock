@@ -87,6 +87,7 @@ public class MainActivity extends Activity {
     athan = new Athan(this, this::run, this::mayHear);
     voice = new Voice(this, this::run);
     if ((getApplicationInfo().flags & ApplicationInfo.FLAG_DEBUGGABLE) != 0) testing();
+    startLink();
     root = new FrameLayout(this);
     root.setBackgroundColor(Color.BLACK);
     cameras = new FrameLayout(this);
@@ -181,7 +182,7 @@ public class MainActivity extends Activity {
 
   private final class Port {
     @JavascriptInterface public String start() {
-      try { return new JSONObject().put("ip", Net.address()).put("saved", store.all()).put("version", updater.appVersion + "." + running).put("pinned", pinned()).put("code", code.set()).put("tv", tv.state()).put("mute", voice.muted()).put("taught", voice.taught()).put("mine", voice.knows()).put("only", voice.only()).put("live", voice.live()).put("brain", !store.hidden("brain").isEmpty()).put("mic", checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) == android.content.pm.PackageManager.PERMISSION_GRANTED).toString(); } catch (Exception e) { return "{\"saved\":{}}"; }
+      try { return new JSONObject().put("ip", Net.address()).put("saved", store.all()).put("version", updater.appVersion + "." + running).put("pinned", pinned()).put("code", code.set()).put("tv", tv.state()).put("mute", voice.muted()).put("taught", voice.taught()).put("mine", voice.knows()).put("only", voice.only()).put("live", voice.live()).put("two", link.state()).put("brain", !store.hidden("brain").isEmpty()).put("mic", checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) == android.content.pm.PackageManager.PERMISSION_GRANTED).toString(); } catch (Exception e) { return "{\"saved\":{}}"; }
     }
     @JavascriptInterface public void post(String text) {
       try {
@@ -206,6 +207,40 @@ public class MainActivity extends Activity {
       String why = ok ? "" : r.optString("err", "no");
       ui.post(() -> { if (ok) { store.put("_brain", key); voice.liveKey(key); } run("Voice.brain(" + (ok ? "true" : "null") + "," + q(why) + ")"); });
     });
+  }
+
+  // --- Tablet 2 ---
+
+  private Link link;
+  private void startLink() {
+    link = new Link(true, new Link.Safe() { public String get() { return store.hidden("link"); } public void put(String v) { store.put("_link", v); } }, new Link.Heard() {
+      @Override public void got(JSONObject m) { ui.post(() -> { try { fromTwo(m); } catch (Exception e) { android.util.Log.w("PrayerClock", "from Tablet 2", e); } }); }
+      @Override public void sound(byte[] b, double is, double need, boolean v) { voice.farSound(b, is, need, v); }
+      @Override public void state(String s, String code) { ui.post(() -> { run("PAD.two=" + q(s) + ";window.Voice&&Voice.two&&Voice.two(" + q(s) + "," + q(code) + ")"); if (s.equals("here")) voice.lendName(); if (s.equals("away")) voice.farGone(); }); }
+    });
+    voice.link(link);
+    link.start();
+  }
+  /** What the page asks about Tablet 2, and its answers for it. */
+  private void link(JSONObject m) throws Exception {
+    switch (m.optString("do")) {
+      case "meet": link.introduce(); break;
+      case "same": link.same(m.optBoolean("yes")); break;
+      case "forget": link.forget(); break;
+      case "setup": link.send(voice.lend().put("t", "setup").put("id", m.optInt("id")).put("setup", m.getJSONObject("setup"))); break;
+      case "did": link.send(new JSONObject().put("t", "did").put("id", m.optString("id")).put("result", m.optString("result"))); break;
+      default:
+    }
+  }
+  /** Only these four things may be asked from there. */
+  private void fromTwo(JSONObject m) throws Exception {
+    switch (m.optString("t")) {
+      case "wake": voice.farWake(m.optBoolean("noisy")); break;
+      case "setup": run("Voice.lend(" + m.optInt("id") + "," + q(m.optString("name")) + "," + q(m.optString("voice")) + "," + q(m.optString("said")) + ")"); break;
+      case "do": run("Voice.lendDo(" + q(m.optString("id")) + "," + m.optJSONObject("args") + ")"); break;
+      case "name": voice.lendName(); break;
+      default:
+    }
   }
 
   private void handle(String act, JSONObject m) throws Exception {
@@ -239,7 +274,8 @@ public class MainActivity extends Activity {
       case "only": voice.only(m.optBoolean("on")); break;
       case "claps": voice.claps(m.optBoolean("on")); break;
       case "lookup": { int id = m.getInt("id"); String key = store.hidden("brain"), s = m.getString("q"), how = m.optString("how"); thoughts.execute(() -> { JSONObject r = Brain.look(key, s, how); ui.post(() -> run("Voice.looked(" + id + "," + r + ")")); }); break; }
-      case "live": voice.talk(m.getJSONObject("setup"), m.optBoolean("tapped")); break;
+      case "live": voice.talk(m.getJSONObject("setup"), m.optBoolean("tapped"), m.optBoolean("far")); break;
+      case "link": link(m); break;
       case "liveOn": voice.live(m.optBoolean("on")); break;
       case "liveDone": voice.talkDone(m.optString("id"), m.optString("name"), m.optString("result")); break;
       case "liveSample": voice.sample(m.optString("voice"), m.optString("text")); break;

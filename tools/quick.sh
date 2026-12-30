@@ -5,7 +5,7 @@ python3 tools/brain.py > "$O/brain.txt" 2>&1 &
 python3 tools/quick.py make
 S2=$(python3 - "$SET" <<'P'
 import sys,json,base64
-d=json.loads(base64.b64decode(sys.argv[1]));d['agent']=json.dumps({'name':'Noor','me':'Sho','on':True,'as':[],'voice':''});d['_brain']='GOOD-key-0123456789abcdef';print(base64.b64encode(json.dumps(d).encode()).decode())
+d=json.loads(base64.b64decode(sys.argv[1]));d['agent']=json.dumps({'name':'Noor','me':'Sho','on':True,'as':[],'voice':''});d['_brain']='GOOD-key-0123456789abcdef';d['_link']=base64.b64encode(bytes(range(32))).decode();print(base64.b64encode(json.dumps(d).encode()).decode())
 P
 )
 put() { adb push /tmp/$1.pcm /data/local/tmp/$1.pcm; adb shell "run-as home.prayerclock sh -c 'cat > files/$1.pcm' < /data/local/tmp/$1.pcm"; }
@@ -17,11 +17,13 @@ hook='["heard","hear","trouble","woke","silent","pause","part","bit","thought","
 go q0; sleep 12; js "$hook"; js 'Voice.rows(String).filter(function(r){return/Teach/.test(r[0])})[0][2]();1' 60
 for i in $(seq 40); do grep -q "IN learned true" "$L" && break; sleep 4; done; shot q-learned; sleep 6
 python3 tools/live.py 8011 gemini-3.8-live > $O/live.txt 2>&1 &
-TURNS="1 2 3 4"; [ -f tools/onlylive ] && TURNS="1"
+TURNS="1 2 3 4"; [ -f tools/onlylive ] && TURNS="1"; [ -f tools/onlyfar ] && TURNS=""
 for n in $TURNS; do go q$n; sleep 9; js "$hook" 1; note "MARK $n"; adb logcat -d | tail -1; sleep $(python3 tools/quick.py long $n); done
 python3 tools/quick.py read "$L" >> $O/results.txt; cat $O/brain.txt >> $O/results.txt
 LIVE=ws://10.0.2.2:8011/ws/x
-for n in 1 2 3; do go q$n; sleep 9; js "$hook" 1; js 'console.log("LIVE "+JSON.stringify(PAD.live));var f=Voice.live;Voice.live=function(a,b){console.log("LIVE "+a+" "+JSON.stringify(b||null).slice(0,220));return f(a,b)};1' 1; note "LIVE $n"; ( sleep 9; shot live-$n ) & sleep $(python3 tools/quick.py long $n); done
+for n in $([ -f tools/onlyfar ] || echo 1 2 3); do go q$n; sleep 9; js "$hook" 1; js 'console.log("LIVE "+JSON.stringify(PAD.live));var f=Voice.live;Voice.live=function(a,b){console.log("LIVE "+a+" "+JSON.stringify(b||null).slice(0,220));return f(a,b)};1' 1; note "LIVE $n"; ( sleep 9; shot live-$n ) & sleep $(python3 tools/quick.py long $n); done
+pip install -q cryptography --break-system-packages 2>&1 | tail -1; note "FAR"; go q3; adb forward tcp:47912 tcp:47812; sleep 8; js "$hook" 1; js 'var f=Voice.live;Voice.live=function(a,b){console.log("LIVE "+a+" "+JSON.stringify(b||null).slice(0,220));return f(a,b)};1' 1
+python3 tools/peer.py two 47912 /tmp/q1.pcm $(python3 -c "import json;print(max(0,json.load(open('/tmp/cues.json'))['1']['c'][0][1]*.02-1.6))") 2>&1 | tee -a $O/results.txt; shot far
 grep -E "LIVE |live |SWITCH|IN woke|SEND speak|audiofx|AudioTrack" "$L" | cut -c1-260 | tail -230 > $O/lives.txt; cat $O/live.txt >> $O/results.txt
 grep -vE "POS " "$L" | cut -c1-330 > $O/short.txt
 note "crashes: $(grep -c 'FATAL EXCEPTION' "$L")"

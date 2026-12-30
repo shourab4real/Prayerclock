@@ -288,6 +288,7 @@
     R.push(['Spots', 'Put in A to Z order', function () { var N = {}; Kasa.all().concat(Dreo.all()).forEach(function (d) { N[d.key] = d.name.toLowerCase(); }); spots.sort(function (a, b) { return (N[a] || '~') < (N[b] || '~') ? -1 : 1; }); keep('spots', spots); draw(); say('Your switches are in A to Z order.'); }]);
     if (Kasa.all().concat(Dreo.all()).filter(isLed).length > 1) R.push(['Both LEDs on one switch', cfg.apart ? 'No' : 'Yes', function () { cfg.apart = !cfg.apart; keep('two', cfg); known = null; draw(); }]);
     R.push(['TV']); TV.rows(esc).forEach(function (x) { R.push(x); });
+    R.push(['Voice']); Ears.rows(esc).forEach(function (x) { R.push(x); });
     R.push(['Accounts']);
     R.push(Kasa.ready() ? ['Kasa', 'Sign out', out('Kasa', Kasa)] : ['Kasa', 'Sign in', function () { openLogin('kasa'); }], Dreo.ready() ? ['Dreo', 'Sign out', out('Dreo', Dreo)] : ['Dreo', 'Sign in', function () { openLogin('dreo'); }]);
     R.push(['Screen']);
@@ -310,7 +311,7 @@
   /* --- what the app tells the page --- */
   PAD.say = say;
   PAD.settings = settings;
-  PAD.back = function () { if (!$('lock').hidden) return $('kc').click(); if (!$('ask').hidden) return $('keep').click(); if (signing) return closeLogin(); if (open) shut(); };
+  PAD.back = function () { if (Ears.back()) return; if (!$('lock').hidden) return $('kc').click(); if (!$('ask').hidden) return $('keep').click(); if (signing) return closeLogin(); if (open) shut(); };
   PAD.pin = function (on, code) { if (PAD.pinned === on && PAD.code === code) return; PAD.pinned = on; PAD.code = code; if (on && open && !Lock.fresh()) shut(); if (open) rows(); };
   PAD.rest = function (on) { resting = on; if (on) { if (open && !signing) shut(); } else quick(true); };
   PAD.battery = function (n, plug) {
@@ -318,6 +319,7 @@
     $('low').hidden = plug || n > 15; $('low').textContent = 'Battery ' + n + '%. Plug it in.'; };
   PAD.awake = function () { draw(); quick(true); };
   document.addEventListener('visibilitychange', function () { if (!document.hidden) PAD.awake(); });
+  Ears.start({ say: say, look: function () { if (open) rows(); } });
   TV.start({ say: say, look: function () { draw(); if (open) rows(); } });
   draw(); light(); PAD.send({ act: 'ready' }); quick(true); setTimeout(keepUp, 4000);
 })();

@@ -19,6 +19,19 @@ adb logcat -c; adb logcat -v time Tablet2:V AndroidRuntime:E '*:S' > "$L" &
 adb install -r out-debug/PrayerClock-Tablet2.apk
 adb shell am start -W -n $A/.MainActivity --es set "$SET" --es from http://10.0.2.2:8000/
 sleep 12; js 'Kasa.near=Kasa.far=Kasa.sync=function(){};Kasa.set=function(d,on,f){setTimeout(function(){d.on=on;d.off=false;f(null)},300)};Kasa.all().forEach(function(d,i){d.off=false;d.on=i%3==1});Dreo.soon=function(){};PAD.awake();1'; sleep 2; shot 1-switches
+if [ -f tools/onlyears ]; then
+pip install -q cryptography numpy --break-system-packages 2>&1 | tail -1; which pico2wave ffmpeg || { sudo apt-get -qq update; sudo apt-get install -y -qq ffmpeg libttspico-utils; } > /dev/null 2>&1; python3 tools/quick.py make; python3 tools/peer.py one 47812 > $O/peer.txt 2>&1 & python3 tools/live.py 8011 > $O/live.txt 2>&1 &
+for i in $(seq 40); do [ -f /tmp/q3.pcm ] && [ -f /tmp/cues.json ] && break; sleep 2; done; adb shell pm grant $A android.permission.RECORD_AUDIO
+for q in q0 q1 q2 q3; do adb push /tmp/$q.pcm /data/local/tmp/$q.pcm; adb shell "run-as $A sh -c 'cat > files/$q.pcm' < /data/local/tmp/$q.pcm"; done
+S3=$(python3 -c "
+import sys,json,base64
+d=json.loads(base64.b64decode(sys.argv[1]));d['ears']=json.dumps({'name':'Noor','voice':'Puck'});d['_link']=base64.b64encode(bytes(range(32))).decode();print(base64.b64encode(json.dumps(d).encode()).decode())" "$SET")
+go() { adb shell am force-stop $A; sleep 2; adb shell am start -W -n $A/.MainActivity --es set "$S3" --es from http://10.0.2.2:8000/ --es one 10.0.2.2 --es live ws://10.0.2.2:8011/ws/x --es pcm $1.pcm; }
+H='["got","learned","woke","live","fail","two","is"].forEach(function(k){var f=Ears[k];Ears[k]=function(a,b,c){console.log("EARS "+k+" "+JSON.stringify([a,b,c]).slice(0,200));return f(a,b,c)}});1'
+go q0; sleep 9; js "$H"; js 'PAD.settings();1'; js 'Ears.rows(String).filter(function(r){return/Teach/.test(r[0])})[0][2]();1' 12; shot e-teach
+for i in $(seq 40); do grep -q "EARS learned" "$L" && break; sleep 4; done; sleep 3; shot e-learned
+for q in q1 q2 q3; do note "EARS $q"; go $q; sleep 9; js "$H" 1; ( sleep 12; shot e-$q ) & sleep $(python3 tools/quick.py long ${q#q}); done
+grep -vE "POS |pong" "$L" | grep -E "EARS|live|called|almost|link|knows|js |E/" | cut -c1-220 | tail -200 >> $O/results.txt; cat $O/peer.txt $O/live.txt >> $O/results.txt; note "crashes: $(grep -c 'FATAL EXCEPTION' "$L")"; exit 0; fi
 S=$(adb shell wm size | grep -o '[0-9]*x[0-9]*' | tail -1); W=${S%x*}; H=${S#*x}; [ "$W" -lt "$H" ] && { t=$W; W=$H; H=$t; }
 xy() { echo "$((W*$1/1000)) $((H*$2/1000))"; }
 hold() { adb shell input tap $(xy 844 917); sleep 4; js 'console.log("SHEET settings "+!settings.hidden+" pin "+!lock.hidden);1'; } # the gear

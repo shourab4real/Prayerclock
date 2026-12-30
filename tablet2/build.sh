@@ -14,6 +14,7 @@ APP=${APP_VERSION:-$(git rev-list --count HEAD -- app build.sh)}
 W=$(mktemp -d)
 mkdir -p "$W"/{res,gen,cls,dex,assets}
 cp -r web "$W/assets/web"
+cp ../app/assets/ear.bin "$W/assets/"
 echo "$WEB" > "$W/assets/web/version.txt"
 "$T/aapt2" compile --dir app/res -o "$W/res/r.zip"
 "$T/aapt2" link -I "$P" --manifest app/AndroidManifest.xml -A "$W/assets" \

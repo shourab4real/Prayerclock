@@ -5,7 +5,7 @@ var PAD = window.PAD || {};
   var port = window.ClockPort, wait = {}, last = 0;
   PAD.app = !!port;
   PAD.send = function (m) { if (port) port.post(JSON.stringify(m)); };
-  if (port) { var s = JSON.parse(port.start()); PAD.ip = s.ip; PAD.saved = s.saved; PAD.version = s.version; PAD.pinned = !!s.pinned; PAD.code = !!s.code; PAD.mic = !!s.mic; PAD.mute = !!s.mute; PAD.taught = !!s.taught; PAD.brain = !!s.brain; PAD.tv = s.tv; PAD.mine = !!s.mine; PAD.only = !!s.only; PAD.live = s.live || {}; }
+  if (port) { var s = JSON.parse(port.start()); PAD.ip = s.ip; PAD.saved = s.saved; PAD.version = s.version; PAD.pinned = !!s.pinned; PAD.code = !!s.code; PAD.mic = !!s.mic; PAD.mute = !!s.mute; PAD.taught = !!s.taught; PAD.brain = !!s.brain; PAD.tv = s.tv; PAD.mine = !!s.mine; PAD.only = !!s.only; PAD.live = s.live || {}; PAD.two = s.two; }
   window.addEventListener('error', function (e) { PAD.send({ act: 'broken', msg: String(e.message || 'error') + ' ' + String(e.filename || '').split('/').pop() + ':' + (e.lineno || 0) }); });
   /* saved settings live in the app's own locked storage; put them back before anything reads them */
   var kept = PAD.saved || {}; if (port) try { localStorage.clear(); } catch (e) {}

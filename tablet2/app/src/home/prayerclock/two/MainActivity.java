@@ -35,6 +35,8 @@ public class MainActivity extends Activity {
   private Updater updater;
   private Code code;
   private Tv tv;
+  private Link link;
+  private Listen listen;
   private long owner; // the PIN was just typed: Settings may be used until then
   private boolean toldPinned, ready, front, checking, resting, typing;
   private int running, tries, calm;
@@ -55,6 +57,13 @@ public class MainActivity extends Activity {
       public void put(String v) { store.put("_tv", v); }
     }, js -> ui.post(() -> run(js)));
     if (debug()) testing();
+    link = new Link(false, new Link.Safe() { public String get() { return store.hidden("link"); } public void put(String v) { store.put("_link", v); } }, new Link.Heard() {
+      @Override public void got(JSONObject m) { ui.post(() -> { try { listen.got(m); } catch (Exception e) { android.util.Log.w(TAG, "from Tablet 1", e); } }); }
+      @Override public void sound(byte[] b, double is, double need, boolean v) { }
+      @Override public void state(String s, String c) { ui.post(() -> { run("window.Ears&&Ears.two(" + q(s) + "," + q(c) + ")"); listen.linked(s.equals("here")); }); }
+    });
+    listen = new Listen(this, this::run, link);
+    link.start();
     root = new FrameLayout(this);
     root.setBackgroundColor(Color.BLACK);
     setContentView(root);
@@ -71,6 +80,9 @@ public class MainActivity extends Activity {
     try {
       String set = getIntent().getStringExtra("set"), from = getIntent().getStringExtra("from");
       if (from != null) { Updater.from = from; gap = 15_000; Net.quiet = true; }
+      if (getIntent().getStringExtra("pcm") != null) Ear.pretend = new File(getFilesDir(), getIntent().getStringExtra("pcm"));
+      if (getIntent().getStringExtra("live") != null) Talk.from = getIntent().getStringExtra("live");
+      if (getIntent().getStringExtra("one") != null) Link.fixed = getIntent().getStringExtra("one");
       if (set == null) return;
       JSONObject o = new JSONObject(new String(Base64.getDecoder().decode(set), "UTF-8"));
       for (Iterator<String> i = o.keys(); i.hasNext(); ) { String k = i.next(); store.put(k, o.getString(k)); }
@@ -122,7 +134,7 @@ public class MainActivity extends Activity {
 
   private final class Port {
     @JavascriptInterface public String start() {
-      try { return new JSONObject().put("ip", Net.address()).put("saved", store.all()).put("version", updater.appVersion + "." + running).put("pinned", pinned()).put("code", code.set()).put("tv", tv.state()).toString(); } catch (Exception e) { return "{\"saved\":{}}"; }
+      try { return new JSONObject().put("ip", Net.address()).put("saved", store.all()).put("version", updater.appVersion + "." + running).put("pinned", pinned()).put("code", code.set()).put("tv", tv.state()).put("ears", listen.state()).toString(); } catch (Exception e) { return "{\"saved\":{}}"; }
     }
     @JavascriptInterface public void post(String text) {
       try {
@@ -141,6 +153,7 @@ public class MainActivity extends Activity {
       case "broken": if (!ready) wrong(m.optString("msg")); break;
       case "code": code(m); break;
       case "tv": tv.ask(m); break;
+      case "ears": ears(m); break;
       case "ownerDone": owner = 0; break;
       case "light": light = m.isNull("v") ? -1 : (float) Math.min(1, Math.max(.05, m.getDouble("v"))); restAfter = m.optLong("rest", 60_000); touched = System.currentTimeMillis(); rest(false); break;
       case "pin":
@@ -159,6 +172,30 @@ public class MainActivity extends Activity {
       case "update": update(true); break;
       default:
     }
+  }
+
+  private void ears(JSONObject m) throws Exception {
+    boolean mic = checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) == android.content.pm.PackageManager.PERMISSION_GRANTED;
+    switch (m.optString("do")) {
+      case "meet": if (!mic) requestPermissions(new String[] {android.Manifest.permission.RECORD_AUDIO}, 3); link.introduce(); break;
+      case "same": link.same(m.optBoolean("yes")); break;
+      case "forget": link.forget(); break;
+      case "on": listen.on(m.optBoolean("on")); break;
+      case "teach": if (!mic && m.optString("step").equals("name")) { requestPermissions(new String[] {android.Manifest.permission.RECORD_AUDIO}, 4); break; } listen.teach(m.optString("step")); break;
+      case "newName": listen.forgetName(); break;
+      case "setup": link.send(new JSONObject().put("t", "setup").put("id", m.optInt("id")).put("name", m.optString("name")).put("voice", m.optString("voice")).put("said", m.optString("said"))); break;
+      case "tap": if (!mic) requestPermissions(new String[] {android.Manifest.permission.RECORD_AUDIO}, 3); else listen.tapped(); break;
+      case "sample": listen.sample(m.optString("text")); break;
+      case "wake": touched = System.currentTimeMillis(); rest(false); break;
+      case "end": listen.end(); break;
+      default:
+    }
+  }
+  @Override public void onRequestPermissionsResult(int code, String[] n, int[] r) {
+    boolean ok = r.length > 0 && r[0] == android.content.pm.PackageManager.PERMISSION_GRANTED;
+    listen.tend();
+    run("window.Ears&&Ears.may(" + ok + "," + (code == 4) + ")");
+    if (ok && code == 4) listen.teach("name");
   }
 
   // --- pinned: nothing else opens without the owner's PIN ---
@@ -313,7 +350,7 @@ public class MainActivity extends Activity {
     if (c != null) { c.setSystemBarsBehavior(pinned() ? WindowInsetsController.BEHAVIOR_SHOW_BARS_BY_SWIPE : WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE); c.hide(WindowInsets.Type.systemBars()); }
   }
   @Override protected void onStart() {
-    super.onStart(); tv.front(true);
+    super.onStart(); tv.front(true); listen.front(true);
     front = true; touched = System.currentTimeMillis(); battery = "";
     rest(false);
     registerReceiver(power, new android.content.IntentFilter(Intent.ACTION_BATTERY_CHANGED));
@@ -322,7 +359,7 @@ public class MainActivity extends Activity {
     ui.removeCallbacks(every); ui.postDelayed(every, 5000);
     ui.removeCallbacks(watchPin); ui.postDelayed(watchPin, 800);
   }
-  @Override protected void onStop() { super.onStop(); tv.front(false); front = false; try { unregisterReceiver(power); } catch (Exception e) { /* was not on */ } owner = 0; store.flush(); if (web != null) web.onPause(); }
+  @Override protected void onStop() { super.onStop(); tv.front(false); listen.front(false); front = false; try { unregisterReceiver(power); } catch (Exception e) { /* was not on */ } owner = 0; store.flush(); if (web != null) web.onPause(); }
   @Override protected void onResume() { super.onResume(); allowed(); }
   @Override protected void onDestroy() { super.onDestroy(); if (web != null) { web.destroy(); web = null; } }
   @Override @SuppressWarnings("deprecation") public void onBackPressed() { run("window.PAD&&PAD.back&&PAD.back()"); }

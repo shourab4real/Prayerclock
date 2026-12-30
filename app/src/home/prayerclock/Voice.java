@@ -242,12 +242,46 @@ final class Voice implements RecognitionListener {
         if (now) { Called base = Called.kept(numbers(), taughtFile().exists() ? taughtFile() : mine()); List<float[]> y = rows(heardFile(true)), n = rows(heardFile(false)); if (base != null && !y.isEmpty()) b = base.better(y, rows(lessons()), n); if (b != null) { if (!taughtFile().exists()) java.nio.file.Files.copy(mine().toPath(), taughtFile().toPath()); b.keep(mine()); } log("knows its name better: " + (b != null) + " from " + y.size() + " and " + n.size()); }
       } catch (Exception e) { android.util.Log.w("PrayerClock", "better", e); }
       Called d = b;
-      ui.post(() -> { if (now) learning = false; if (d == null || called != c) return; called = d; if (talk == null && !teaching) { stopMic(); tend(); } });
+      ui.post(() -> { if (now) learning = false; if (d == null || called != c) return; called = d; lendName(); if (talk == null && !teaching) { stopMic(); tend(); } });
     }, "better").start();
   }
   private File lessons() { return new File(a.getFilesDir(), "lessons.bin"); }
   private File taughtFile() { return new File(a.getFilesDir(), "taught.bin"); } // as it was taught, before it learned more by itself
   private void forgetCalls() { heardFile(true).delete(); heardFile(false).delete(); taughtFile().delete(); lessons().delete(); fresh.clear(); news = 0; }
+
+  // --- Tablet 2 hears for this one too ---
+
+  private Link link;
+  private boolean far; // the talk now gets its sound from there
+  private volatile Talk farTalk;
+  private volatile List<byte[]> farLead; // what came until the talk was ready
+  private boolean farNoisy;
+  private long wokeAt, farAt;
+  void link(Link l) { link = l; }
+  private void tell(String t) { if (link != null) try { link.send(new org.json.JSONObject().put("t", t)); } catch (Exception e) { /* no */ } }
+  /** Its name was called there first. */
+  void farWake(boolean noisy) {
+    if (talk != null || mute || !may || teaching || System.currentTimeMillis() - wokeAt < 2500 || !live().optBoolean("ok")) { tell("stop"); return; }
+    farNoisy = noisy;
+    farAt = System.currentTimeMillis();
+    farLead = new ArrayList<>();
+    log("called through Tablet 2");
+    page.run("Voice.far()");
+    ui.postDelayed(() -> { if (farLead != null && farTalk == null) farOver(); }, 3000);
+  }
+  /** On the link's own thread. */
+  void farSound(byte[] b, double is, double need, boolean voice) {
+    Talk t = farTalk;
+    if (t != null) { t.hear(b, is, need, voice); return; }
+    List<byte[]> l = farLead;
+    if (l != null) synchronized (l) { if (l.size() < 700) l.add(b); }
+  }
+  private void farOver() { far = false; farTalk = null; farLead = null; tell("stop"); }
+  void farGone() { if (far && talk != null) { endTalk(); page.run("Voice.live('end',{})"); } else farLead = null; }
+  /** What Tablet 2 needs for a talk of its own; it does not keep any of it. */
+  org.json.JSONObject lend() throws org.json.JSONException { return new org.json.JSONObject().put("key", key).put("kind", kind).put("ok", live().optBoolean("ok")).put("why", whyNot); }
+  /** The sound of this tablet's name, so that Tablet 2 knows it too. */
+  void lendName() { if (link == null) return; try { org.json.JSONObject m = new org.json.JSONObject().put("t", "name"); if (mine().length() > 0) m.put("model", Base64.getEncoder().encodeToString(java.nio.file.Files.readAllBytes(mine().toPath()))); link.send(m); } catch (Exception e) { log("name not sent"); } }
 
   // --- a real conversation ---
 
@@ -285,7 +319,9 @@ final class Voice implements RecognitionListener {
     return s;
   }
   /** Starts one: after its name (the last three seconds go along) or after a tap. */
-  void talk(org.json.JSONObject setup, boolean tapped) {
+  void talk(org.json.JSONObject setup, boolean tapped, boolean fromFar) {
+    List<byte[]> lead = farLead;
+    if (fromFar && lead == null) { page.run("Voice.live('end',{})"); return; }
     endTalk();
     if (mute || kind < 0 || key.isEmpty()) { page.run("Voice.live('fail',{why:'off'})"); return; }
     quiet(); after.clear(); wanted = saying = null; talking = asking = false;
@@ -300,8 +336,14 @@ final class Voice implements RecognitionListener {
       if (what.equals("fail")) { talk = null; String w = d.optString("why").toLowerCase(Locale.ROOT); broke(w); }
       if (what.equals("end")) talk = null;
       page.run("Voice.live(" + org.json.JSONObject.quote(what) + "," + d + ")");
-      if (talk == null) tend();
+      if (talk == null) { if (me[0] == farTalk) farOver(); tend(); }
     }));
+    if (fromFar) {
+      far = true;
+      talk.start();
+      synchronized (lead) { talk.called(new ArrayList<>(lead), farNoisy); farTalk = talk; farLead = null; }
+      return;
+    }
     tend();
     if (mic == null) { talk = null; page.run("Voice.live('fail',{why:'mic'})"); return; }
     mic.to(talk, tapped);
@@ -327,7 +369,7 @@ final class Voice implements RecognitionListener {
       talk.start();
     } catch (Exception e) { talk = null; }
   }
-  private void endTalk() { Talk t = talk; talk = null; if (t != null) t.end(); }
+  private void endTalk() { Talk t = talk; talk = null; if (t != null) { t.end(); if (t == farTalk) farOver(); } }
 
   // --- listening ---
 
@@ -383,7 +425,7 @@ final class Voice implements RecognitionListener {
       Called c = null;
       try { c = Called.learn(numbers(), n, t); if (c != null) { c.keep(mine()); forgetCalls(); rows(lessons(), c.taught); c.taught = null; } Whose w = Whose.learn(numbers(), n); whose = w; if (w != null) w.keep(whoseFile()); else whoseFile().delete(); android.util.Log.i("PrayerClock", "learned in " + Called.took); } catch (Exception e) { c = null; android.util.Log.w("PrayerClock", "learn", e); }
       Called d = c;
-      ui.post(() -> { loading = false; if (d != null) called = d; stopMic(); tend(); page.run("PAD.mine=" + knows() + ";Voice.learned(" + (d != null) + ")"); });
+      ui.post(() -> { loading = false; if (d != null) { called = d; lendName(); } stopMic(); tend(); page.run("PAD.mine=" + knows() + ";Voice.learned(" + (d != null) + ")"); });
     }, "learn").start();
   }
   /** Another name: what was learned about the old one goes. */
@@ -458,7 +500,7 @@ final class Voice implements RecognitionListener {
     ears = job;
     me[0] = mic = new Ear(job, job == Ear.NAME ? called : null, new Ear.Heard() {
       @Override public void speech(ParcelFileDescriptor p) { ui.post(() -> Voice.this.speech(me[0], p)); }
-      @Override public void name(boolean trusted, boolean noisy) { ui.post(() -> { if (mic == me[0]) page.run("Voice.woke(" + trusted + "," + noisy + ")"); }); }
+      @Override public void name(boolean trusted, boolean noisy) { ui.post(() -> { if (mic != me[0]) return; if (far || farLead != null) { if (farTalk != null && farTalk.speaking()) farTalk.interrupt(); return; } if (trusted) wokeAt = System.currentTimeMillis(); page.run("Voice.woke(" + trusted + "," + noisy + ")"); }); }
       @Override public void silent() { ui.post(() -> { if (mic == me[0]) page.run("Voice.silent()"); }); }
       @Override public void pause(boolean spoke) { ui.post(() -> { if (mic == me[0]) page.run("Voice.pause(" + spoke + ")"); }); }
       @Override public void sounded(float[] now, float[] missed) { ui.post(() -> { fresh.clear(); fresh.add(now); if (missed != null) fresh.add(missed); }); }
@@ -472,7 +514,7 @@ final class Voice implements RecognitionListener {
     ui.postDelayed(() -> { if (mic == me[0] && mic.failed) { mic = null; hold = System.currentTimeMillis() + 5000; tend(); } }, 1500);
   }
   private void stopMic() {
-    if (talk != null && mic != null) { endTalk(); page.run("Voice.live('end',{})"); }
+    if (talk != null && mic != null && !far) { endTalk(); page.run("Voice.live('end',{})"); }
     if (mic != null) { mic.end(); mic = null; }
     shut(next);
     next = null;
