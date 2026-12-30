@@ -36,6 +36,8 @@ final class Called {
     before = s;
     return count < 2 ? -99 : both;
   }
+  /** What its ear made of the last second, as numbers. */
+  float[] now() { return row(k -> past[(Math.max(0, count - 1 - k)) % past.length]); }
   private double score(float[] f) { double s = w[N]; for (int i = 0; i < N; i++) s += w[i] * (f[i] - mid[i]) / wide[i]; return s; }
 
   private interface At { float[] get(int back); }
@@ -43,6 +45,7 @@ final class Called {
   private static float[] unit(float[] e) { double s = 0; for (float v : e) s += v * v; float z = (float) (10 / Math.sqrt(s + 1e-9)); float[] o = new float[e.length]; for (int i = 0; i < o.length; i++) o[i] = e[i] * z; return o; }
 
   static String took = "";
+  List<float[]> taught; // some of what it was taught, right after learning
   // --- learning ---
 
   /** Where the words are in a recording, in samples: {from, to}; null when nothing clear was said. */
@@ -96,6 +99,36 @@ final class Called {
   private static List<float[]> all(Sound.Numbers n, short[] x) { Sound s = new Sound(n); List<float[]> l = new ArrayList<>(); for (int i = 0; i + Sound.STEP <= x.length; i += Sound.STEP) { float[] e = s.hear(x, i); if (e != null) l.add(unit(e)); } return l; }
   private static float[] row(List<float[]> l, int i) { return row(k -> l.get(Math.max(0, i - k))); }
 
+  private static List<float[]> strangers(Sound.Numbers n) {
+    List<float[]> no = new ArrayList<>();
+    for (int c = 0; c < n.talk.length; c++) {
+      byte[] t = n.talk[c];
+      List<float[]> l = new ArrayList<>();
+      for (int i = 0; i < t.length; i += Sound.OUT) { float[] e = new float[Sound.OUT]; for (int k = 0; k < e.length; k++) e[k] = t[i + k]; l.add(unit(e)); }
+      for (int i = c % 2; i < l.size(); i += 2) no.add(row(l, i));
+    }
+    return no;
+  }
+  /** Knows the name a little better from how it was really called (yes), and from what only sounded like it (not). Stays close to what it was taught;
+      null when that would make it answer to ordinary talk. */
+  Called better(List<float[]> real, List<float[]> taught, List<float[]> not) {
+    List<float[]> no = strangers(numbers), yes = new ArrayList<>(real), x;
+    yes.addAll(taught);
+    x = new ArrayList<>(yes);
+    x.addAll(no);
+    x.addAll(not);
+    float[][] f = new float[x.size()][N];
+    double[] g = new double[f.length];
+    for (int i = 0; i < f.length; i++) {
+      for (int k = 0; k < N; k++) f[i][k] = (float) ((x.get(i)[k] - mid[k]) / wide[k]);
+      g[i] = i < real.size() ? Math.min(6, 60.0 / real.size()) : i < yes.size() ? 60.0 / taught.size() : i < yes.size() + no.size() ? 100.0 / no.size() : Math.min(.8, 8.0 / not.size());
+    }
+    Called c = new Called(numbers, solve(f, g, yes.size(), w), mid, wide);
+    int was = 0, is = 0;
+    for (float[] r : no) { if (score(r) > 1.5) was++; if (c.score(r) > 1.5) is++; }
+    return is > was + 1 + no.size() / 2000 ? null : c;
+  }
+
   static Called learn(Sound.Numbers n, List<short[]> names, List<short[]> talk) {
     long t0 = System.nanoTime();
     List<float[]> yes = new ArrayList<>(), own = new ArrayList<>(), no = new ArrayList<>();
@@ -120,12 +153,7 @@ final class Called {
       return o;
     }).collect(java.util.stream.Collectors.toList());
     for (int q = 0; q < rows.size(); q++) (q / WAYS < names.size() ? yes : own).addAll(rows.get(q));
-    for (int c = 0; c < n.talk.length; c++) {
-      byte[] t = n.talk[c];
-      List<float[]> l = new ArrayList<>();
-      for (int i = 0; i < t.length; i += Sound.OUT) { float[] e = new float[Sound.OUT]; for (int k = 0; k < e.length; k++) e[k] = t[i + k]; l.add(unit(e)); }
-      for (int i = c % 2; i < l.size(); i += 2) no.add(row(l, i));
-    }
+    no.addAll(strangers(n));
     long t1 = System.nanoTime();
     if (yes.size() < 20) return null;
     double[] mid = new double[N], wide = new double[N];
@@ -142,19 +170,22 @@ final class Called {
       for (int k = 0; k < N; k++) f[i][k] = (float) ((x.get(i)[k] - mid[k]) / wide[k]);
       g[i] = .1 * 2000 * (i < yes.size() ? .5 / yes.size() : i < yes.size() + no.size() ? .5 * (1 - part) / no.size() : .5 * part / own.size());
     }
-    double[] w = solve(f, g, yes.size());
+    double[] w = solve(f, g, yes.size(), null);
     took = (t1 - t0) / 1_000_000 + " + " + (System.nanoTime() - t1) / 1_000_000 + " ms";
-    return new Called(n, w, mid, wide);
+    Called c = new Called(n, w, mid, wide);
+    c.taught = new ArrayList<>();
+    for (int i = 0; i < yes.size(); i += Math.max(1, yes.size() / 90)) c.taught.add(yes.get(i));
+    return c;
   }
 
   /** The line that best divides the first "yes" rows from the rest (logistic regression, by Newton's method). */
-  private static double[] solve(float[][] f, double[] g, int yes) {
+  private static double[] solve(float[][] f, double[] g, int yes, double[] from) {
     int d = N + 1;
-    double[] w = new double[d];
+    double[] w = from == null ? new double[d] : from.clone();
     for (int turn = 0; turn < 14; turn++) {
       double[] s = new double[d];
       float[][] h = new float[d][d];
-      for (int i = 0; i < d; i++) { s[i] = i < N ? w[i] : 0; h[i][i] = i < N ? 1 : 1e-6f; }
+      for (int i = 0; i < d; i++) { s[i] = from != null ? 2 * (w[i] - from[i]) : i < N ? w[i] : 0; h[i][i] = from != null ? 2 : i < N ? 1 : 1e-6f; }
       for (int r = 0; r < f.length; r++) {
         float[] x = f[r];
         double z = w[N];

@@ -206,6 +206,49 @@ final class Voice implements RecognitionListener {
     for (int i = 0; i < l.length - 80; i++) l[i].delete();
   }
 
+  // --- it gets to know the way it is really called ---
+
+  private final List<float[]> fresh = new ArrayList<>(); // how the last call sounded, until it is clear that it was one
+  private int news;
+  private boolean learning;
+  private File heardFile(boolean yes) { return new File(a.getFilesDir(), yes ? "calls.bin" : "nots.bin"); }
+  private static List<float[]> rows(File f) {
+    List<float[]> l = new ArrayList<>();
+    try (java.io.DataInputStream d = new java.io.DataInputStream(new java.io.BufferedInputStream(new java.io.FileInputStream(f)))) { int n = Math.min(200, d.readInt()), w = Math.min(4000, d.readInt()); for (int i = 0; i < n; i++) { float[] r = new float[w]; for (int k = 0; k < w; k++) r[k] = d.readFloat(); l.add(r); } } catch (Exception e) { /* none yet */ }
+    return l;
+  }
+  private static void rows(File f, List<float[]> l) {
+    File t = new File(f.getPath() + ".new");
+    try (java.io.DataOutputStream o = new java.io.DataOutputStream(new java.io.BufferedOutputStream(new java.io.FileOutputStream(t)))) { o.writeInt(l.size()); o.writeInt(l.get(0).length); for (float[] r : l) for (float v : r) o.writeFloat(v); } catch (Exception e) { return; }
+    t.renameTo(f);
+  }
+  /** yes: it was really called, and a call missed just before it counts too. Otherwise it only sounded like it. */
+  private void real(boolean yes) {
+    if (fresh.isEmpty() || called == null) return;
+    List<float[]> l = new ArrayList<>(yes ? fresh : fresh.subList(0, 1));
+    fresh.clear();
+    news += l.size();
+    boolean now = news >= 2 && !learning;
+    if (now) { news = 0; learning = true; }
+    Called c = called;
+    new Thread(() -> {
+      android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND);
+      Called b = null;
+      try {
+        List<float[]> all = rows(heardFile(yes));
+        all.addAll(l);
+        while (all.size() > (yes ? 60 : 30)) all.remove(0);
+        rows(heardFile(yes), all);
+        if (now) { Called base = Called.kept(numbers(), taughtFile().exists() ? taughtFile() : mine()); List<float[]> y = rows(heardFile(true)), n = rows(heardFile(false)); if (base != null && !y.isEmpty()) b = base.better(y, rows(lessons()), n); if (b != null) { if (!taughtFile().exists()) java.nio.file.Files.copy(mine().toPath(), taughtFile().toPath()); b.keep(mine()); } log("knows its name better: " + (b != null) + " from " + y.size() + " and " + n.size()); }
+      } catch (Exception e) { android.util.Log.w("PrayerClock", "better", e); }
+      Called d = b;
+      ui.post(() -> { if (now) learning = false; if (d == null || called != c) return; called = d; if (talk == null && !teaching) { stopMic(); tend(); } });
+    }, "better").start();
+  }
+  private File lessons() { return new File(a.getFilesDir(), "lessons.bin"); }
+  private File taughtFile() { return new File(a.getFilesDir(), "taught.bin"); } // as it was taught, before it learned more by itself
+  private void forgetCalls() { heardFile(true).delete(); heardFile(false).delete(); taughtFile().delete(); lessons().delete(); fresh.clear(); news = 0; }
+
   // --- a real conversation ---
 
   private Talk talk;
@@ -253,6 +296,7 @@ final class Voice implements RecognitionListener {
     me[0] = talk = new Talk(key, setup, kind, null, false, (what, d) -> ui.post(() -> {
       if (me[0] != talk) return;
       if (what.equals("up")) misses = 0;
+      if (what.equals("do") || what.equals("end") && me[0].turns() > 1) real(true); else if (what.equals("end") && me[0].notForIt()) real(false);
       if (what.equals("fail")) { talk = null; String w = d.optString("why").toLowerCase(Locale.ROOT); broke(w); }
       if (what.equals("end")) talk = null;
       page.run("Voice.live(" + org.json.JSONObject.quote(what) + "," + d + ")");
@@ -336,13 +380,13 @@ final class Voice implements RecognitionListener {
     talk3.clear();
     new Thread(() -> {
       Called c = null;
-      try { c = Called.learn(numbers(), n, t); if (c != null) c.keep(mine()); Whose w = Whose.learn(numbers(), n); whose = w; if (w != null) w.keep(whoseFile()); else whoseFile().delete(); android.util.Log.i("PrayerClock", "learned in " + Called.took); } catch (Exception e) { c = null; android.util.Log.w("PrayerClock", "learn", e); }
+      try { c = Called.learn(numbers(), n, t); if (c != null) { c.keep(mine()); forgetCalls(); rows(lessons(), c.taught); c.taught = null; } Whose w = Whose.learn(numbers(), n); whose = w; if (w != null) w.keep(whoseFile()); else whoseFile().delete(); android.util.Log.i("PrayerClock", "learned in " + Called.took); } catch (Exception e) { c = null; android.util.Log.w("PrayerClock", "learn", e); }
       Called d = c;
       ui.post(() -> { loading = false; if (d != null) called = d; stopMic(); tend(); page.run("PAD.mine=" + knows() + ";Voice.learned(" + (d != null) + ")"); });
     }, "learn").start();
   }
   /** Another name: what was learned about the old one goes. */
-  void unlearn() { mine().delete(); whoseFile().delete(); whose = null; called = null; stopMic(); tend(); }
+  void unlearn() { forgetCalls(); mine().delete(); whoseFile().delete(); whose = null; called = null; stopMic(); tend(); }
   private void clip(short[] x) {
     if (!teaching) return;
     int[] w = Called.words(x);
@@ -408,6 +452,7 @@ final class Voice implements RecognitionListener {
       @Override public void name(boolean trusted, boolean noisy) { ui.post(() -> { if (mic == me[0]) page.run("Voice.woke(" + trusted + "," + noisy + ")"); }); }
       @Override public void silent() { ui.post(() -> { if (mic == me[0]) page.run("Voice.silent()"); }); }
       @Override public void pause(boolean spoke) { ui.post(() -> { if (mic == me[0]) page.run("Voice.pause(" + spoke + ")"); }); }
+      @Override public void sounded(float[] now, float[] missed) { ui.post(() -> { fresh.clear(); fresh.add(now); if (missed != null) fresh.add(missed); }); }
       @Override public void almost(String why) { ui.post(() -> { if (mic == me[0]) page.run("Voice.almost('" + why + "')"); }); }
       @Override public void claps() { ui.post(() -> { if (mic == me[0]) page.run("Voice.clap()"); }); }
       @Override public void clip(short[] x) { ui.post(() -> { if (mic == me[0]) Voice.this.clip(x); }); }

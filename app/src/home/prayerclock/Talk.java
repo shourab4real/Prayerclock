@@ -130,6 +130,7 @@ final class Talk {
       answered = true;
       if (g.optString("name").equals("end_conversation")) { bye = true; result(g.optString("id"), g.optString("name"), "ok"); its = false; continue; }
       jobs++;
+      did = true;
       log("live asks for " + g.optString("name") + " " + ms(asked) + " ms after the last word");
       tell("do", new JSONObject().put("id", g.optString("id")).put("name", g.optString("name")).put("args", g.optJSONObject("args")));
     }
@@ -200,7 +201,7 @@ final class Talk {
     if (talking || !up) { if (!up && ms(began) > 7000) fail("slow"); return; }
     if (jobs > 0) { if (ms(asked) > 45_000) finish(); return; }
     if (asked != 0 && !answeredSince()) { if (ms(asked) > 7000) { if (answered) finish(); else fail("silent"); } return; }
-    if (said && ms(quietAt) > (loudRoom && !question ? 1200 : question ? 9000 : 7000)) finish();
+    if (said && ms(quietAt) > (question ? 10_000 : loudRoom ? 5000 : 8000)) finish();
     if (!said && ms(began) > 9000) finish();
   }
   private boolean question, said;
@@ -212,12 +213,15 @@ final class Talk {
   private int low, high, long_;
   private double echo;
   private long spokeAt;
+  private final double[] turn = new double[250]; // how loud this sentence was, over the last five seconds
+  private int tn, more_;
+  private double mine;
   private boolean words; // more than the name was said
   private final ArrayDeque<byte[]> lead = new ArrayDeque<>();
   private byte[] half;
 
   /** It was called: what was said since, starting a moment before the name. */
-  void called(Collection<byte[]> before, boolean noisy) { loudRoom = noisy; talking = said = true; low = long_ = 0; out.add("{\"realtimeInput\":{\"activityStart\":{}}}"); for (byte[] b : before) send(b); }
+  void called(Collection<byte[]> before, boolean noisy) { loudRoom = noisy; talking = said = true; low = long_ = tn = more_ = 0; mine = 0; out.add("{\"realtimeInput\":{\"activityStart\":{}}}"); for (byte[] b : before) send(b); }
   /** It was tapped: wait for the first word. */
   void tapped() { began = System.nanoTime(); }
   /** 20 ms from the microphone. is: how loud. need: what the voice of the one who called has at least. voice: it sounds like talk. */
@@ -226,29 +230,39 @@ final class Talk {
     if (talking) {
       send(b);
       long_++;
-      if (is < need) low++; else { low = Math.max(0, low - 4); if (long_ > 22) words = true; }
-      if (low >= (words ? 32 : 42) || long_ > 1100) stop();
+      /* quiet is judged by this very sentence: well below how loud it was said, whatever else is on in the room */
+      turn[tn++ % turn.length] = is;
+      if (long_ % 10 == 0 && words) { double[] s = Arrays.copyOf(turn, Math.min(tn, turn.length)); Arrays.sort(s); mine = s[s.length * 4 / 5]; }
+      if (is < Math.max(need, mine * .3)) low++; else { low = Math.max(0, low - 4); if (long_ > 14 && ++more_ > 6) words = true; }
+      /* only its name was said: it goes on listening for the rest, and asks after two seconds */
+      if (low >= (words ? 32 : 100) || long_ > 800) stop();
       return;
     }
     lead.add(b);
-    if (lead.size() > 22) lead.poll();
+    if (lead.size() > 65) lead.poll();
     boolean loud;
     if (speaking) {
       /* its own voice comes back through the microphone: only a clearly louder one interrupts it */
       if (ms(spokeAt) < 700) { echo = Math.max(echo, is); high = 0; return; }
-      loud = is > Math.max(need * 1.2, echo * 1.5) && voice;
+      loud = is > Math.max(need * 1.2, echo * 1.5) && is > 24;
       echo += (is - echo) * (is > echo ? loud ? .004 : .05 : .002);
-    } else { if (ms(quietAt) < 180) { high = 0; return; } loud = voice && is > need * (loudRoom ? 1.8 : 1); }
+    } else { loud = is > need; if (ms(quietAt) < 120) { high = 0; return; } }
     high = loud ? high + 1 : Math.max(0, high - 1);
-    if (high < (speaking ? 11 : 6)) return;
+    if (high < (speaking ? 11 : loudRoom ? 9 : 6)) return;
     begin();
   }
   boolean speaking() { return speaking; }
   /** Its name was called while it was talking: that always stops it. */
+  int turns() { return turns; }
+  /** It ended the talk at once, without a job: that was not meant for it. */
+  boolean notForIt() { return bye && turns <= 1 && !did; }
+  private volatile int turns;
+  private volatile boolean did;
   void interrupt() { if (!talking && !over) begin(); }
   private void begin() {
     if (speaking || more) { if (more) skip = true; sound.clear(); flush = true; log("live was interrupted"); }
-    high = low = long_ = 0;
+    high = low = long_ = tn = more_ = 0;
+    mine = 0;
     words = talking = said = true;
     its = turnDone = false;
     you.setLength(0);
@@ -259,6 +273,7 @@ final class Talk {
   }
   private void stop() {
     talking = false;
+    turns++;
     if (half != null) { put(half); half = null; }
     out.add("{\"realtimeInput\":{\"activityEnd\":{}}}");
     asked = System.nanoTime();

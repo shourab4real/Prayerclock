@@ -27,6 +27,8 @@ final class Ear extends Thread {
     void claps();
     /** It heard something like its name and did not answer: "far" from sure, or "other" voice. */
     void almost(String why);
+    /** How its name sounded this time, and the time before when that was missed: only numbers, to know it better next time. */
+    void sounded(float[] now, float[] missed);
   }
   static final int RATE = 16000, STEP = 320; // 20 ms
   static final int NAME = 0, ASK = 1, TEACH = 2;
@@ -113,8 +115,10 @@ final class Ear extends Thread {
   private static long tried;
   private int peakAt = -1;
   private double peak;
+  private float[] peakRow;
+  private static float[] missedRow;
   private static boolean again() { return tried != 0 && System.nanoTime() - tried < 20_000_000_000L; }
-  private void missed(String why) { tried = System.nanoTime(); java.util.Arrays.fill(wait, -1); most = 0; heard.almost(why); }
+  private void missed(String why) { tried = System.nanoTime(); missedRow = peakRow; java.util.Arrays.fill(wait, -1); most = 0; heard.almost(why); }
   /** How sure it has to be. Asked for less in a quiet room and when called again; with a TV on that holds only for a voice louder than the TV. */
   private double bar(int at) {
     double[] now = new double[Math.min(Math.min(at, levels.length), 50)];
@@ -122,7 +126,7 @@ final class Ear extends Thread {
     java.util.Arrays.sort(now);
     double c = now[now.length * 4 / 5];
     boolean calm = usual(.5) <= c * .12, clear = calm || c > usual(.85) * 1.3;
-    return again() && clear ? 1.4 : calm ? 2.1 : over(at) ? 1.8 : Called.SURE;
+    return again() && clear ? 1.1 : calm ? 1.5 : over(at) ? 1.6 : 2.1;
   }
   private double smooth(int at) { return (levels[(at - 1) % levels.length] + levels[(at + levels.length - 2) % levels.length] + levels[(at + levels.length - 3) % levels.length]) / 3; }
 
@@ -223,9 +227,9 @@ final class Ear extends Thread {
         if (now != null) {
           if (now.over()) { still(null); guest = null; given = false; if (called != null) called.forget(); rest = 25; continue; }
           boolean first = !given;
-          if (first) { given = true; still(mic); if (tapped) now.tapped(); else { List<byte[]> l = new ArrayList<>(); for (short[] y : before) l.add(louder(y)); now.called(l, usual(.5) > caller * .12); } }
+          if (first) { given = true; still(mic); if (tapped) now.tapped(); else { List<byte[]> l = new ArrayList<>(); for (short[] y : before) l.add(louder(y)); now.called(l, usual(.5) > caller * .12 && usual(.85) > ear.floor * 1.8); /* a fan is not a TV */ } }
           /* what counts as the owner still talking: a part of how loud the name was called, and more than a TV has */
-          double need = tapped ? Math.max(24, usual(.85) * 1.1) : Math.max(caller * .2, Math.min(caller * .6, usual(.85) * 1.15));
+          double need = tapped ? Math.max(24, usual(.85) * 1.1) : Math.max(caller * .15, Math.min(caller * .45, usual(.85) * 1.1));
           if (!first || tapped) now.hear(louder(x), smooth(at), Math.max(need, ear.floor * 1.5), ear.talk);
           if (called != null && now.speaking()) { if (!says) { says = true; called.forget(); } System.arraycopy(x, 0, four, (at - 1) % 4 * STEP, STEP); if (at % 4 == 0 && called.feed(four) >= 2.1) now.interrupt(); } else says = false;
           continue;
@@ -235,10 +239,10 @@ final class Ear extends Thread {
         if (at % 4 != 0) continue;
         double like = called.feed(four);
         if (peakAt >= 0 && at - peakAt > 45) { peakAt = -1; if (rest == 0) missed("far"); }
-        if (like < Called.MAYBE) continue;
+        if (like < (again() ? 1.1 : Called.MAYBE)) continue;
         if (out == null) { open(before, 100); length = quiet = 0; }
-        if (rest == 0 && like < bar(at)) { if (peakAt < 0 || like > peak) { peakAt = at; peak = like; } continue; }
-        if (rest == 0) { rest = 75; peakAt = -1; boolean second = again(); length = quiet = 0; calledNow(at); java.util.Arrays.fill(wait, -1); most = 0; double u = usual(.85); boolean noisy = usual(.5) > caller * .12; if (noisy || second || !stranger(before)) { tried = caller > u * 1.4 ? 0 : System.nanoTime(); heard.name(caller > u * (second ? 1.1 : 1.4), noisy); } else { spoke = -1; missed("other"); android.util.Log.i("PrayerClock", "another voice"); } }
+        if (rest == 0 && like < bar(at)) { if (peakAt < 0 || like > peak) { peakAt = at; peak = like; peakRow = called.now(); } continue; }
+        if (rest == 0) { rest = 75; peakAt = -1; boolean second = again(), plain = like >= 3; heard.sounded(called.now(), second ? missedRow : null); missedRow = null; length = quiet = 0; calledNow(at); java.util.Arrays.fill(wait, -1); most = 0; double u = usual(.85); boolean noisy = usual(.5) > caller * .12; if (noisy || second || !stranger(before)) { tried = caller > u * 1.4 ? 0 : System.nanoTime(); heard.name(plain || caller > u * (second ? 1 : 1.3), noisy); } else { spoke = -1; missed("other"); android.util.Log.i("PrayerClock", "another voice"); } }
       }
     } catch (Exception e) { failed = true; android.util.Log.w("PrayerClock", "ear", e); } finally {
       still(null);
