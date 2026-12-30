@@ -188,7 +188,7 @@ var Music = (function () {
   function dial() { var r = 44, c = 2 * Math.PI * r; return '<svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="44"/><circle class="a" cx="50" cy="50" r="44" stroke-dasharray="' + (c * lev).toFixed(1) + ' ' + c.toFixed(1) + '" transform="rotate(-90 50 50)"/></svg><b>' + Math.round(lev * 100) + '</b>'; }
   function hand(m) {
     if (m.e === 'no') { handsNo = /NotAllowed/.test(m.why) ? 'Camera not allowed' : 'No camera'; return; } if (m.e === 'on') { handsNo = ''; return; }
-    if (m.e === 'pace' || m.e === 'bad') return console.log('hands ' + JSON.stringify(m)); if (now.s === -9 || !hands) return;
+    if (m.e === 'pace' || m.e === 'bad' || m.e === 'ready') return console.log('hands ' + JSON.stringify(m)); if (now.s === -9 || !hands) return;
     if (m.e === 'ring') { if (m.on) { askLoud(true); sentLev = -1; ring(dial(), 6000); } else ring(dial(), 700); }
     else if (m.e === 'turn') { lev = Math.max(0, Math.min(1, lev + m.by * .25)); loudAt = Date.now(); level(lev); if (Math.abs(lev - sentLev) >= .015 || lev === 0 || lev === 1) { sentLev = lev; PAD.send({ act: 'volume', v: lev }); } ring(dial(), 2500); }
     else if (m.e === 'palm') { ring('<i>' + v(playing() ? 'pause' : 'play') + '</i>', 1100); press('pp'); }
