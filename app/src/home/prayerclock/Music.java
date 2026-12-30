@@ -265,6 +265,21 @@ final class Music {
   }
   private static JSONObject embed(String url) throws Exception { JSONObject r = web(OEMBED + "?format=json&url=" + enc(url), null, null); return r.optInt("_s") == 200 ? r : null; }
 
+  /** One that the owner opened on YouTube's own page. */
+  void add(String id, String name) {
+    if (!number(id) || mine(id)) return;
+    try {
+      synchronized (this) {
+        JSONArray a = links();
+        JSONObject o = null;
+        for (int i = 0; i < a.length(); i++) if (a.getJSONObject(i).optString("id").equals(id)) o = a.getJSONObject(i);
+        if (o == null) a.put(o = new JSONObject().put("id", id).put("n", "Playlist " + (a.length() + 1)).put("c", 0));
+        if (!name.isEmpty()) o.put("n", name);
+        keep("links", a);
+      }
+      show();
+    } catch (Exception e) { /* not possible */ }
+  }
   void forget(String id) {
     JSONArray a = links(), b = new JSONArray();
     for (int i = 0; i < a.length(); i++) if (!a.optJSONObject(i).optString("id").equals(id)) b.put(a.optJSONObject(i));

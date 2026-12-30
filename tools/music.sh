@@ -4,12 +4,15 @@ begin() { adb shell am force-stop home.prayerclock; sleep 1; adb shell am start 
 js '["state","songs","now","sent","speakers","speakerNo"].forEach(function(k){var f=Music[k];Music[k]=function(){console.log("MUSIC "+k+" "+JSON.stringify([].slice.call(arguments)).slice(0,300));return f.apply(null,arguments)}});var bn=0,bf=Music.bars;Music.bars=function(t){if(bn++%40==0||t===null)console.log("BARS "+t);bf(t)};1'; }
 adb shell pm grant home.prayerclock android.permission.RECORD_AUDIO; adb forward tcp:47914 tcp:47814
 begin --es set "$SET"; js 'console.log("MARK open");Music.open();1' 4; shot m1
+js 'console.log("MARK picked "+JSON.stringify(PAD.x||0));1' 9; shot p1; js 'JSON.stringify([].map.call(document.querySelectorAll("#mlists .it,#msongs .it"),function(n){return n.textContent}))'
+js 'console.log("MARK only its own page");PAD.send({act:"music",do:"stop"});1' 1; js 'PAD.send({act:"music",do:"door",on:true});1' 2; KEY_=$(grep -o '"door":"[^"]*' "$L" | tail -1 | grep -o '[^/]*$'); curl -s --data-urlencode "link=https://youtube.com/playlist?list=PLownonly1234" http://127.0.0.1:47914/$KEY_ > /dev/null; sleep 2; js 'Music.picked("PLownonly1234");1' 5; shot p2; adb shell input keyevent 4; adb shell input keyevent 4; sleep 3; shot p3
+js '["PLpicked12345","PLownonly1234"].forEach(function(i){PAD.send({act:"music",do:"forget",id:i})});Music.act({do:"stop"});PAD.send({act:"music",do:"door",on:true});1' 3
 KEY_=$(js 'PAD.musicDoor=1;1' 1; grep -o '"door":"[^"]*' "$L" | tail -1 | grep -o '[^/]*$'); note "door key length ${#KEY_}"; P=http://127.0.0.1:47914
 curl -s $P/ | tail -c 120 >> $O/results.txt; echo >> $O/results.txt; curl -s $P/$KEY_ > $O/phone.html; note "page $(wc -c < $O/phone.html)"
 curl -s --data-urlencode "link=https://youtube.com/playlist?list=PLPRIVATE1234&si=x" $P/$KEY_ | grep -o 'class=s>[^<]*' | head -1 >> $O/results.txt
 curl -s --data-urlencode "link=https://youtube.com/playlist?list=PLlinked12345&si=x" $P/$KEY_ | grep -o 'class=s>[^<]*' | head -1 >> $O/results.txt
 sleep 2; shot m2; js 'console.log("MARK linked list");document.querySelector("#mlists .it").click();1' 8; shot m3; js 'JSON.stringify([].map.call(document.querySelectorAll("#msongs .it"),function(n){return n.textContent}))'
-js 'console.log("MARK account");1' 1; js 'document.querySelector("[data-l=\"+\"]").click();1' 2; KEY_=$(grep -o '"door":"[^"]*' "$L" | tail -1 | grep -o '[^/]*$')
+js 'console.log("MARK account");1' 1; js 'document.querySelector("[data-l=\"+\"]");PAD.send({act:"music",do:"door",on:true});1' 2; KEY_=$(grep -o '"door":"[^"]*' "$L" | tail -1 | grep -o '[^/]*$')
 curl -s --data-urlencode "id=999-zzz.apps.googleusercontent.com" --data-urlencode "secret=GOCSPX-abcdefghijklmnop" $P/$KEY_ | grep -o 'class=s>[^<]*' | head -1 >> $O/results.txt; sleep 3; shot m4
 curl -s --data-urlencode "id=123-abc.apps.googleusercontent.com" --data-urlencode "secret=GOCSPX-abcdefghijklmnop" $P/$KEY_ | grep -o 'class=s>[^<]*' | head -1 >> $O/results.txt; sleep 2; note "phone sees $(curl -s $P/$KEY_/now)"; shot m5; sleep 9; note "phone sees $(curl -s $P/$KEY_/now)"; shot m6
 js 'console.log("key in page: "+/GOCSPX|"RT"|"AT"/.test(JSON.stringify(localStorage)+JSON.stringify(PAD.music)));1'

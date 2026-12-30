@@ -137,7 +137,7 @@ public class MainActivity extends Activity {
       String fake = getIntent().getStringExtra("cars");
       if (fake != null) { Cars.LOGIN = Cars.TOKEN = Cars.COGNITO = Cars.API = Cars.MFA = Cars.GMIN = Cars.GMAPI = fake; Cars.EVERY = 700; Cars.WAIT = 8000; }
       String mus = getIntent().getStringExtra("music");
-      if (mus != null) { Music.AUTH = Music.API = Music.OEMBED = mus; Tile.SCRIPT = mus + "/iframe_api"; }
+      if (mus != null) { Music.AUTH = Music.API = Music.OEMBED = mus; Tile.SCRIPT = mus + "/iframe_api"; LISTS = mus + "/feed"; }
       if (getIntent().getStringExtra("brain") != null) Brain.from = getIntent().getStringExtra("brain");
       if (getIntent().getStringExtra("live") != null) Talk.from = getIntent().getStringExtra("live");
       if (set == null) return;
@@ -565,6 +565,8 @@ public class MainActivity extends Activity {
       case "look": music.look(); break;
       case "songs": music.open(m.getString("id")); break;
       case "forget": music.forget(m.getString("id")); break;
+      case "pick": pick(); break;
+      case "own": tube(true); if (Music.number(m.getString("id"))) tubeWeb.loadUrl("https://m.youtube.com/playlist?list=" + m.getString("id")); break;
       case "login": music.login(); break;
       case "door": if (m.optBoolean("on")) music.openDoor(); else music.closeDoor(); break;
       case "out": music.out(); break;
@@ -870,10 +872,30 @@ public class MainActivity extends Activity {
     return false;
   }
 
+  /** Choosing a playlist on YouTube's own page, where the owner is signed in: the one that is opened there plays on the clock's Music page. */
+  static String LISTS = "https://www.youtube.com/feed/playlists"; // changed only in the test build
+  private boolean picking;
+  private void pick() { tube(true); if (tubeWeb == null) return; picking = true; tubeWeb.loadUrl(LISTS); say("Tap a playlist. It then plays on your Music page."); }
+  private void picked(String url) {
+    String id = Music.listOf(url);
+    if (!picking || id.isEmpty()) return;
+    picking = false;
+    WebView from = tubeWeb;
+    /* its name is on the page a moment later */
+    ui.postDelayed(() -> {
+      if (from == null || from != tubeWeb) return;
+      String n = String.valueOf(from.getTitle()).replaceFirst("^\\(\\d+\\) ", "").replaceFirst(" - YouTube$", "").trim();
+      music.add(id, n.isEmpty() || n.equals("YouTube") || n.startsWith("http") ? "" : n);
+      tube(false);
+      run("window.Music&&Music.picked(" + q(id) + ")");
+    }, 1500);
+  }
+
   private void tube(boolean on) {
     if (on == (tube != null)) return;
     if (on) book(false);
     center.close(); // a camera opened by hand does not stay behind it
+    picking = false;
     if (!on) {
       tubeWeb.loadUrl("about:blank"); // stops the sound
       root.removeView(tube);
@@ -889,6 +911,7 @@ public class MainActivity extends Activity {
       tubeWeb.getSettings().setMediaPlaybackRequiresUserGesture(false);
       tubeWeb.setWebViewClient(new WebViewClient() {
         @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) { return !youtube(r.getUrl()); }
+        @Override public void doUpdateVisitedHistory(WebView v, String u, boolean again) { if (v == tubeWeb) picked(u); }
         @Override public boolean onRenderProcessGone(WebView v, RenderProcessGoneDetail d) { if (v == tubeWeb) { root.removeView(tube); v.destroy(); tube = null; tubeWeb = null; tubeFull = null; covered(); } return true; }
       });
       tubeWeb.setWebChromeClient(new WebChromeClient() {

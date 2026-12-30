@@ -109,11 +109,11 @@ final class Tile {
   }
 
   private static final String PAGE = "<!doctype html><meta name=viewport content='width=device-width,initial-scale=1'><style>html,body{margin:0;height:100%;background:#000;overflow:hidden}iframe,#p{position:absolute;left:0;top:0;width:100%;height:100%;border:0}</style><div id=p></div><script>"
-      + "var P,S={s:-9,e:0,en:0,n:0},ready=false,want=null,ids=null,wl=false,V=100;"
+      + "var P,S={s:-9,e:0,en:0,n:0},ready=false,want=null,ids=null,wl=false,wt=0,V=100;"
       + "function onYouTubeIframeAPIReady(){P=new YT.Player('p',{width:'100%',height:'100%',playerVars:{autoplay:1,playsinline:1,controls:0,rel:0,enablejsapi:1,origin:'HOME'},events:{onReady:function(){ready=true;S.s=want?3:-1;loud(V);go()},onStateChange:function(e){S.s=e.data;if(e.data===0)S.n++;if(e.data===1){S.e=0;if(wl){wl=false;ids=P.getPlaylist()}}},onError:function(e){S.e=e.data;S.en++}}})}"
       + "function ask(w){want=w;go()}function later(w){want=w}function loud(v){V=v;if(ready)P.setVolume(v)}"
-      + "function go(){if(!want||!ready)return;var w=want;want=null;S.e=0;S.s=3;if(w.v){wl=false;P.loadVideoById(w.v,w.t||0)}else{wl=true;P.loadPlaylist({listType:'playlist',list:w.l})}}"
-      + "function look(){var d=ready&&P.getVideoData?P.getVideoData()||{}:{};return JSON.stringify({s:ready?S.s:3,e:S.e,en:S.en,n:S.n,v:d.video_id||'',t:d.title||'',a:d.author||'',ids:ids})}"
+      + "function go(){if(!want||!ready)return;var w=want;want=null;S.e=0;S.s=3;if(w.v){wl=false;P.loadVideoById(w.v,w.t||0)}else{wl=true;wt=Date.now();P.loadPlaylist({listType:'playlist',list:w.l})}}"
+      + "function look(){if(wl&&Date.now()-wt>5000){var q=P.getPlaylist&&P.getPlaylist();if(q&&q.length){wl=false;ids=q}}var d=ready&&P.getVideoData?P.getVideoData()||{}:{};return JSON.stringify({s:ready?S.s:3,e:S.e,en:S.en,n:S.n,v:d.video_id||'',t:d.title||'',a:d.author||'',ids:ids})}"
       + "</script><script src='SCRIPT' onerror='S.e=-1;S.en++'></script>";
 
   // --- how loud each part of the sound is, for the bars behind the lists ---

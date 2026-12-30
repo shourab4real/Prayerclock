@@ -7,7 +7,7 @@ window.YT={Player:function(id,o){var me=this,n=document.getElementById(id),T,ac=
 function say(s){console.log('TILE '+s)}function st(s){me.s=s;o.events.onStateChange({data:s})}
 function beep(on){try{ac=ac||new AudioContext();if(on){me.o=ac.createOscillator();me.g=ac.createGain();me.o.frequency.value=80;me.o.connect(me.g);me.g.connect(ac.destination);me.o.start()}else if(me.o){me.o.stop();me.o=null}}catch(e){say(e)}}
 function load(v,t){me.v=v;beep(false);clearTimeout(T);n.textContent=v+' '+innerWidth+'x'+innerHeight;if(/BLOCK/.test(v)){setTimeout(function(){st(-1);o.events.onError({data:150})},200);return}st(3);setTimeout(function(){beep(true);st(1);T=setTimeout(function(){if(q.length&&qi<q.length-1)load(q[++qi]);else{beep(false);st(0)}},window.LONG||6000)},200)}
-me.loadVideoById=function(v,t){say('load '+v+' at '+(t||0));q=[];load(v)};me.loadPlaylist=function(x){say('list '+x.list);q=['LINKSONG0_1','LINKSONG0_2','LINKSONG0_3'];qi=0;load(q[0])};
+me.loadVideoById=function(v,t){say('load '+v+' at '+(t||0));q=[];load(v)};me.loadPlaylist=function(x){say('list '+x.list);if(/ownonly/.test(x.list)){st(3);setTimeout(function(){st(-1);o.events.onError({data:150})},300);return}q=['LINKSONG0_1','LINKSONG0_2','LINKSONG0_3'];qi=0;load(q[0])};
 me.playVideo=function(){say('play');beep(true);st(1)};me.pauseVideo=function(){say('pause');beep(false);clearTimeout(T);st(2)};me.setVolume=function(v){say('volume '+v)};me.getPlaylist=function(){return q};me.getVideoData=function(){return{video_id:me.v||'',title:'T '+me.v,author:'A'}};
 setTimeout(function(){o.events.onReady({target:me})},150)}};setTimeout(function(){onYouTubeIframeAPIReady()},50);'''
 L = [('PLdriving001', 'Driving', 60), ('PLchill00001', 'Chill', 3), ('PLempty00001', 'Empty', 0)]
@@ -20,6 +20,7 @@ class H(BaseHTTPRequestHandler):
     def do_POST(self): self.go(dict(U.parse_qsl(self.rfile.read(int(self.headers.get('Content-Length', 0))).decode())))
     def go(self, f):
         u = U.urlsplit(self.path); q = dict(U.parse_qsl(u.query)); p = u.path; print(self.command, p, {k: v for k, v in list(q.items()) + list(f.items()) if k in ('mine', 'playlistId', 'pageToken', 'grant_type', 'url')}, flush=True)
+        if p == '/feed': return self.send('<title>YouTube</title><body style="font-size:60px">My playlists<script>setTimeout(function(){history.pushState({},"","/playlist?list=PLpicked12345");document.title="(3) Gym mix - YouTube"},2500)</script>', kind='text/html')
         if p == '/set': S.update({k: int(v) if v.isdigit() else v for k, v in q.items()}); return self.send(S)
         if p == '/iframe_api': return self.send(JS, kind='text/javascript')
         if p == '/device/code':
