@@ -1,7 +1,7 @@
 /* What a hand means, from its 21 points seen over time. x grows to the owner's right, as he sees it; all lengths are in picture heights.
    finger: one raised finger, held for a moment, arms the volume; then every circle turns it. palm: an open hand held still. swipe: an open hand that sweeps sideways. */
 function Signs(tell) {
-  var armed = false, since = 0, seen = 0, path = [], turn = 0, spun = false, palmAt = 0, palmFrom = null, palmDone = false, P = [], quiet = 0, lastDir = 0;
+  var armed = false, since = 0, seen = 0, path = [], turn = 0, spun = false, palmAt = 0, palmFrom = null, palmDone = false, P = [], quiet = 0, lastDir = 0, alive = 0, home = 0, open = 0, need = 2.2;
   function d(a, b) { return Math.hypot(a.x - b.x, a.y - b.y); }
   function shape(h) {
     var w = h[0], up = [[8, 6, 5], [12, 10, 9], [16, 14, 13], [20, 18, 17]].map(function (p) { return d(h[p[0]], w) > d(h[p[1]], w) * 1.08 && d(h[p[0]], h[p[2]]) > d(h[p[1]], h[p[2]]) * 1.35; });
@@ -15,15 +15,19 @@ function Signs(tell) {
     armed: function () { return armed; },
     /* t: ms; h: the points, or null when no hand is seen */
     see: function (t, h) {
-      if (!h) { if (armed ? t - seen > 900 : t - seen > 350) { off(t); palmAt = 0; if (t - seen > 600) palmDone = false; P = []; } return; }
+      if (!h) { if (armed ? t - seen > 2200 : t - seen > 350) { off(t); palmAt = 0; if (t - seen > 600) palmDone = false; P = []; } return; }
       var s = shape(h), size = d(h[0], h[9]) || .01, tip = h[8];
       /* the volume */
       if (armed) {
-        /* in the middle of a circle the picture is smeared: the finger may look bent for a moment */
-        if (s === 'finger' || s === '' && t - seen < 700) { if (s === 'finger') seen = t; go(t, tip, size); } else if (s === 'palm') off(t); else if (t - seen > 700) off(t);
+        /* once on, it stays on until the hand goes down. In a circle the finger often looks bent or smeared, so any hand that is up or turning counts;
+           only a hand that rests with no finger up, or one held wide open, ends it */
+        if (t - seen > 350) path = [];
+        seen = t; if (s === 'finger') { alive = t; home = tip.y; } if (s !== 'palm') open = 0; else if (!open) open = t;
+        if (open && t - open > 700 || t - alive > (tip.y > home + size * 1.5 ? 1500 : 7000)) return off(t);
+        if (!open && go(t, tip, size)) alive = t;
         return;
       }
-      if (s === 'finger' && t > quiet) { if (!since || t - seen > 400) since = t; seen = t; P = []; palmAt = 0; if (t - since > 550) { armed = true; path = [{ t: t, x: tip.x, y: tip.y }]; turn = 0; spun = false; tell({ e: 'ring', on: true }); } return; }
+      if (s === 'finger' && t > quiet) { if (!since || t - seen > 400) since = t; seen = t; P = []; palmAt = 0; if (t - since > 550) { armed = true; alive = t; open = 0; need = 2.2; path = [{ t: t, x: tip.x, y: tip.y }]; turn = 0; spun = false; tell({ e: 'ring', on: true }); } return; }
       if (s !== 'palm') { if (t - seen > 350) { since = 0; palmAt = 0; P = []; palmDone = false; } return; }
       since = 0; seen = t;
       /* an open hand: held still it pauses, swept sideways it skips */
@@ -36,14 +40,14 @@ function Signs(tell) {
   };
   /* follows the tip: each piece of its way is compared with the one before, and what always bends the same way is a circle */
   function go(t, p, size) {
-    var l = path[path.length - 1]; if (Math.hypot(p.x - l.x, p.y - l.y) < size * .16) { if (t - l.t > 900) { turn = 0; spun = false; path = [l]; l.t = t; } return; }
+    var l = path[path.length - 1]; if (!l) { path = [{ t: t, x: p.x, y: p.y }]; return; } if (Math.hypot(p.x - l.x, p.y - l.y) < size * .16) { if (t - l.t > 900) { if (spun) need = 1.2; turn = 0; spun = false; path = [l]; l.t = t; } return; }
     path.push({ t: t, x: p.x, y: p.y }); if (path.length > 3) path.shift(); if (path.length < 3) return;
     var a = path[0], b = path[1], c = path[2], q = Math.atan2(c.y - b.y, c.x - b.x) - Math.atan2(b.y - a.y, b.x - a.x); while (q > Math.PI) q -= 2 * Math.PI; while (q < -Math.PI) q += 2 * Math.PI;
     if (Math.abs(q) > 2.4) { turn *= .5; return; } // straight back: not a circle
     if (turn && q * turn < 0) turn *= .6; turn += q;
-    if (!spun && Math.abs(turn) < 2.2) return; // a third of a circle before anything happens
+    if (!spun && Math.abs(turn) < need) return; // a third of a circle before anything happens
     if (!spun) { spun = true; lastDir = turn > 0 ? 1 : -1; }
-    if (q * lastDir > 0) tell({ e: 'turn', by: q / (2 * Math.PI) }); else if (turn * lastDir < 0 && Math.abs(turn) > 1) lastDir = -lastDir;
+    if (q * lastDir > 0) { tell({ e: 'turn', by: q / (2 * Math.PI) }); return true; } if (turn * lastDir < 0 && Math.abs(turn) > 1) lastDir = -lastDir;
   }
 }
 if (typeof module !== 'undefined') module.exports = Signs;

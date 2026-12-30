@@ -4,7 +4,7 @@ self.document = { createElement: function (k) { if (k === 'canvas') return new O
   body: { appendChild: function (x) { x.go && setTimeout(function () { x.go(); }, 0); } }, addEventListener: function () {}, removeEventListener: function () {}, getElementById: function () { return null; }, querySelector: function () { return null; } };
 importScripts('hands.js', 'signs.js');
 var W = 1280, H = 720, S = 720, C = 288, crop = new OffscreenCanvas(288, 288), g = crop.getContext('2d', { alpha: false }), small = new OffscreenCanvas(64, 36), s = small.getContext('2d', { alpha: false, willReadFrequently: true });
-var net = null, pts = null, back = null, heat = new Float32Array(64 * 36), at = null, lost = 0, n = 0, stats = { looks: 0, ms: 0, found: 0 };
+var net = null, pts = null, back = null, heat = new Float32Array(64 * 36), at = null, way = null, lost = 0, n = 0, stats = { looks: 0, ms: 0, found: 0 };
 function say(o) { postMessage({ say: o }); }
 var signs = Signs(say);
 async function ready() {
@@ -26,17 +26,29 @@ function warm(k) {
 }
 async function look(src, t) {
   var z, light = moved(src);
-  if (at && lost < 5) z = at; else { at = null; var L = warm(3); if (!L.length) { signs.see(t, null); return; } var i = n++ % 6, q = L[(i % 3) % L.length]; z = { x: q.x, y: q.y, w: [330, 330, 330, 190, 190, 620][i] * S / 720 }; }
+  var held = signs.armed();
+  if (at && lost < (held ? 3 : 5)) z = at;
+  /* lost in the middle of a circle: look around the same place, wider and wider, instead of starting over */
+  else if (at && held && lost % 4 !== 3) z = { x: at.x, y: at.y, w: Math.min(S * 1.7, at.w * [1.5, 1, 2.2][lost % 4]) };
+  else if (held && at) { var o = warm(1)[0]; z = { x: o ? o.x : at.x, y: o ? o.y : at.y, w: at.w * 1.3 }; }
+  else { at = null; var L = warm(3); if (!L.length) { signs.see(t, null); return; } var i = n++ % 6, q = L[(i % 3) % L.length]; z = { x: q.x, y: q.y, w: [330, 330, 330, 190, 190, 620][i] * S / 720 }; }
   g.fillStyle = '#000'; g.fillRect(0, 0, C, C); g.imageSmoothingQuality = 'high'; g.drawImage(src, z.x - z.w / 2, z.y - z.w / 2, z.w, z.w, 0, 0, C, C);
-  var a = performance.now(); await net.send({ image: crop }); stats.looks++; stats.ms += performance.now() - a;
+  var a = performance.now(); await net.send({ image: crop }); if (!pts && held && lost < 3) await net.send({ image: crop }); /* it lets go first and searches the second time */ stats.looks++; stats.ms += performance.now() - a;
   if (!pts) { lost++; signs.see(t, null); return; }
   stats.found++; lost = 0;
   /* as the owner sees it: left and right swapped, in the picture's short side */
   var h = pts.map(function (p) { return { x: (W - (z.x + (p.x - .5) * z.w)) / S, y: (z.y + (p.y - .5) * z.w) / S }; });
   var x0 = 9, x1 = -9, y0 = 9, y1 = -9; h.forEach(function (p) { x0 = Math.min(x0, p.x); x1 = Math.max(x1, p.x); y0 = Math.min(y0, p.y); y1 = Math.max(y1, p.y); });
   var cx = W - (x0 + x1) / 2 * S, cy = (y0 + y1) / 2 * S, big = Math.max(x1 - x0, y1 - y0) * S, w = Math.max(120, Math.min(S * 1.7, big * 3.2));
-  /* the zoom stays put until the hand comes near its edge or its size no longer fits, because each jump costs a moment */
-  if (!at || Math.abs(cx - at.x) > at.w * .2 || Math.abs(cy - at.y) > at.w * .2 || w > at.w * 1.5 || w < at.w * .6) at = { x: cx, y: cy, w: w };
+  if (held && at) {
+    /* the finder looks for the hand where it was in the last picture. In a circle it never is, so the zoom rides along with it, a step ahead: inside the zoom the hand then hardly moves */
+    var q = way, v = q && t - q.t < 260 ? { x: (cx - q.x) / (t - q.t), y: (cy - q.y) / (t - q.t) } : { x: 0, y: 0 }, f = Math.min(200, q ? t - q.t : 0) * .9; way = { t: t, x: cx, y: cy };
+    at = { x: cx + v.x * f, y: cy + v.y * f, w: z !== at || w > at.w * 1.35 || w < at.w * .65 ? w : at.w };
+  } else {
+    way = null;
+    /* the zoom stays put until the hand comes near its edge or its size no longer fits, because each jump costs a moment */
+    if (!at || Math.abs(cx - at.x) > at.w * .2 || Math.abs(cy - at.y) > at.w * .2 || w > at.w * 1.5 || w < at.w * .6) at = { x: cx, y: cy, w: w };
+  }
   signs.see(t, h);
 }
 onmessage = async function (e) {
