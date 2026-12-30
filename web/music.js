@@ -26,7 +26,7 @@ var Music = (function () {
       put('msongs', A ? A.length ? A.map(function (x, i) { return '<div class="it' + (Q === seen && i === at ? ' on' : '') + (x.no ? ' no' : '') + '" role="button" data-s="' + i + '"><span>' + esc(x.n) + '</span><em>' + (x.t ? time(x.t) : '') + '</em></div>'; }).join('') : '<p>Nothing on this playlist yet.</p>' : p ? '<p>' + (A === null ? 'I could not get the songs. Tap the playlist again.' : 'Getting the songs…') + '</p>' : '');
       $('mt').textContent = c ? c.n : now.t || (any() ? 'Pick a song' : ''); $('ma').textContent = c ? c.a : now.a || '';
       put('mk', '<div role="button" aria-label="Shuffle" data-k="sh"' + (shuffle ? ' class="lit"' : '') + '>' + v('sh') + '</div><div role="button" aria-label="Back" data-k="back">' + v('back') + '</div><div role="button" class="pp" aria-label="' + (playing() ? 'Pause' : 'Play') + '" data-k="pp">' + v(playing() ? 'pause' : 'play') + '</div><div role="button" aria-label="Next" data-k="next">' + v('next') + '</div><div role="button" aria-label="Bluetooth speakers" data-k="sp"' + (SP.list.some(function (x) { return x.on; }) ? ' class="lit"' : '') + '>' + v('bt') + '</div>');
-      power();
+      power(); where();
       $('mwhy').textContent = need ? '' : S.why || '';
       if (need) door();
       $('mspk').hidden = side !== 'sp'; if (side === 'sp') speakers_();
@@ -108,7 +108,7 @@ var Music = (function () {
   }
   var ended = 0, errs = 0;
   function now_(n) {
-    var o = now; now = n; if (n.s === -9) { ended = errs = 0; still = 0; paint(); return; }
+    var o = now; now = n; if (Date.now() - askedAt < 1500 && o.v === n.v && o.c !== undefined) n.c = o.c; if (on) where(); if (n.s === -9) { ended = errs = 0; still = 0; paint(); return; }
     if (n.n > ended) { ended = n.n; if (n.s === 0) { step(1); return; } } if (n.s === 1) bad = 0;
     if (n.en > errs) { errs = n.en; bad++; var c = song();
       if (n.e === -1) env.say('I could not reach YouTube. Check the internet.'); else if (n.e === 153) env.say('YouTube did not accept this player. Tell me so I can fix it.'); else if (!Q) env.say('That one cannot be played here. Its owner lets it play only on YouTube itself.'); else if (!L[Q]) env.say('That one cannot be played here.'); else if (bad > 5) { env.say('Several songs in a row will not play here.'); off(); } else { env.say((c ? c.n : 'That song') + ' cannot be played here, so I skipped it.'); step(1); } return; }
@@ -119,11 +119,25 @@ var Music = (function () {
   setInterval(function () { if (still && !on && Date.now() - still > 600000) off(); }, 30000);
   /* the assistant listens or talks: the music goes low */
   new MutationObserver(function () { var t = B.classList.contains('talk'); if (t !== low) { low = t; if (now.s !== -9) send({ do: 'loud', v: t ? 12 : 100 }); } }).observe(B, { attributes: true, attributeFilter: ['class'] });
+  /* --- where the song is: drag or tap to go to another part --- */
+  var part = -1, askedAt = 0;
+  function long() { var c = song(); return now.d || c && c.t || 0; }
+  function clock(s) { s = Math.max(0, Math.floor(s)); var h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60; return (h ? h + ':' + ('0' + m).slice(-2) : m) + ':' + ('0' + s % 60).slice(-2); }
+  function where() {
+    var n = $('mseek'), d = now.s === -9 ? 0 : long(), c = part >= 0 ? part * d : now.c || 0; if (!d) c = 0; n.classList.toggle('none', !d);
+    n.children[0].textContent = clock(c); n.children[2].textContent = clock(d); var x = d ? Math.min(100, c / d * 100) + '%' : '0%'; n.querySelector('i').style.width = x; n.querySelector('u').style.left = x; n.setAttribute('aria-valuetext', clock(c));
+  }
+  function to(t) { var d = long(); if (now.s === -9 || !d) return false; now.c = Math.max(0, Math.min(d - 1, t)); askedAt = Date.now(); send({ do: 'seek', t: Math.round(now.c) }); where(); return true; }
+  function aim(e) { var r = $('mseek').children[1].getBoundingClientRect(); part = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)); where(); }
+  $('mseek').addEventListener('pointerdown', function (e) { if (now.s === -9 || !long()) return; try { $('mseek').setPointerCapture(e.pointerId); } catch (x) {} aim(e); });
+  $('mseek').addEventListener('pointermove', function (e) { if (part >= 0) aim(e); });
+  $('mseek').addEventListener('pointerup', function () { if (part >= 0) { var t = part * long(); part = -1; to(t); } });
+  $('mseek').addEventListener('pointercancel', function () { part = -1; where(); });
   /* --- the bass: the real sound, in the middle the lowest --- */
   function bars_() {
     raf = 0; if (!on) return; var c = $('mbass'), W = c.width = c.clientWidth, H = c.height = c.clientHeight, g = c.getContext('2d'), N = 64, w = W / N, f = g.createLinearGradient(0, 0, 0, H);
-    f.addColorStop(0, '#a8541a'); f.addColorStop(.45, '#6e330f'); f.addColorStop(1, '#2a1206'); g.fillStyle = f; var moving = false;
-    for (var k = 0; k < 32; k++) { var goal = playing() ? bass[k] || 0 : 0, h = shown[k] || 0; h += (goal - h) * (goal > h ? .55 : .16); if (h < .004) h = 0; shown[k] = h; if (h) moving = true; var y = Math.max(12, h * h * H * .96); [31 - k, 32 + k].forEach(function (i) { g.beginPath(); g.roundRect(i * w + w * .3, H - y, w * .4, y + 20, w * .2); g.fill(); }); }
+    f.addColorStop(0, '#6b320d'); f.addColorStop(.45, '#401d08'); f.addColorStop(1, '#241005'); g.fillStyle = f; var moving = false;
+    for (var k = 0; k < 32; k++) { var goal = playing() ? bass[k] || 0 : 0, h = shown[k] || 0; h += (goal - h) * (goal > h ? .55 : .16); if (h < .004) h = 0; shown[k] = h; if (h) moving = true; var e = ((shown[k - 1] || h) + 2 * h + (shown[k + 1] || h)) / 4, y = Math.max(12, Math.min(1, Math.pow(e, 1.7) * (.92 + .5 * k / 32)) * H * .97); [31 - k, 32 + k].forEach(function (i) { g.beginPath(); g.roundRect(i * w + w * .22, H - y, w * .56, y + 20, w * .2); g.fill(); }); }
     if (moving || playing() && !noBass) raf = requestAnimationFrame(bars_);
   }
   function bars(t) { if (t === null) { noBass = true; bass = []; return; } noBass = false; for (var i = 0; i < 32; i++) bass[i] = (t.charCodeAt(i) - 97) / 25; if (!raf && on) raf = requestAnimationFrame(bars_); }
@@ -168,6 +182,7 @@ var Music = (function () {
     if (/^ (please )?(pause|stop|turn off|shut off|close)( the| my| this)? (music|songs?|playlist)( please)? $/.test(t) || here && /^ pause $/.test(t)) return { do: /pause/.test(t) ? 'pause' : 'stop' };
     if (/^ (please )?(resume|continue|unpause|keep playing)( the| my)?( music| songs?| playlist)?( please)? $/.test(t)) return here || /music|song|playlist/.test(t) ? { do: 'resume' } : null;
     if (/^ (please )?(play|start|put on|turn on)( the| my| some)? (music|songs|playlist)( please)? $/.test(t)) return { do: 'resume' };
+    if (here && (r = /^ (?:please )?(?:skip|go|jump|fast|move|rewind)(?: it| the song)?( forward| ahead| back| backwards?)?(?: by)?(?: (\d+|ten|fifteen|twenty|thirty|a) (seconds?|minutes?))?(?: (forward|ahead|back))?(?: please)? $/.exec(t)) && (r[1] || r[2] || r[4] || /rewind/.test(t))) { var am = { ten: 10, fifteen: 15, twenty: 20, thirty: 30, a: 1 }[r[2]] || +r[2] || 10; if (/minute/.test(r[3] || '')) am *= 60; return { do: 'jump', by: /back|rewind/.test(t) ? -am : am }; }
     if (here && /\b(what|whats|which)\b.*\b(playing|song|track)\b|\bwho sings\b/.test(t)) return { do: 'what' };
     if (/^ (please )?(open|show)( me)?( the| my)? (music|playlists?)( please)? $/.test(t)) return { do: 'open' };
     if (r = /^ (?:please |can you )*(?:(shuffle)|play|start|put on)\b(.*?)( shuffled)? $/.exec(t)) { var m = named(' ' + r[2] + ' '); if (m) return { do: 'play', m: m, shuffle: !!(r[1] || r[3]) }; if (/\bplay ?list\b/.test(r[2])) return { do: 'none' }; }
@@ -177,6 +192,7 @@ var Music = (function () {
   function act(m) {
     var c = song(); if (m.do === 'next') { step(1); return 'Next song.'; } if (m.do === 'back') { step(-1); return 'Going back.'; } if (m.do === 'pause') { pause(); return 'Paused.'; } if (m.do === 'stop') { off(); return 'Music off.'; }
     if (m.do === 'resume') return resume() ? 'Playing.' : 'There is no playlist yet. Open Music on the tablet.'; if (m.do === 'what') return c || now.t ? (c ? c.n : now.t) + (c && c.a ? ', by ' + c.a : '') + '.' : 'I am not sure.';
+    if (m.do === 'jump') return to((now.c || 0) + m.by) ? (m.by > 0 ? 'Going forward.' : 'Going back.') : 'I cannot do that yet.';
     if (m.do === 'open') { env.shut(); show(true); return 'Here is your music.'; } if (m.do === 'none') return 'I do not see that playlist. You have ' + S.lists.slice(0, 6).map(function (x) { return x.n; }).join(', ') + '.';
     if (m.shuffle) shuffle = true; start(m.m.list, m.m.i); return 'Playing ' + (m.m.i === undefined ? list(m.m.list).n : L[m.m.list][m.m.i].n) + '.';
   }

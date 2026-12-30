@@ -565,6 +565,7 @@ public class MainActivity extends Activity {
       }
       case "play": uncover(); if (m.has("list")) tile.playList(m.getString("list")); else tile.play(m.getString("v"), m.optInt("at")); break;
       case "go": if (m.optBoolean("on")) uncover(); tile.go(m.optBoolean("on")); break;
+      case "seek": tile.seek(m.optInt("t")); break;
       case "loud": tile.loud(Math.max(0, Math.min(100, m.optInt("v", 100)))); break;
       case "close": tile.close(); break;
       case "bars": wantBars = m.optBoolean("on"); bassNow(); break;
@@ -1004,7 +1005,7 @@ public class MainActivity extends Activity {
 
   /** New screens are shown when nobody is using the clock. */
   private void swap(boolean now) {
-    if (ringing != null || tile.playing() || !now && (System.currentTimeMillis() - touched < 20_000 || tube != null || book != null || garage != null || !onStage.isEmpty())) { ui.postDelayed(() -> swap(false), 5000); return; }
+    if (ringing != null || tile.playing() || !now && (wantBars || System.currentTimeMillis() - touched < 20_000 || tube != null || book != null || garage != null || !onStage.isEmpty())) { ui.postDelayed(() -> swap(false), 5000); return; }
     load();
   }
 
