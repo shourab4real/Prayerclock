@@ -1,0 +1,8 @@
+<script>
+/* only in the test build: the camera is a video of a finger, once at its own speed and once at half of it */
+navigator.mediaDevices.getUserMedia = async function () {
+  var v = document.createElement('video'), n = 0; v.muted = true; v.playsInline = true; v.src = URL.createObjectURL(new Blob([await (await fetch('finger.data')).arrayBuffer()], { type: 'video/mp4' }));
+  v.onended = function () { n++; v.currentTime = 0; v.playbackRate = n % 2 ? .5 : 1; v.play(); console.log('VIDEO speed ' + v.playbackRate); }; await v.play(); console.log('VIDEO speed 1 ' + v.videoWidth);
+  setInterval(function () { console.log('VIDEO at ' + v.currentTime.toFixed(1)); }, 2000); return v.captureStream();
+};
+</script>

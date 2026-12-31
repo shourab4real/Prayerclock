@@ -4,7 +4,7 @@ self.document = { createElement: function (k) { if (k === 'canvas') return new O
   body: { appendChild: function (x) { x.go && setTimeout(function () { x.go(); }, 0); } }, addEventListener: function () {}, removeEventListener: function () {}, getElementById: function () { return null; }, querySelector: function () { return null; } };
 importScripts('hands.js', 'know.js', 'signs.js');
 var W = 1280, H = 720, S = 720, C = 288, crop = new OffscreenCanvas(288, 288), g = crop.getContext('2d', { alpha: false }), small = new OffscreenCanvas(64, 36), s = small.getContext('2d', { alpha: false, willReadFrequently: true });
-var net = null, pts = null, back = null, heat = new Float32Array(64 * 36), at = null, way = null, lost = 0, bored = 0, light = 90, known = null, stir = 1, n = 0, m = 0, stats = { looks: 0, ms: 0, found: 0 };
+var net = null, pts = null, back = null, heat = new Float32Array(64 * 36), at = null, lost = 0, bored = 0, light = 90, known = null, stir = 1, n = 0, m = 0, stats = { looks: 0, ms: 0, found: 0 };
 function say(o) { postMessage({ say: o }); }
 var signs = Signs(say);
 async function ready() {
@@ -24,8 +24,27 @@ function warm(k) {
   var h = heat.slice(), L = []; for (var j = 0; j < k; j++) { var b = 0, w = -1; for (var y = 1; y < 35; y++) for (var x = 1; x < 63; x++) { var i = y * 64 + x, v = h[i] + .5 * (h[i - 1] + h[i + 1] + h[i - 64] + h[i + 64]); if (v > b) { b = v; w = i; } } if (b < 6) break;
     var X = w % 64, Y = w / 64 | 0; L.push({ x: (X + .5) * W / 64, y: (Y + .5) * H / 36 }); for (y = Math.max(0, Y - 5); y < Math.min(36, Y + 6); y++) for (x = Math.max(0, X - 5); x < Math.min(64, X + 6); x++) h[y * 64 + x] = 0; } return L;
 }
+/* Where the hand went since the last look. The finder only looks where the hand was; when it is not there any more it has to search again, which takes three times as long, and by then the
+   hand is somewhere else again. So the hand's own colours are looked up in the new picture first, which takes a few milliseconds, and the zoom moves along with it. */
+var P = 96, pc = new OffscreenCanvas(P, P), pg = pc.getContext('2d', { alpha: false, willReadFrequently: true }), skin = null;
+var BONES = [[0, 1], [1, 2], [2, 3], [3, 4], [0, 5], [5, 6], [6, 7], [7, 8], [5, 9], [9, 10], [10, 11], [9, 13], [13, 14], [13, 17], [17, 18], [0, 17], [0, 9]];
+function patch(src, x, y, k) { pg.fillStyle = '#000'; pg.fillRect(0, 0, P, P); pg.drawImage(src, x - P * k / 2, y - P * k / 2, P * k, P * k, 0, 0, P, P); return pg.getImageData(0, 0, P, P).data; }
+/* remembers the hand: its colours along the bones, from the picture it was found in */
+function learn(src, q, cx, cy, big) {
+  var k = big / 30, d = patch(src, cx, cy, k), L = [], used = {};
+  BONES.forEach(function (b) { for (var f = 0; f <= 1; f += .125) { var x = Math.round((q[b[0]].x + (q[b[1]].x - q[b[0]].x) * f - cx) / k + P / 2), y = Math.round((q[b[0]].y + (q[b[1]].y - q[b[0]].y) * f - cy) / k + P / 2), i = y * P + x; if (x < 1 || y < 1 || x > P - 2 || y > P - 2 || used[i]) continue; used[i] = 1; L.push([x - P / 2, y - P / 2, d[4 * i], d[4 * i + 1], d[4 * i + 2]]); } });
+  skin = L.length > 30 ? { x: cx, y: cy, k: k, L: L } : null;
+}
+function follow(src) {
+  if (!skin) return null; var d = patch(src, skin.x, skin.y, skin.k), L = skin.L, n = L.length, R = 33, best = 1e9, still = 0, bx = 0, by = 0;
+  function off(x, y, stop) { var e = 0; for (var i = 0; i < n; i++) { var o = L[i], X = o[0] + x + P / 2, Y = o[1] + y + P / 2; if (X < 0 || Y < 0 || X >= P || Y >= P) { e += 90; continue; } var j = 4 * (Y * P + X); e += Math.min(120, Math.abs(d[j] - o[2]) + Math.abs(d[j + 1] - o[3]) + Math.abs(d[j + 2] - o[4])); if (e > stop) return e; } return e; }
+  still = off(0, 0, 1e9); best = still * .97; for (var y = -R; y <= R; y += 3) for (var x = -R; x <= R; x += 3) { var e = off(x, y, best); if (e < best) { best = e; bx = x; by = y; } }
+  var cx = bx, cy = by; for (y = cy - 2; y <= cy + 2; y++) for (x = cx - 2; x <= cx + 2; x++) { e = off(x, y, best); if (e < best) { best = e; bx = x; by = y; } }
+  return best / n < 75 ? { x: bx * skin.k, y: by * skin.k } : null;
+}
 async function look(src, t) {
   var z, held = signs.armed(); if (!held || n++ % 6 === 0) light = moved(src);
+  var mv = at && !lost && follow(src); if (mv) at = { x: at.x + mv.x, y: at.y + mv.y, w: at.w };
   if (at && lost < (held ? 3 : 5)) z = at;
   /* lost in the middle of a circle: look around the same place, wider and wider, instead of starting over */
   else if (at && held && lost % 4 !== 3) z = { x: at.x, y: at.y, w: Math.min(S * 1.7, at.w * [1.5, 1, 2.2][lost % 4]) };
@@ -38,7 +57,7 @@ async function look(src, t) {
   }
   g.fillStyle = '#000'; g.fillRect(0, 0, C, C); g.imageSmoothingQuality = 'medium'; g.filter = light < 70 ? 'brightness(' + Math.min(3, 90 / Math.max(light, 8)).toFixed(1) + ')' : 'none'; /* a dark room */
   g.drawImage(src, z.x - z.w / 2, z.y - z.w / 2, z.w, z.w, 0, 0, C, C); g.filter = 'none';
-  var a = performance.now(); await net.send({ image: crop }); if (!pts && held && lost < 3) await net.send({ image: crop }); /* it lets go first and searches the second time */ stats.looks++; stats.ms += performance.now() - a;
+  var a = performance.now(); await net.send({ image: crop }); if (!pts && at && lost < 3) await net.send({ image: crop }); /* it lets go first and searches the second time */ stats.looks++; stats.ms += performance.now() - a;
   if (!pts) { lost++; if (lost > 40) bored = 0; signs.see(t, null); return; }
   stats.found++; lost = 0;
   /* as the owner sees it: left and right swapped, in the picture's short side */
@@ -46,15 +65,9 @@ async function look(src, t) {
   var x0 = 9, x1 = -9, y0 = 9, y1 = -9; h.forEach(function (p) { x0 = Math.min(x0, p.x); x1 = Math.max(x1, p.x); y0 = Math.min(y0, p.y); y1 = Math.max(y1, p.y); });
   var cx = W - (x0 + x1) / 2 * S, cy = (y0 + y1) / 2 * S, big = Math.max(x1 - x0, y1 - y0) * S, w = Math.max(120, Math.min(S * 1.7, big * 3.2));
   known = { x: cx, y: cy, t: t };
-  if (held && at) {
-    /* the finder looks for the hand where it was in the last picture. In a circle it never is, so the zoom rides along with it, a step ahead: inside the zoom the hand then hardly moves */
-    var q = way, v = q && t - q.t < 420 ? { x: (cx - q.x) / (t - q.t), y: (cy - q.y) / (t - q.t) } : { x: 0, y: 0 }, f = Math.min(320, q ? t - q.t : 0) * .9; way = { t: t, x: cx, y: cy };
-    at = { x: cx + v.x * f, y: cy + v.y * f, w: z !== at || w > at.w * 1.35 || w < at.w * .65 ? w : at.w };
-  } else {
-    way = null;
-    /* the zoom stays put until the hand comes near its edge or its size no longer fits, because each jump costs a moment */
-    if (!at || Math.abs(cx - at.x) > at.w * .2 || Math.abs(cy - at.y) > at.w * .2 || w > at.w * 1.5 || w < at.w * .6) at = { x: cx, y: cy, w: w };
-  }
+  learn(src, pts.map(function (p) { return { x: z.x + (p.x - .5) * z.w, y: z.y + (p.y - .5) * z.w }; }), cx, cy, big);
+  /* the zoom stays put around the hand until its size no longer fits or it nears the edge, because the finder has to start over after each jump */
+  if (!at || Math.abs(cx - at.x) > at.w * .2 || Math.abs(cy - at.y) > at.w * .2 || w > at.w * 1.5 || w < at.w * .6 || z !== at) at = { x: cx, y: cy, w: w };
   signs.see(t, h);
   /* a hand at rest must not keep the eye: after a second it looks around again, and stays only with a hand that means something */
   if (!signs.dull(t)) bored = 0; else { if (!bored) bored = t; if (t - bored > 1000) at = null; }

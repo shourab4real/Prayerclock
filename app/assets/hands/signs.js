@@ -18,7 +18,7 @@ function Signs(tell) {
     dull: function (t) { return !armed && (spent || last !== 'finger'); },
     /* t: ms; h: the points, or null when no hand is seen */
     see: function (t, h) {
-      if (!h) { if (armed ? t - seen > 1300 : t - seen > 900) { off(t); spent = false; last = ''; } return; }
+      if (!h) { if (armed ? t - seen > 1000 : t - seen > 900) { off(t); spent = false; last = ''; } return; }
       var s = shape(h), size = d(h[0], h[9]) || .01, tip = h[8]; last = s;
       /* the volume */
       if (armed) {
@@ -38,7 +38,7 @@ function Signs(tell) {
       if (since && !f && ++miss > 1 + count * .15) since = 0;
       if (f && spent) { seen = t; return; }
       if (f && t > quiet) {
-        last = 'finger'; if (!since || t - seen > 700 || d(tip, first) > size * 1.2 || size / big1 > 1.3 || big1 / size > 1.3) { since = t; count = sure = miss = 0; first = tip; big1 = size; } if (ai1 > .85) sure++; seen = t; count++;
+        last = 'finger'; if (!since || t - seen > 700 || d(tip, first) > size * 2.6 || size / big1 > 1.3 || big1 / size > 1.3) { since = t; count = sure = miss = 0; first = tip; big1 = size; } if (ai1 > .85) sure++; seen = t; count++;
         if (count > 2 && sure > count * .5 && t - since > 450) { armed = true; tell({ e: 'armed' }); alive = moved = t; ang = null; going = back = dir = 0; started = false; wide = []; } return;
       }
       if (t - seen > 350) spent = false; if (t - seen > 700) since = 0;
@@ -61,7 +61,7 @@ function Signs(tell) {
     if (ok < .35 && started) return false;
     pace = now; ang = n; angAt = t;
     if (!started) {
-      going = going * q < 0 ? q : going + q; if (Math.abs(going) < 2.4 || ok < .7) return false;
+      going = going * q < 0 ? q : going + q; if (Math.abs(going) < 3.6 || ok < .6) return false;
       started = true; dir = going > 0 ? 1 : -1; if (!shown) { shown = true; tell({ e: 'ring', on: true }); } 
     }
     /* it turns around only after a clear piece of the other way, so it never goes up and down by itself */
