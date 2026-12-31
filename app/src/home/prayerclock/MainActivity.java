@@ -158,7 +158,8 @@ public class MainActivity extends Activity {
       if (fake != null) { Cars.LOGIN = Cars.TOKEN = Cars.COGNITO = Cars.API = Cars.MFA = Cars.GMIN = Cars.GMAPI = fake; Cars.EVERY = 700; Cars.WAIT = 8000; }
       String mus = getIntent().getStringExtra("music");
       if (mus != null) { Music.AUTH = Music.API = Music.OEMBED = mus; Tile.SCRIPT = mus + "/iframe_api"; Reader.BASE = mus; SIGN = mus + "/signin"; }
-      if (getIntent().getStringExtra("tell") != null) { Tell.API = getIntent().getStringExtra("tell"); Guard.LEAVE = 8_000; }
+      if (getIntent().getStringExtra("tell") != null) { Tell.API = getIntent().getStringExtra("tell"); Guard.LEAVE = 8_000; Guard.WAIT = 40_000; }
+      if (getIntent().getStringExtra("mail") != null) { Live.BOX = getIntent().getStringExtra("mail"); Guard.near = true; }
       if (getIntent().getStringExtra("brain") != null) Brain.from = getIntent().getStringExtra("brain");
       if (getIntent().getStringExtra("live") != null) Talk.from = getIntent().getStringExtra("live");
       if (set == null) return;
@@ -420,7 +421,7 @@ public class MainActivity extends Activity {
           case "off": guard.set(false); break;
           case "test": guard.test(); break;
           case "token": guard.tell.token(m.optString("v")); break;
-          case "forget": guard.set(false); guard.tell.forget(); break;
+          case "forget": guard.forget(); break;
           case "key": work.execute(() -> { String k; try { k = guard.tell.open(); } catch (Exception e) { k = ""; } String v = k; ui.post(() -> run("window.Guard&&Guard.key(" + q(v) + ")")); }); break;
           default:
         }

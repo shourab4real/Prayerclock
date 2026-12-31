@@ -12,14 +12,16 @@ import javax.crypto.Cipher;
 import org.json.*;
 
 /** Tells the owner's phone, through a Telegram bot of his own. Pictures and videos wait in a private folder of this app until they are sent, also without internet, and are then gone from here.
-    Only the one chat that was opened with the secret link hears anything; nobody can ask or order anything here. */
+    Only the one chat that was opened with the secret link hears anything, and only that chat can ask for something: to see the room live, or one photo. */
 final class Tell {
+  interface Asked { void asked(String what); } // live, photo or stop
   interface Safe { String get(); void put(String v); }
   static String API = "https://api.telegram.org";
   static long MOST = 400_000_000;
   private final Safe safe;
   private final File box;
   private final Runnable changed;
+  private final Asked asked;
   private JSONObject s;
   private volatile String said = "";
   private volatile boolean busy, over;
@@ -27,8 +29,8 @@ final class Tell {
   private final Object bell = new Object();
   private final java.util.concurrent.atomic.AtomicInteger asking = new java.util.concurrent.atomic.AtomicInteger();
 
-  Tell(Safe safe, File box, Runnable changed) {
-    this.safe = safe; this.box = box; this.changed = changed;
+  Tell(Safe safe, File box, Runnable changed, Asked asked) {
+    this.asked = asked; this.safe = safe; this.box = box; this.changed = changed;
     try { s = new JSONObject(safe.get()); } catch (Exception e) { s = new JSONObject(); }
     box.mkdirs();
     Thread t = new Thread(this::post, "tell");
@@ -90,7 +92,7 @@ final class Tell {
   }
   private void fail(int me, String why) { if (asking.get() != me) return; busy = false; said = why; changed.run(); }
   /** After a restart in the middle of it. */
-  void go() { boolean half; synchronized (this) { half = s.has("code") && !s.has("chat"); } if (half) { int me = asking.incrementAndGet(); new Thread(() -> meet(me), "bot").start(); } }
+  void go() { boolean half; synchronized (this) { half = s.has("code") && !s.has("chat"); } if (half) { int me = asking.incrementAndGet(); new Thread(() -> meet(me), "bot").start(); } else if (linked()) { boolean old; synchronized (this) { old = !s.has("keys"); } if (old) { synchronized (this) { try { s.put("keys", 1); } catch (JSONException e) { /* not possible */ } keep(); } put("keys", null, "New: tap “Watch live” below to see your room live from anywhere, or “Photo now” for one photo.", false); } int me = asking.incrementAndGet(); new Thread(() -> ears(me), "ears").start(); } }
   /** Waits for the owner to tap Start in the bot he opened with the secret link. */
   private void meet(int me) {
     String t, code;
@@ -108,14 +110,77 @@ final class Tell {
           if (asking.get() != me) return;
           s.put("chat", m.getJSONObject("chat").getLong("id")).put("who", m.getJSONObject("chat").optString("first_name"));
           s.remove("code");
+          s.put("keys", 1);
           keep();
         }
         call(t, "getUpdates", new JSONObject().put("timeout", 0).put("offset", from), 15_000);
-        text("Connected. When Away mode is on and someone is in the room, you get a photo here right away, then a video.", false);
+        put("keys", null, "Connected. When Away mode is on and someone is in the room, you get a photo here right away, then a video. Tap “Watch live” below to see your room any time.", false);
         changed.run();
+        ears(me);
         return;
       }
     } catch (InterruptedException e) { return; } catch (Exception e) { try { Thread.sleep(5000); } catch (InterruptedException x) { return; } }
+  }
+
+  /** Hears what the owner taps in his chat. Everybody else is ignored without a word, and so is what was asked while the tablet was off. */
+  private void ears(int me) {
+    long from = 0;
+    while (!over && asking.get() == me) try {
+      String t; long chat;
+      synchronized (this) { t = s.optString("token"); chat = s.optLong("chat"); }
+      if (chat == 0) return;
+      JSONObject r = call(t, "getUpdates", new JSONObject().put("timeout", 50).put("offset", from).put("allowed_updates", new JSONArray().put("message")), 65_000);
+      JSONArray l = r.optJSONArray("result");
+      if (l == null) { Thread.sleep(r.optInt("error_code") == 401 ? 60_000 : 4000); continue; }
+      boolean late = false; String what = "";
+      for (int i = 0; i < l.length(); i++) {
+        JSONObject u = l.getJSONObject(i), m = u.optJSONObject("message");
+        from = Math.max(from, u.optLong("update_id") + 1);
+        if (m == null || m.getJSONObject("chat").optLong("id") != chat || !m.getJSONObject("chat").optString("type").equals("private")) continue;
+        String w = m.optString("text").toLowerCase(Locale.ROOT).replaceAll("[^a-z ]", "").trim();
+        String a = w.equals("watch live") || w.equals("live") ? "live" : w.equals("photo now") || w.equals("photo") ? "photo" : w.equals("stop") ? "stop" : "?";
+        if (System.currentTimeMillis() / 1000 - m.optLong("date") > 120) { if (!a.equals("?")) late = true; } else what = a;
+      }
+      if (asking.get() != me) return;
+      if (what.equals("?")) put("keys", null, "Tap “Watch live” to see your room, or “Photo now” for one photo.", true);
+      else if (!what.isEmpty()) asked.asked(what);
+      else if (late) put("keys", null, "Tablet 1 was not online when you asked. It is now, so tap again.", false);
+    } catch (InterruptedException e) { return; } catch (Exception e) { try { Thread.sleep(4000); } catch (InterruptedException x) { return; } }
+  }
+  private static JSONObject keys() throws JSONException { return new JSONObject().put("keyboard", new JSONArray().put(new JSONArray().put(new JSONObject().put("text", "Watch live")).put(new JSONObject().put("text", "Photo now")))).put("resize_keyboard", true).put("is_persistent", true); }
+  /** An answer that must be there now, not after a video that is still on its way. */
+  void say(String text, String button, String url) {
+    String t; long chat;
+    synchronized (this) { t = s.optString("token"); chat = s.optLong("chat"); }
+    if (chat == 0) return;
+    new Thread(() -> { for (int n = 0; n < 3; n++) try {
+      JSONObject m = new JSONObject().put("chat_id", chat).put("text", text).put("link_preview_options", new JSONObject().put("is_disabled", true));
+      m.put("reply_markup", url == null ? keys() : new JSONObject().put("inline_keyboard", new JSONArray().put(new JSONArray().put(new JSONObject().put("text", button).put("url", url)))));
+      if (url != null) m.put("protect_content", true); // the link cannot be passed on by mistake
+      call(t, "sendMessage", m, 15_000);
+      return;
+    } catch (Exception e) { try { Thread.sleep(1500); } catch (InterruptedException x) { return; } } }).start();
+  }
+  private volatile long shown; // the message whose picture changes
+  /** When live video cannot get through: one message in the chat whose picture changes every few seconds. */
+  void show(byte[] jpg, Runnable then) { show(jpg, then, false); }
+  void show(byte[] jpg, Runnable then, boolean last) {
+    if (jpg == null) { shown = 0; return; }
+    String t; long chat;
+    synchronized (this) { t = s.optString("token"); chat = s.optLong("chat"); }
+    if (chat == 0) return;
+    new Thread(() -> {
+      File f = room(".jpg");
+      try {
+        Files.write(f.toPath(), jpg);
+        String text = last ? "Ended. Tap “Watch live” to see more." : "Your room, " + new java.text.SimpleDateFormat("h:mm:ss a", Locale.US).format(new Date());
+        JSONObject r = shown == 0 ? file(t, "sendPhoto", chat, "photo", f, text, true) : file(t, "editMessageMedia", chat, "live", f, text, true, shown);
+        if (r.optBoolean("ok") && shown == 0) shown = r.getJSONObject("result").getLong("message_id");
+        if (r.optInt("error_code") == 429) Thread.sleep(1000L * Math.min(30, r.optJSONObject("parameters") == null ? 5 : r.optJSONObject("parameters").optInt("retry_after", 5)));
+      } catch (Exception e) { /* the next one */ }
+      f.delete();
+      if (then != null) then.run();
+    }).start();
   }
 
   // --- what waits to be sent ---
@@ -168,7 +233,7 @@ final class Tell {
           JSONObject o = new JSONObject(new String(Files.readAllBytes(next.toPath()), StandardCharsets.UTF_8));
           String kind = o.getString("kind");
           f = o.has("file") ? new File(box, o.getString("file")) : null;
-          JSONObject r = f == null ? call(t, "sendMessage", new JSONObject().put("chat_id", chat).put("text", o.getString("text")).put("disable_notification", o.optBoolean("quiet")), 20_000)
+          JSONObject r = f == null ? call(t, "sendMessage", with(new JSONObject().put("chat_id", chat).put("text", o.getString("text")).put("disable_notification", o.optBoolean("quiet")), kind.equals("keys")), 20_000)
               : file(t, kind.equals("photo") ? "sendPhoto" : "sendVideo", chat, kind, f, o.getString("text"), o.optBoolean("quiet"));
           int no = r.optInt("error_code");
           if (r.optBoolean("ok") || no == 400 || no == 413) { if (!r.optBoolean("ok")) said = "Telegram did not take one of the " + kind + "s."; else said = ""; next.delete(); if (f != null) f.delete(); bad = 0; changed.run(); }
@@ -183,6 +248,8 @@ final class Tell {
   }
 
   // --- the wire ---
+
+  private static JSONObject with(JSONObject m, boolean keys) throws JSONException { return keys ? m.put("reply_markup", keys()) : m; }
 
   private static HttpURLConnection line(String token, String what, int ms) throws IOException {
     HttpURLConnection c = (HttpURLConnection) new URL(API + "/bot" + token + "/" + what).openConnection();
@@ -199,12 +266,15 @@ final class Tell {
     try (OutputStream o = c.getOutputStream()) { o.write(m.toString().getBytes(StandardCharsets.UTF_8)); } catch (IOException e) { c.disconnect(); throw e; }
     return answer(c);
   }
-  private static JSONObject file(String token, String what, long chat, String field, File f, String text, boolean quiet) throws IOException {
+  private static JSONObject file(String token, String what, long chat, String field, File f, String text, boolean quiet) throws IOException { return file(token, what, chat, field, f, text, quiet, 0); }
+  private static JSONObject file(String token, String what, long chat, String field, File f, String text, boolean quiet, long message) throws IOException {
     String cut = "----clock" + System.nanoTime();
     StringBuilder h = new StringBuilder();
     String[][] all = {{"chat_id", String.valueOf(chat)}, {"caption", text}, {"disable_notification", String.valueOf(quiet)}, {"supports_streaming", "true"}};
+    if (message != 0) all = new String[][] {{"chat_id", String.valueOf(chat)}, {"message_id", String.valueOf(message)}, {"media", "{\"type\":\"photo\",\"media\":\"attach://live\",\"caption\":" + JSONObject.quote(text) + "}"}};
+    boolean pic = !field.equals("video");
     for (String[] x : all) h.append("--").append(cut).append("\r\nContent-Disposition: form-data; name=\"").append(x[0]).append("\"\r\n\r\n").append(x[1]).append("\r\n");
-    h.append("--").append(cut).append("\r\nContent-Disposition: form-data; name=\"").append(field).append("\"; filename=\"").append(field.equals("photo") ? "room.jpg" : "room.mp4").append("\"\r\nContent-Type: ").append(field.equals("photo") ? "image/jpeg" : "video/mp4").append("\r\n\r\n");
+    h.append("--").append(cut).append("\r\nContent-Disposition: form-data; name=\"").append(field).append("\"; filename=\"").append(pic ? "room.jpg" : "room.mp4").append("\"\r\nContent-Type: ").append(pic ? "image/jpeg" : "video/mp4").append("\r\n\r\n");
     byte[] a = h.toString().getBytes(StandardCharsets.UTF_8), z = ("\r\n--" + cut + "--\r\n").getBytes(StandardCharsets.UTF_8);
     try (InputStream in = new FileInputStream(f)) {
       HttpURLConnection c = line(token, what, 90_000);

@@ -20,6 +20,8 @@ final class Guard {
   interface Home { void state(String json); boolean allowed(); void ask(); boolean front(); }
   private static final String HOST = "guard.prayerclock.invalid";
   static long LEAVE = 60_000; // to get out of the room
+  static long WAIT = 180_000, LONG = 1_800_000; // a live link waits this long for the phone; watching ends after this long
+  static boolean near = false; // only for tests: no help from outside to find the phone
   private final Context at;
   private final FrameLayout root;
   private final Tell.Safe safe;
@@ -34,11 +36,15 @@ final class Guard {
   private String trouble = "";
   private long started;
   private int again;
+  private Live live;
+  private long liveAt, linked; // since when; when the phone was last there
+  private boolean line;
+  private int pics; // pictures still to come in Telegram, when live video does not get through
 
   Guard(Context at, FrameLayout root, Tell.Safe mine, Tell.Safe bot, Home home) {
     this.at = at; this.root = root; this.safe = mine; this.home = home;
     try { s = new JSONObject(mine.get()); } catch (Exception e) { s = new JSONObject(); }
-    tell = new Tell(bot, new File(at.getFilesDir(), "guard"), () -> ui.post(this::state));
+    tell = new Tell(bot, new File(at.getFilesDir(), "guard"), () -> ui.post(this::state), what -> ui.post(() -> asked(what)));
     tell.go();
   }
   boolean there() { return view != null; }
@@ -56,25 +62,63 @@ final class Guard {
     tell.text(yes ? "Away mode is on. It starts watching in a minute." : "Away mode is off.", true);
     now();
   }
+  void forget() { set(false); hush("Telegram was disconnected."); tell.forget(); }
   /** One photo, to see that it works and what the camera sees. */
   void test() { if (!tell.linked()) return; trouble = ""; if (!home.allowed()) { trouble = "ask"; home.ask(); state(); return; } trial = true; now(); if (ready && on) view.evaluateJavascript("test()", null); }
+
+  // --- the owner looks, from wherever he is ---
+
+  private void asked(String what) {
+    if (what.equals("stop")) { boolean was = live != null || pics > 0; hush("Live view has ended."); tell.say(was ? "Live view is off." : "Nothing is being watched right now.", null, null); return; }
+    if (!home.allowed()) { tell.say("Tablet 1 has not allowed its camera yet. At home, open Tablet 1’s page on your phone, tap “Send me a test photo”, then tap Allow on the tablet.", null, null); return; }
+    if (!home.front()) { tell.say("PrayerClock is not open on Tablet 1 right now, so the camera cannot be used.", null, null); return; }
+    if (what.equals("photo")) { test(); return; }
+    try {
+      hush("A newer live view was opened.");
+      Live l = live = new Live(new Live.Room() {
+        public void offer(String id, String sdp) { Live me = live; ui.post(() -> { if (me != null && live == me) { linked = System.currentTimeMillis(); pics = 0; see(id, sdp, 0); } }); }
+        public void blocked() { Live me = live; ui.post(() -> { if (me != null && live == me && pics == 0) { pics = 60; tell.show(null, null); picture(); } }); }
+      });
+      liveAt = linked = System.currentTimeMillis(); line = false; trouble = "";
+      now();
+      ui.postDelayed(liveOn, 3000);
+      tell.say("Your room is ready. The link works for 3 minutes and only for you, so do not share it.", "Open live view", l.link());
+    } catch (Exception e) { tell.say("That did not work. Please try again.", null, null); }
+  }
+  private void see(String id, String sdp, int n) {
+    if (live == null || n > 40) return;
+    if (!on || !ready) { ui.postDelayed(() -> see(id, sdp, n + 1), 400); return; }
+    view.evaluateJavascript("view(" + JSONObject.quote(id) + "," + JSONObject.quote(sdp) + "," + near + ")", null);
+  }
+  private void picture() { if (pics <= 0 || live == null) return; if (on && ready) view.evaluateJavascript("still()", null); ui.postDelayed(next, 8000); }
+  private final Runnable next = this::picture;
+  private final Runnable liveOn = new Runnable() { @Override public void run() {
+    if (live == null) return;
+    long t = System.currentTimeMillis();
+    if (line || pics > 0) linked = t;
+    if (t - liveAt > LONG) { hush("Live view ends after 30 minutes. Tap “Watch live” in Telegram to go on."); return; }
+    if (t - linked > WAIT) { hush("Live view has ended. Tap “Watch live” in Telegram to see it again."); return; }
+    ui.postDelayed(this, 3000);
+  } };
+  private void hush(String why) { ui.removeCallbacks(liveOn); ui.removeCallbacks(next); pics = 0; line = false; if (live == null) return; live.end(why); live = null; if (view != null && ready) view.evaluateJavascript("leave()", null); now(); }
 
   /** Starts or stops the camera, as things are now. */
   void now() {
     ui.removeCallbacks(this_);
     long wait = s.optLong("on") + LEAVE - System.currentTimeMillis();
     if (away() && wait > LEAVE) wait = 0; // the tablet's clock was changed
-    boolean want = home.front() && home.allowed() && (trial || away() && wait <= 0);
+    boolean want = home.front() && home.allowed() && (trial || live != null || away() && wait <= 0);
     if (away() && wait > 0) ui.postDelayed(this_, wait + 50);
     if (want && !on) { on = true; started = System.currentTimeMillis(); if (view == null) make(); else if (ready) view.evaluateJavascript("start()", null); }
     else if (!want && on) { on = false; if (view != null && ready) view.evaluateJavascript("stop()", null); ui.postDelayed(() -> { if (!on) drop(); }, 4000); }
+    if (on && ready) view.evaluateJavascript("guard(" + (away() && wait <= 0) + ")", null);
     state();
   }
   void state() {
     try { home.state(tell.state().put("on", away() ? clock(s.optLong("on")) : "").put("in", away() ? Math.max(0, Math.min(LEAVE, s.optLong("on") + LEAVE - System.currentTimeMillis())) / 1000 : 0).put("camera", home.allowed()).put("trouble", trouble).toString()); } catch (Exception e) { /* not possible */ }
   }
   private void drop() { on = ready = false; finish(); if (view != null) { root.removeView(view); view.destroy(); view = null; } }
-  void end() { ui.removeCallbacksAndMessages(null); drop(); tell.end(); }
+  void end() { ui.removeCallbacksAndMessages(null); if (live != null) live.end("The clock was closed on Tablet 1."); live = null; drop(); tell.end(); }
   private void finish() { Film f = film; film = null; if (f != null) f.end(); }
 
   private void heard(String j) {
@@ -88,6 +132,15 @@ final class Guard {
           if (m.optString("pic").isEmpty()) break;
           tell.photo(Base64.decode(m.getString("pic"), Base64.DEFAULT), m.optBoolean("trial") ? "This is what Tablet 1 sees. " + clock(t) : "Someone is in your room. " + clock(t));
           if (m.optBoolean("trial")) { trial = false; now(); }
+          break;
+        case "answer": if (live != null) live.answer(m.getString("id"), m.getString("sdp")); break;
+        case "line": line = m.optString("is").equals("connected"); if (line || live != null) linked = m.optString("is").equals("closed") ? Math.min(linked, t) - WAIT + 45_000 : t; android.util.Log.i("PrayerClock", "live " + m.optString("is")); break;
+        case "still":
+          if (pics <= 0 || live == null || m.optString("pic").isEmpty()) break;
+          pics--;
+          ui.removeCallbacks(next);
+          tell.show(Base64.decode(m.getString("pic"), Base64.DEFAULT), () -> ui.post(() -> { ui.removeCallbacks(next); ui.postDelayed(next, 2000); }), pics == 0);
+          if (pics == 0) hush("Live view has ended.");
           break;
         case "clip": {
           finish();
@@ -122,7 +175,7 @@ final class Guard {
         try { return new WebResourceResponse(n.endsWith("html") ? "text/html" : n.endsWith("js") ? "text/javascript" : n.endsWith("wasm") ? "application/wasm" : "application/octet-stream", n.endsWith("html") || n.endsWith("js") ? "utf-8" : null, at.getAssets().open("guard/" + n)); } catch (Exception e) { return none(); }
       }
       @Override public boolean shouldOverrideUrlLoading(WebView w, WebResourceRequest r) { return true; }
-      @Override public void onPageFinished(WebView w, String u) { if (w != view || ready) return; ready = true; if (on) w.evaluateJavascript("start()", null); }
+      @Override public void onPageFinished(WebView w, String u) { if (w != view || ready) return; ready = true; if (on) { w.evaluateJavascript("start()", null); now(); } }
       @Override public boolean onRenderProcessGone(WebView w, RenderProcessGoneDetail d) { if (w == view) { drop(); ui.postDelayed(this_, 3000); } return true; }
     });
     v.setWebChromeClient(new WebChromeClient() {
