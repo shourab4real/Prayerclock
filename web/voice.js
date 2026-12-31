@@ -35,20 +35,21 @@ var Voice = (function () {
     return true;
   }
   /* --- the cars: locking and stopping at once, starting after a yes, unlocking only with the PIN on the tablet --- */
-  var live_ = false, carAsk = null, YES = /\b(yes|yeah|yep|yup|ya|sure|ok|okay|do it|go ahead|please|start it|confirm|correct|right)\b/, NOPE = /\b(no|nope|nah|dont|not|cancel|stop|never|wait)\b/;
+  var live_ = false, two_ = false, carAsk = null, YES = /\b(yes|yeah|yep|yup|ya|sure|ok|okay|do it|go ahead|please|start it|confirm|correct|right)\b/, NOPE = /\b(no|nope|nah|dont|not|cancel|stop|never|wait)\b/;
   function car(t) { var m = window.Cars && Cars.meant(t); if (!m) return null; if (!m.plain) { var f = find(t); if (f.L && f.L.length && !f.all) return null; } return m; }
   function music(t) { return window.Music && Music.meant(t) || null; }
-  function heardYes() { var y = lv ? clean(lv.you) : ''; return !!(carAsk && lv && Date.now() - carAsk.at < 90000 && lv.turns > carAsk.turns && YES.test(y) && !NOPE.test(y)); }
+  /* Tablet 2 does not pass on the words, only what to do: there the yes has to come as a second order, after the time it takes to ask and to answer, and it counts once */
+  function heardYes() { if (two_) return !!(carAsk && carAsk.two && Date.now() - carAsk.at > 2500 && Date.now() - carAsk.at < 60000); if (carAsk && carAsk.two) return false; var y = lv ? clean(lv.you) : ''; return !!(carAsk && lv && Date.now() - carAsk.at < 90000 && lv.turns > carAsk.turns && YES.test(y) && !NOPE.test(y)); }
   function doCar(h, m, t) {
     var L = m.cars, n; if (L === 'ask') return answer(h, 'Which car, the ' + Cars.all().join(' or the ') + '?', { go: function (h2, t2) { var x = Cars.meant(' ' + m.do + t2); return x && x.cars !== 'ask' ? doCar(h2, x, t2) : false; } });
     n = Cars.names(L); if (m.do === 'state') return answer(h, Cars.tells(L));
     var off = L.filter(function (c) { return !Cars.ready(c); }); if (off.length) { return answer(h, 'The ' + Cars.names(off) + (off.length > 1 ? ' are' : ' is') + ' not connected. Open Cars on the tablet and sign in.'); }
     if (whenIn(t)) return answer(h, 'I can plan locking a car, but I only ' + m.do + ' it right when you ask.');
-    if (m.do === 'unlock') { if (!PAD.code) return answer(h, 'First choose a PIN in Settings. Unlocking a car always asks for it.'); setTimeout(function () { Cars.unlock(L); }, 300); if (batch) { batch.push({ a: 'The PIN pad is open on the tablet. It is not unlocked until the PIN is typed there.', say: true }); return true; } return did(h, 'Type your PIN on the tablet.', 'Type your PIN on the tablet.', true); }
+    if (m.do === 'unlock') { if (!PAD.code) return answer(h, 'First choose a PIN in Settings. Unlocking a car always asks for it.'); if (two_) { PAD.send({ act: 'uncover' }); Watch.up(); } setTimeout(function () { Cars.unlock(L); }, 300); if (batch) { batch.push({ a: 'The PIN pad is open on the tablet. It is not unlocked until the PIN is typed there.', say: true }); return true; } return did(h, 'Type your PIN on the tablet.', 'Type your PIN on the tablet.', true); }
     function go() { L.forEach(function (c) { Cars.go(c, m.do); }); var w = { lock: 'Locking', start: 'Starting', stop: 'Stopping' }[m.do] + ' the ' + n + '.'; if (batch) { batch.push({ a: w + ' It can take up to a minute, and the tablet will say when the car answers.', say: true }); return true; } return did(h, w + ' I will tell you when it answers.', w + ' I will tell you.', true); }
     if (m.do !== 'start') return go();
     if (live_ && m.sure) { if (heardYes() && carAsk.cars === L.join()) { carAsk = null; return go(); } batch.push({ a: 'Not started: no yes was heard.', say: true }); }
-    if (live_) { carAsk = { cars: L.join(), at: Date.now(), turns: lv ? lv.turns : 0 }; batch.ask = { ask: 'Start the ' + n + '?', how: 'Only after the person has said yes to that, call the tool again with "confirm start the ' + n + '".', go: function () { return false; } }; return true; }
+    if (live_) { carAsk = { cars: L.join(), at: Date.now(), turns: lv ? lv.turns : 0, two: two_ }; batch.ask = { ask: 'Start the ' + n + '?', how: 'Never answer for the person. Only after the person has said yes to that, call the tool again with "confirm start the ' + n + '".', go: function () { return false; } }; return true; }
     return answer(h, 'Start the ' + n + '?', yes(go));
   }
   /* something that took a while is done: said and shown, but never in the middle of a talk */
@@ -156,8 +157,8 @@ var Voice = (function () {
       'There may be a TV or other people in the room. If what you hear was clearly not said to you, or the person is finished ("thanks", "that is all", "never mind", "stop"), call end_conversation, after at most two words. Do not end every answer with a question. ' +
       'Now it is ' + d.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' }) + ', ' + (d.getHours() % 12 || 12) + ':' + ('0' + d.getMinutes()).slice(-2) + (d.getHours() < 12 ? ' AM' : ' PM') + '. ' + room() + ' ' +
       (L.length ? 'The switches are: ' + L.join(', ') + '. ' : '') + (two ? 'You speak from the small tablet with the switches; the big tablet in the same room is called ' + name() + '. ' + (two.said || '') : Date.now() - lvAt < 300000 && lvLog.length ? 'A moment ago you two said: ' + lvLog.slice(-8).join(' ') : '');
-    var can = 'turn on NAME; turn off NAME; turn off all the lights; set a timer for N minutes; cancel the timer; set an alarm for H:MM AM; play WORDS on YouTube; open the Quran; remind me to WORDS at H:MM PM; remember that WORDS; forget WORDS; what is planned; cancel everything planned' + (two ? '' : '; brightness N percent; volume N percent') +
-      (TV.get().ready ? '; turn on the TV; turn off the TV; turn the TV up; turn the TV down; mute the TV; open YouTube on the TV; open the clock on the TV' : '') + (!two && Cars.any() ? '; lock the CAR; unlock the CAR; start the CAR; stop the CAR; is the CAR locked. The cars are: ' + Cars.all().join(', ') + '. The car needs up to a minute, so never say that it is done: say that you will tell the person when it answers' : '') + (window.Music && Music.any() ? (two ? '; volume N percent, for the music on the big tablet' : '') + '; play the PLAYLIST playlist; next song; previous song; pause the music; resume the music; stop the music; skip forward 30 seconds; go back 30 seconds; what song is playing. The playlists are: ' + Music.names().slice(0, 40).join(', ') : '');
+    var can = 'turn on NAME; turn off NAME; turn off all the lights; set a timer for N minutes; cancel the timer; set an alarm for H:MM AM; play WORDS on YouTube; open the Quran; remind me to WORDS at H:MM PM; remember that WORDS; forget WORDS; what is planned; cancel everything planned' + (two ? '; brightness N percent, of the big tablet; open the music page; open the cars page; show the switches; show the photos; go to the clock; open YouTube; close YouTube; close everything; night mode on; night mode off; turn on the Athan; turn off the Athan' + (Cams.ready() ? '; show the NAME camera. The cameras are: ' + Cams.all().map(function (c) { return c.name; }).join(', ') : '') : '; brightness N percent; volume N percent') +
+      (TV.get().ready ? '; turn on the TV; turn off the TV; turn the TV up; turn the TV down; mute the TV; open YouTube on the TV; open the clock on the TV' : '') + (Cars.any() ? '; lock the CAR; unlock the CAR; start the CAR; stop the CAR; is the CAR locked. The cars are: ' + Cars.all().join(', ') + '. The car needs up to a minute, so never say that it is done: say that you will tell the person when it answers' : '') + (window.Music && Music.any() ? (two ? '; volume N percent, for the music on the big tablet' : '') + '; play the PLAYLIST playlist; next song; previous song; pause the music; resume the music; stop the music; skip forward 30 seconds; go back 30 seconds; what song is playing. The playlists are: ' + Music.names().slice(0, 40).join(', ') : '');
     return { generationConfig: { responseModalities: ['AUDIO'], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: two ? two.voice : lvVoice() } } } }, systemInstruction: { parts: [{ text: how }] },
       tools: [{ functionDeclarations: [{ name: 'home', description: 'Does one or more things in this home right away or later, and says what happened.', parameters: { type: 'OBJECT', properties: { commands: { type: 'ARRAY', items: { type: 'STRING' }, description: 'Each is exactly one of these, with the capital words filled in: ' + can + '. A turn on or turn off command may end with a time: in N minutes, at H:MM PM, every day at H:MM PM, at sunset, at Fajr (or another prayer), 10 minutes before Fajr. "for N minutes" after turn on also turns it off again. Use the names of the switches exactly.' } }, required: ['commands'] } },
         { name: 'end_conversation', description: 'Ends the talk and stops listening.', parameters: { type: 'OBJECT', properties: { why: N('In a few words') } } }] }, { googleSearch: {} }],
@@ -193,10 +194,18 @@ var Voice = (function () {
     if (e === 'do') { lv.did = true; var r; try { r = lvDo(d.args || {}); } catch (x) { r = 'It did not work.'; } PAD.send({ act: 'liveDone', id: d.id, name: d.name, result: r }); }
   }
   var LMAY = /^ ((cancel|stop) (the |my |all )?(timers?|alarms?)|(set )?(the )?(brightness|volume)( to)? \d+( percent)?|what( is|s) (planned|scheduled)|cancel everything planned|forget .+) $/;
+  /* what Tablet 2 may open and close here */
+  var PAGE = /^ (?:(?:open|show|go to|bring up|close|exit|leave|go) )(?:me )?(?:the |my |to the )?(music|cars?|switches|photos?|pictures?|clock|home|calendar|you ?tube|quran|camera|cameras|everything|it)(?: page| app| screen)?(?: on the big tablet)? $/, TMAY = /^ (open you ?tube|night mode (on|off)|turn (on|off) night mode|turn (on|off) the (\w+ )?(athan|adhan|azan)( for \w+)?|show (me )?(the )?.+ camera) $/;
+  function page(h, t) {
+    var m = PAGE.exec(t), k = m && m[1], away = /^ (close|exit|leave) /.test(t); if (!m || !away && /^(you ?tube|quran|cameras?|everything|it)$/.test(k)) return false;
+    PAD.send({ act: 'uncover' }); Watch.up(); if (away || /^(clock|home)$/.test(k)) { Nav.home(); return did(h, away ? 'Closed.' : 'The clock is up.'); }
+    if (k !== 'music') Nav.home(); if (k === 'music') Music.open(); else if (/^car/.test(k)) Cars.open(); else Faces.to(/^(photo|picture)/.test(k) ? 'photo' : k === 'calendar' ? 'cal' : 'switch');
+    return did(h, 'It is open on the big tablet.');
+  }
   function lvDo(a, two) {
     if (a && a.commands && a.commands.length === undefined) a = { commands: [a.commands] };
-    var C = (Array.isArray(a.commands) ? a.commands : [a.commands]).map(String).filter(Boolean).slice(0, 10), no = [], go = C.filter(function (c) { var t = clean(c); var m = car(t); if (m && two) { no.push(c + ' (the cars listen only to the big tablet)'); return false; } if (/^ look up/.test(t) || !m && !music(t) && !MAY.test(t) && !LMAY.test(t)) { no.push(c); return false; } return true; });
-    miss = ''; live_ = !two; var o; try { o = each('', go); } finally { live_ = false; } var S = o.out.map(function (x) { return x.a; }); miss = ''; pending = null;
+    var C = (Array.isArray(a.commands) ? a.commands : [a.commands]).map(String).filter(Boolean).slice(0, 10), no = [], go = C.filter(function (c) { var t = clean(c); var m = car(t); if (two && (PAGE.test(t) || TMAY.test(t))) return true; if (/^ look up/.test(t) || !m && !music(t) && !MAY.test(t) && !LMAY.test(t)) { no.push(c); return false; } return true; });
+    miss = ''; live_ = true; two_ = !!two; var o; try { o = each('', go); } finally { live_ = two_ = false; } var S = o.out.map(function (x) { return x.a; }); miss = ''; pending = null;
     if (o.ask) S.push('Ask the person: ' + o.ask.ask + ' ' + (o.ask.how || 'Then call the tool again with the full name.')); if (o.bad.length || no.length) S.push('Not possible: ' + o.bad.concat(no).join('; ') + '.');
     env.say(o.out.map(function (x) { return x.a; }).join(' ')); return S.join(' ') || 'Done.';
   }
@@ -461,6 +470,7 @@ var Voice = (function () {
   /* returns false when it was not understood */
   function act(h, t, raw) {
     var r, on, i, d;
+    if (two_ && page(h, t)) return true;
     if (/^ (stop|cancel|never ?mind|nothing|close|thats all|thank you|thanks|shut up|be quiet) $/.test(t)) { if (/thank/.test(t)) return answer(h, pickOne(['You are welcome.', 'Any time.', 'Happy to help.']), null, null, true); close(); return true; }
     if (r = remind(h, t, raw) || note(h, t, raw) || planned(h, t) || lookUp(h, t, raw)) return true;
     if ((r = car(t)) && !(r.do === 'lock' && whenIn(t))) return doCar(h, r, t); if (later(h, t)) return true;

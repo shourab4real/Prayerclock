@@ -393,6 +393,7 @@ public class MainActivity extends Activity {
         if (r != null && r.isRoleAvailable(RoleManager.ROLE_HOME) && !r.isRoleHeld(RoleManager.ROLE_HOME)) leave(() -> startActivityForResult(r.createRequestRoleIntent(RoleManager.ROLE_HOME), 5));
         else leave(() -> startActivity(new Intent(Settings.ACTION_HOME_SETTINGS)));
         break;
+      case "uncover": uncover(); if (!onStage.isEmpty()) center.close(); break;
       case "update": update(true); break;
       default:
     }
