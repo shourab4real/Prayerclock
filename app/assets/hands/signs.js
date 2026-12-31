@@ -1,7 +1,7 @@
 /* What a hand means, from its 21 points seen over time. x grows to the owner's right, as he sees it; all lengths are in picture heights.
-   Only one thing counts: one raised finger, held still for a second, arms the volume; then its circles turn it. */
+   Two small nets (know.js) say whether a hand points and whether a way is a circle; the rules here say when that counts. Only one thing counts: one raised finger, held still for a moment, arms the volume; then its circles turn it. */
 function Signs(tell) {
-  var armed = false, since = 0, seen = 0, count = 0, first = null, sure = 0, miss = 0, back = 0, dir = 0, big1 = 1, beat = 0, ang = null, angAt = 0, pace = 0, going = 0, started = false, quiet = 0, alive = 0, moved = 0, around = 0, wide = [], spent = false, last = '';
+  var armed = false, since = 0, seen = 0, count = 0, first = null, sure = 0, miss = 0, back = 0, dir = 0, big1 = 1, beat = 0, ang = null, angAt = 0, pace = 0, going = 0, started = false, shown = false, quiet = 0, alive = 0, moved = 0, around = 0, wide = [], spent = false, last = '';
   function d(a, b) { return Math.hypot(a.x - b.x, a.y - b.y); }
   function shape(h) {
     var w = h[0], up = [[8, 6, 5], [12, 10, 9], [16, 14, 13], [20, 18, 17]].map(function (p) { return d(h[p[0]], w) > d(h[p[1]], w) * 1.08 && d(h[p[0]], h[p[2]]) > d(h[p[1]], h[p[2]]) * 1.35; });
@@ -11,11 +11,7 @@ function Signs(tell) {
     return '';
   }
   function hangs(h) { return h[8].y > h[0].y || h[5].y > h[0].y; }
-  function points(h, size) { var a = d(h[8], h[0]); return !hangs(h) && h[8].y < h[5].y && a > size * 1.35 && a > d(h[12], h[0]) * 1.12 && a > d(h[16], h[0]) * 1.12; }
-  /* to begin, it must be plain: one finger straight up, clearly longer than the rest, held still for a moment. A hand that holds a phone, or lies there, points somewhere too */
-  function plain(h, size) { var f = h[5], up = f.y - h[8].y; return points(h, size) && up > Math.abs(h[8].x - f.x) * 1.2 && up > size * .55 && [12, 16, 20].every(function (i) { return up > (f.y - h[i].y) * 1.0 + size * .3; }) && h[0].y - h[9].y > Math.abs(h[0].x - h[9].x) * .9; }
-  function upright(h) { return h[5].y - h[8].y > Math.abs(h[8].x - h[5].x) * 1.2 && h[0].y - h[9].y > Math.abs(h[0].x - h[9].x) * .7; }
-  function off(t) { if (armed) { armed = false; quiet = t + 500; tell({ e: 'ring', on: false }); } wide = []; ang = null; going = 0; started = false; since = 0; }
+  function off(t) { if (armed) { armed = false; quiet = t + 500; if (shown) { shown = false; tell({ e: 'ring', on: false }); } } wide = []; ang = null; going = 0; started = false; since = 0; }
   return {
     armed: function () { return armed; },
     /* the hand that is seen now says nothing (it rests, or it is no hand at all): look elsewhere too */
@@ -29,21 +25,21 @@ function Signs(tell) {
         /* once on, it stays on while a pointing hand is up. In a circle the finger often looks smeared, so for the way around it is enough that it points more than the
            others do. A hand that hangs, rests, opens or is gone turns nothing, and ends it after a moment. */
         seen = t;
-        var p = s === 'finger' || s !== 'palm' && points(h, size);
+        var ai = pointing(h), p = ai > .5 && !hangs(h);
         if (p) { alive = t; if (go(t, tip, size)) moved = t; }
-        else if (s !== 'palm' && !hangs(h) && t - alive < 900 && go(t, tip, size)) { moved = around = t; } // smeared, but still going around
+        else if (ai > .1 && !hangs(h) && t - alive < 900 && go(t, tip, size)) { moved = around = t; } // smeared, but still going around
         else if (t - Math.max(alive, Math.min(around, alive + 900)) > (hangs(h) ? 300 : 900)) off(t);
-        if (armed && t - beat > 500) { beat = t; tell({ e: 'hold' }); }
+        if (armed && shown && t - beat > 500) { beat = t; tell({ e: 'hold' }); }
         if (armed && t - moved > 7000) { off(t); spent = true; } // nobody holds a finger up that long: something only looks like one
         return;
       }
-      /* it begins only on purpose: one finger straight up, held still for a good second. Hands that talk, scratch or hold a phone do not do that */
-      var f = (s === 'finger' || s !== 'palm' && points(h, size)) && upright(h);
+      /* it begins only on purpose: one finger straight up, held still for half a second. Hands that talk, scratch or hold a phone do not do that */
+      var ai1 = pointing(h), f = ai1 > .6 && h[5].y - h[8].y > Math.abs(h[8].x - h[5].x) * .9 && !hangs(h);
       if (since && !f && ++miss > 1 + count * .15) since = 0;
       if (f && spent) { seen = t; return; }
       if (f && t > quiet) {
-        last = 'finger'; if (!since || t - seen > 700 || d(tip, first) > size * .5 || size / big1 > 1.3 || big1 / size > 1.3) { since = t; count = sure = miss = 0; first = tip; big1 = size; } if (plain(h, size)) sure++; seen = t; count++;
-        if (count > 3 && sure > count * .55 && t - since > 850) { armed = true; alive = moved = t; ang = null; going = back = dir = 0; started = false; wide = []; tell({ e: 'ring', on: true }); } return;
+        last = 'finger'; if (!since || t - seen > 700 || d(tip, first) > size * .8 || size / big1 > 1.3 || big1 / size > 1.3) { since = t; count = sure = miss = 0; first = tip; big1 = size; } if (ai1 > .85) sure++; seen = t; count++;
+        if (count > 2 && sure > count * .55 && t - since > 480) { armed = true; alive = moved = t; ang = null; going = back = dir = 0; started = false; wide = []; } return;
       }
       if (t - seen > 350) spent = false; if (t - seen > 700) since = 0;
     }
@@ -57,8 +53,9 @@ function Signs(tell) {
     var n = Math.atan2(y, x), was = ang, gap = t - angAt; ang = n; angAt = t; if (was === null || gap > 1200) { pace = 0; return false; }
     var q = n - was, near = gap > 200 ? pace * gap : 0; while (q - near > Math.PI) q -= 2 * Math.PI; while (q - near < -Math.PI) q += 2 * Math.PI;
     if (Math.abs(q) > (Math.abs(near) > .5 ? 5 : 2.7)) { ang = null; return false; }
-    pace = pace * .5 + q / gap * .5; if (Math.abs(pace) > .013) return false; // nobody circles twice a second
-    if (!started) { going = going * q < 0 ? q : going + q; if (Math.abs(going) < 2) return false; started = true; dir = going > 0 ? 1 : -1; }
+    pace = pace * .5 + q / gap * .5; if (Math.abs(pace) > .02) return false; // nobody circles three times a second
+    var ok = circling(wide.filter(function (o) { return t - o.t < Math.max(500, Math.min(1500, 8 / Math.max(Math.abs(pace), .0001))); })); if (ok < (started ? .3 : .6)) { if (!started) going += q; return false; }
+    if (!started) { going = going * q < 0 ? q : going + q; if (Math.abs(going) < 2) return false; started = true; if (!shown) { shown = true; tell({ e: 'ring', on: true }); } dir = going > 0 ? 1 : -1; }
     /* it turns around only after a clear piece of the other way, so it never goes up and down by itself */
     if (q * dir < 0) { back += Math.abs(q); if (back < 1.3) return false; dir = -dir; } back = 0;
     if (Math.abs(q) < .02) return false; tell({ e: 'turn', by: Math.round(q / (2 * Math.PI) * 1000) / 1000 }); return true;

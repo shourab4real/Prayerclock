@@ -2,7 +2,7 @@
 self.window = self;
 self.document = { createElement: function (k) { if (k === 'canvas') return new OffscreenCanvas(1, 1); var f = {}; return { addEventListener: function (e, h) { f[e] = h; }, setAttribute: function (a, v) { this[a] = v; }, go: function () { try { importScripts(this.src); f.load && f.load(); } catch (e) { f.error && f.error(e); } } }; },
   body: { appendChild: function (x) { x.go && setTimeout(function () { x.go(); }, 0); } }, addEventListener: function () {}, removeEventListener: function () {}, getElementById: function () { return null; }, querySelector: function () { return null; } };
-importScripts('hands.js', 'signs.js');
+importScripts('hands.js', 'know.js', 'signs.js');
 var W = 1280, H = 720, S = 720, C = 288, crop = new OffscreenCanvas(288, 288), g = crop.getContext('2d', { alpha: false }), small = new OffscreenCanvas(64, 36), s = small.getContext('2d', { alpha: false, willReadFrequently: true });
 var net = null, pts = null, back = null, heat = new Float32Array(64 * 36), at = null, way = null, lost = 0, bored = 0, light = 90, known = null, stir = 1, n = 0, m = 0, stats = { looks: 0, ms: 0, found: 0 };
 function say(o) { postMessage({ say: o }); }
