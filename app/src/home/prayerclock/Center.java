@@ -11,6 +11,19 @@ final class Center {
   private final Map<Integer, Long> since = new HashMap<>(); // when each camera on the screen last began to see something
 
   final List<Feed> feeds = new ArrayList<>();
+  /** However often a camera sees something, it comes up by itself at most this many times in ten minutes, so a tree in the wind cannot take over the screen. */
+  static final int OFTEN = 3;
+  static long LATELY = 600_000;
+  private final Map<Integer, ArrayDeque<Long>> came = new HashMap<>();
+  private boolean tooOften(Feed f) {
+    if (opened != null || covered || shown.contains(f) || !(pop.equals("always") || pop.equals("day") && !night)) return false;
+    ArrayDeque<Long> l = came.computeIfAbsent(f.id, k -> new ArrayDeque<>());
+    long now = System.currentTimeMillis();
+    while (!l.isEmpty() && now - l.peek() > LATELY) l.poll();
+    if (l.size() >= OFTEN) { f.wrote("motion again, but it was on the screen " + OFTEN + " times just now"); return true; }
+    l.add(now);
+    return false;
+  }
   private final Set<Integer> closed = new HashSet<>(); // closed by hand while still moving
   private final Stage stage;
   private List<Feed> shown = new ArrayList<>();
@@ -34,7 +47,7 @@ final class Center {
   void covered(boolean on) { covered = on; sort(); }
   void open(int id) { for (Feed f : feeds) if (f.id == id) opened = f; sort(); }
   void close() { for (Feed f : feeds) if (f.look == Feed.Look.moving) closed.add(f.id); for (Feed f : feeds) f.watch(false, false); since.clear(); opened = null; sort(); }
-  void changed(Feed f) { if (f.look != Feed.Look.moving) closed.remove(f.id); else if (!closed.contains(f.id)) since.put(f.id, System.currentTimeMillis()); sort(); }
+  void changed(Feed f) { if (f.look != Feed.Look.moving) closed.remove(f.id); else if (!closed.contains(f.id) && tooOften(f)) closed.add(f.id); else if (!closed.contains(f.id)) since.put(f.id, System.currentTimeMillis()); sort(); }
   void run(boolean on) { if (!on) { opened = null; since.clear(); } for (Feed f : feeds) if (on) f.start(); else f.stop(); sort(); }
 
   private void sort() {
