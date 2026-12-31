@@ -1,0 +1,68 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="referrer" content="no-referrer"><meta name="robots" content="noindex"><title>My room</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;height:100%;background:#0b0907;color:#e9c998;font:18px/1.45 -apple-system,system-ui,sans-serif;overflow:hidden;-webkit-text-size-adjust:100%}
+video{position:fixed;inset:0;width:100%;height:100%;object-fit:contain;background:#0b0907}
+#say{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:32px;text-align:center;background:#0b0907;transition:opacity .3s}
+#say.off{opacity:0;pointer-events:none}#say p{margin:0;max-width:19em}
+.dot{width:12px;height:12px;border-radius:50%;background:#ff9f43;animation:b 1.2s infinite alternate}@keyframes b{to{opacity:.2}}.still .dot{display:none}
+#top{position:fixed;left:18px;top:calc(14px + env(safe-area-inset-top));display:none;align-items:center;gap:9px;font-weight:600;text-shadow:0 1px 4px #000}#top .dot{background:#ff5a3c}
+#low{position:fixed;left:0;right:0;bottom:calc(20px + env(safe-area-inset-bottom));display:none;justify-content:center;gap:12px}
+.up #top,.up #low{display:flex}
+button{font:600 17px -apple-system,system-ui,sans-serif;color:#e9c998;background:rgba(52,36,22,.85);border:0;border-radius:24px;padding:13px 22px}
+</style>
+<body><video id="v" muted playsinline autoplay></video>
+<div id="top"><span class="dot"></span><span id="t">Live</span></div>
+<div id="low"><button id="light">Brighter</button><button id="fill">Fill screen</button></div>
+<div id="say"><span class="dot"></span><p id="w">Connecting to your room…</p><button id="b" hidden></button></div>
+<script>
+/* Shows the camera of the owner's tablet, straight from the tablet to this phone. This page knows nothing by itself: the secret is in the part of the link after #, which is never sent to the web server.
+   A public mailbox (ntfy) carries only two locked notes, with which the phone and the tablet find each other. */
+var own = /^(localhost|127\.0\.0\.1|10\.0\.2\.2)$/.test(location.hostname), N = own && new URLSearchParams(location.search).get('n') || 'https://ntfy.sh', NOSTUN = own && /nostun/.test(location.search);
+var $ = function (i) { return document.getElementById(i); }, v = $('v'), pc = null, id = '', bits = {}, had = {}, secret, topic, box = null, tries = 0, up = false, clock = 0, lost = 0, dead = false;
+function show(t, still, b, f) { $('say').className = still ? 'still' : ''; $('w').textContent = t; $('b').hidden = !b; $('b').textContent = b || ''; $('b').onclick = f; document.body.className = ''; }
+function b64(u) { var s = ''; u.forEach(function (c) { s += String.fromCharCode(c); }); return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); }
+function raw(s) { return Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), function (c) { return c.charCodeAt(0); }); }
+async function lock(o) { var iv = crypto.getRandomValues(new Uint8Array(12)), c = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv: iv }, secret, new TextEncoder().encode(JSON.stringify(o)))), a = new Uint8Array(12 + c.length); a.set(iv); a.set(c, 12); return b64(a); }
+async function post(kind, text) { var n = Math.ceil(text.length / 2000) || 1; for (var i = 0; i < n; i++) { var r = await fetch(N + '/' + topic + '?firebase=no', { method: 'POST', body: await lock({ f: 'phone', k: kind, i: id, p: i, n: n, d: text.substr(i * 2000, 2000) }) }); if (!r.ok) throw new Error('post ' + r.status); } }
+async function heard(e) {
+  try {
+    var m = JSON.parse(e.data); if (m.event !== 'message' || had[m.id]) return; had[m.id] = 1; var a = raw(m.message), o = JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: a.slice(0, 12) }, secret, a.slice(12))));
+    if (o.f !== 'tablet' || o.i !== id) return; var l = bits[o.i + o.k] = bits[o.i + o.k] || []; l[o.p] = o.d; if (Object.keys(l).length < o.n) return;
+    if (o.k === 'answer' && pc && pc.signalingState === 'have-local-offer') { await pc.setRemoteDescription({ type: 'answer', sdp: l.join('') }); clearTimeout(clock); clock = setTimeout(failed, 15000); }
+    else if (o.k === 'over') over(l.join(''));
+  } catch (x) { }
+}
+function listen() { box = new EventSource(N + '/' + topic + '/sse?since=all'); box.onmessage = heard; }
+function whole(p) { return new Promise(function (r) { if (p.iceGatheringState === 'complete') return r(); setTimeout(r, 3000); p.addEventListener('icegatheringstatechange', function () { if (p.iceGatheringState === 'complete') r(); }); }); }
+function drop() { clearTimeout(clock); clearTimeout(lost); if (pc) { pc.onconnectionstatechange = pc.ontrack = null; pc.close(); pc = null; } up = false; }
+async function connect(t) {
+  drop(); show(t || 'Connecting to your room…'); id = b64(crypto.getRandomValues(new Uint8Array(9))); var me = id;
+  try {
+    var p = pc = new RTCPeerConnection({ iceServers: NOSTUN ? [] : [{ urls: ['stun:stun.cloudflare.com:3478', 'stun:stun.l.google.com:19302'] }] });
+    p.addTransceiver('video', { direction: 'recvonly' }); var ch = p.createDataChannel('c'); ch.onmessage = function (e) { var l = +e.data; if (l && !touched) bright(l < 60 ? Math.min(3, 80 / Math.max(l, 10)) : 1); }; window.ch = ch;
+    p.ontrack = function (e) { v.srcObject = e.streams[0] || new MediaStream([e.track]); };
+    p.onconnectionstatechange = function () { if (p !== pc) return; var s = p.connectionState; if (s === 'connected') { clearTimeout(clock); clearTimeout(lost); lost = 0; seen(); } else if (s === 'failed') { if (up) connect('Connecting again…'); else failed(); } else if (s === 'disconnected' && !lost) lost = setTimeout(function () { lost = 0; if (p === pc && p.connectionState !== 'connected') connect('Connecting again…'); }, 6000); };
+    await p.setLocalDescription(await p.createOffer()); await whole(p); if (p !== pc) return;
+    clock = setTimeout(function () { drop(); show('Tablet 1 does not answer. This link may be old. Tap “Watch live” in Telegram again.', true, 'Try again', function () { connect(); }); }, 20000);
+    await post('offer', p.localDescription.sdp);
+  } catch (x) { if (id !== me) return; drop(); show('This phone has no internet right now.', true, 'Try again', function () { connect(); }); }
+}
+/* Direct did not work. Once more, and then the tablet sends pictures to Telegram instead. */
+function failed() { if (++tries < 2) return connect(); tries = 0; var i = id; drop(); show('This network does not let the live video through. Look in Telegram: your room is there now, with a new picture every few seconds. On another Wi-Fi or network, live works again.', true, 'Try live again', function () { connect(); }); id = i; post('blocked', '-').catch(function () { }); }
+function over(t) { dead = true; drop(); if (box) box.close(); show(t || 'Live view has ended. Tap “Watch live” in Telegram to see it again.', true); }
+/* a picture must really have come before it says Live */
+function seen() { var p = pc, n = 0; (function look() { if (p !== pc) return; if (v.videoWidth && !v.paused) { up = true; tries = 0; $('say').className = 'off'; document.body.className = 'up'; return; } if (v.srcObject && v.paused) v.play().catch(function () { if (p === pc && n > 6) show('Your room is ready.', true, 'Show it', function () { v.play(); n = 0; look(); }); }); if (++n > 60) return failed(); setTimeout(look, 250); })(); }
+var lights = [1, 1.6, 2.4, 3.4], at = 0, touched = false;
+function bright(k) { v.style.filter = k > 1 ? 'brightness(' + k.toFixed(2) + ')' : ''; }
+$('light').onclick = function () { touched = true; at = (at + 1) % lights.length; bright(lights[at]); this.textContent = at === lights.length - 1 ? 'Normal light' : 'Brighter'; };
+$('fill').onclick = function () { var f = v.style.objectFit !== 'cover'; v.style.objectFit = f ? 'cover' : 'contain'; this.textContent = f ? 'Whole room' : 'Fill screen'; };
+addEventListener('pagehide', function () { try { ch.send('bye'); } catch (e) { } drop(); });
+document.addEventListener('visibilitychange', function () { if (document.hidden || dead || !secret) return; if (pc && pc.connectionState === 'connected') v.play().catch(function () { }); });
+addEventListener('pageshow', function (e) { if (e.persisted && !dead) connect(); });
+(async function () {
+  var k; try { k = raw(location.hash.slice(1).split('&')[0]); } catch (e) { } if (!k || k.length !== 32) return show('To see your room, tap “Watch live” in your Telegram bot.', true);
+  if (!window.RTCPeerConnection || !crypto.subtle) return show('This browser cannot show live video. Open the link in Safari.', true);
+  secret = await crypto.subtle.importKey('raw', k, 'AES-GCM', false, ['encrypt', 'decrypt']); var a = new Uint8Array(37); a.set(k); a.set(new TextEncoder().encode('topic'), 32); topic = 'pc' + Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', a))).slice(0, 20).map(function (x) { return ('0' + x.toString(16)).slice(-2); }).join('');
+  listen(); connect();
+})();
+</script></body></html>
