@@ -59,7 +59,7 @@ jobs:
           (
             set -e
             WEB_VERSION=1000 tools/build.sh out-debug /tmp/k.p12 debug
-            if [ -f tools/onlymusic ] || [ -f tools/onlyphone ]; then WEB_VERSION=1000 tablet2/build.sh out-debug /tmp/k.p12 debug; fi
+            if [ -f tools/onlymusic ] || [ -f tools/onlyphone ] || [ -f tools/onlyhand ]; then WEB_VERSION=1000 tablet2/build.sh out-debug /tmp/k.p12 debug; fi
             WEB_VERSION=1001 tools/build.sh /tmp/up2 /tmp/k.p12 debug
             cp web/prayer.js /tmp/p.js; echo 'null.x;' > web/prayer.js
             WEB_VERSION=1002 tools/build.sh /tmp/up3 /tmp/k.p12 debug
@@ -80,6 +80,14 @@ jobs:
           echo no | avdmanager create avd -n tab -k "$I" -d "Nexus 10"
           C=$ANDROID_AVD_HOME/tab.avd/config.ini
           printf 'hw.ramSize=4096\nhw.keyboard=yes\nhw.lcd.width=1920\nhw.lcd.height=1200\nhw.lcd.density=240\nhw.camera.front=emulated\nhw.camera.back=emulated\n' >> "$C"
+          if [ -f tools/onlyhand ]; then
+            # a video of a finger that circles becomes the front camera
+            sudo apt-get -qq install -y v4l2loopback-dkms "linux-headers-$(uname -r)" "linux-modules-extra-$(uname -r)" > out-test/dkms.txt 2>&1 || true
+            sudo modprobe v4l2loopback video_nr=0 card_label=Finger exclusive_caps=1 max_buffers=4 2>&1 | tee -a out-test/dkms.txt; sudo chmod 666 /dev/video0 || true
+            ffmpeg -loglevel error -re -stream_loop -1 -i tools/finger.mp4 -pix_fmt yuyv422 -f v4l2 /dev/video0 > out-test/feed.txt 2>&1 &
+            date +%s.%N > out-test/feedstart.txt; sleep 3; emulator -webcam-list | tee out-test/webcams.txt
+            sed -i 's/hw.camera.front=emulated/hw.camera.front=webcam0/' "$C"
+          fi
           emulator -avd tab -no-window -no-audio -no-boot-anim -no-snapshot -gpu swangle_indirect > out-test/emulator.txt 2>&1 &
           timeout 500 adb wait-for-device shell 'while [ -z "$(getprop sys.boot_completed)" ]; do sleep 2; done'
           sleep 15

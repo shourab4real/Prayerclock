@@ -38,8 +38,8 @@ function Signs(tell) {
       if (since && !f && ++miss > 1 + count * .15) since = 0;
       if (f && spent) { seen = t; return; }
       if (f && t > quiet) {
-        last = 'finger'; if (!since || t - seen > 700 || d(tip, first) > size * .8 || size / big1 > 1.3 || big1 / size > 1.3) { since = t; count = sure = miss = 0; first = tip; big1 = size; } if (ai1 > .85) sure++; seen = t; count++;
-        if (count > 2 && sure > count * .55 && t - since > 480) { armed = true; alive = moved = t; ang = null; going = back = dir = 0; started = false; wide = []; } return;
+        last = 'finger'; if (!since || t - seen > 700 || d(tip, first) > size * 1.2 || size / big1 > 1.3 || big1 / size > 1.3) { since = t; count = sure = miss = 0; first = tip; big1 = size; } if (ai1 > .85) sure++; seen = t; count++;
+        if (count > 2 && sure > count * .5 && t - since > 450) { armed = true; tell({ e: 'armed' }); alive = moved = t; ang = null; going = back = dir = 0; started = false; wide = []; } return;
       }
       if (t - seen > 350) spent = false; if (t - seen > 700) since = 0;
     }
@@ -49,16 +49,24 @@ function Signs(tell) {
     wide.push({ t: t, x: p.x, y: p.y }); while (t - wide[0].t > 1900) wide.shift();
     var a = 9, b = -9, c = 9, e = -9; wide.forEach(function (o) { a = Math.min(a, o.x); b = Math.max(b, o.x); c = Math.min(c, o.y); e = Math.max(e, o.y); });
     var w = b - a, h = e - c, big = Math.max(w, h), x = p.x - (a + b) / 2, y = p.y - (c + e) / 2;
-    if (big < size * .6 || Math.min(w, h) < big * .45 || Math.hypot(x, y) < big * .2) { ang = null; if (big < size * .6) going = pace = back = dir = 0, started = false; return false; } // a trembling finger, or one that goes to and fro, is not a circle
-    var n = Math.atan2(y, x), was = ang, gap = t - angAt; ang = n; angAt = t; if (was === null || gap > 1200) { pace = 0; return false; }
-    var q = n - was, near = gap > 200 ? pace * gap : 0; while (q - near > Math.PI) q -= 2 * Math.PI; while (q - near < -Math.PI) q += 2 * Math.PI;
+    if (big < size * (started ? .4 : .55)) { ang = null; going = pace = back = dir = 0; started = false; return false; } // a trembling finger is not a circle
+    /* a moment that says nothing (a smeared look, the middle of the way) is passed over; the next good one goes on from the last good one, so no piece of the circle is lost */
+    if (ang !== null && t - angAt > 1100) { ang = null; pace = 0; }
+    if (Math.min(w, h) < big * (started ? .3 : .42) || Math.hypot(x, y) < big * .2) { if (!started) ang = null; return started && ang !== null; }
+    var n = Math.atan2(y, x), was = ang, gap = t - angAt; if (was === null) { ang = n; angAt = t; pace = 0; return false; }
+    var q = n - was, near = gap > 160 ? pace * gap : 0; while (q - near > Math.PI) q -= 2 * Math.PI; while (q - near < -Math.PI) q += 2 * Math.PI;
     if (Math.abs(q) > (Math.abs(near) > .5 ? 5 : 2.7)) { ang = null; return false; }
-    pace = pace * .5 + q / gap * .5; if (Math.abs(pace) > .02) return false; // nobody circles three times a second
-    var ok = circling(wide.filter(function (o) { return t - o.t < Math.max(500, Math.min(1500, 8 / Math.max(Math.abs(pace), .0001))); })); if (ok < (started ? .3 : .6)) { if (!started) going += q; return false; }
-    if (!started) { going = going * q < 0 ? q : going + q; if (Math.abs(going) < 2) return false; started = true; if (!shown) { shown = true; tell({ e: 'ring', on: true }); } dir = going > 0 ? 1 : -1; }
+    var now = pace * .5 + q / gap * .5; if (Math.abs(now) > .02) { ang = null; pace = 0; return false; } // nobody circles three times a second
+    var ok = circling(wide.filter(function (o) { return t - o.t < Math.max(500, Math.min(1500, 8 / Math.max(Math.abs(now), .0001))); }));
+    if (ok < .35 && started) return false;
+    pace = now; ang = n; angAt = t;
+    if (!started) {
+      going = going * q < 0 ? q : going + q; if (Math.abs(going) < 2.4 || ok < .7) return false;
+      started = true; dir = going > 0 ? 1 : -1; if (!shown) { shown = true; tell({ e: 'ring', on: true }); } 
+    }
     /* it turns around only after a clear piece of the other way, so it never goes up and down by itself */
-    if (q * dir < 0) { back += Math.abs(q); if (back < 1.3) return false; dir = -dir; } back = 0;
-    if (Math.abs(q) < .02) return false; tell({ e: 'turn', by: Math.round(q / (2 * Math.PI) * 1000) / 1000 }); return true;
+    if (q * dir < 0) { back += Math.abs(q); if (back < 1.3) return false; dir = -dir;  } back = 0;
+    if (Math.abs(q) < .005) return true; tell({ e: 'turn', by: Math.round(q / (2 * Math.PI) * 1000) / 1000 }); return true;
   }
 }
 if (typeof module !== 'undefined') module.exports = Signs;
