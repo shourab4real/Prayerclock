@@ -24,8 +24,7 @@ jobs:
           export JAVA_HOME=$JAVA_HOME_17_X64 PATH=$JAVA_HOME_17_X64/bin:$PATH
           echo "$KEY" | tr -d ' \n\r' | base64 -d > "$RUNNER_TEMP/k.p12"
           # Tablet 1 and Tablet 2 each count only their own changes, so changing one never changes the other
-          # held: Tablet 1 stays at 107.191, only Tablet 2 changes. To let it go on, use instead: WEB_VERSION=$((115 + $(git rev-list --count a50df05318923f0a35bf03e1d68dcfd8683218fe..HEAD -- web app tools/build.sh))) tools/build.sh out "$RUNNER_TEMP/k.p12"
-          APP_VERSION=107 WEB_VERSION=191 tools/build.sh out "$RUNNER_TEMP/k.p12"
+          WEB_VERSION=$((115 + $(git rev-list --count a50df05318923f0a35bf03e1d68dcfd8683218fe..HEAD -- web app tools/build.sh))) tools/build.sh out "$RUNNER_TEMP/k.p12"
           tablet2/build.sh out "$RUNNER_TEMP/k.p12"
           V=v$(git rev-list --count HEAD)
           gh release create "$V" out/* --title "PrayerClock $V" --notes "$(git log -1 --format=%s)" --latest
