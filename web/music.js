@@ -180,7 +180,7 @@ var Music = (function () {
   ['pointerup', 'pointercancel'].forEach(function (k) { $('mvol').addEventListener(k, function () { dragging = false; }); });
   function askLoud(any_) { if ((on || any_ === true) && !document.hidden) send({ do: 'volume' }); } setInterval(askLoud, 2000);
   /* --- hand signs, seen by the front camera while music is on: a finger that circles is the volume, an open hand pauses, a sweep skips --- */
-  var hands = true, handsNo = '', asked = false, watching = null, lev = .3, sentLev = -1, ringT = 0, up = false, by_ = 0, did_ = 0, didBy = 0, told2 = '', toldAt = 0, ups = {}, turned = 0, goal = .3, gliding = 0, looks = '';
+  var hands = true, handsNo = '', asked = false, watching = null, lev = .3, sentLev = -1, ringT = 0, up = false, by_ = 0, did_ = 0, didBy = 0, told2 = '', toldAt = 0, ups = {}, turned = 0, goal = .3, gliding = 0, looks = '', beat = 0;
   try { hands = localStorage.getItem('hands') !== '0'; } catch (e) {}
   function watch() { var w = hands && now.s !== -9 && (playing() || !still || Date.now() - still < 300000), a = w && on && !asked; if (w === watching && !a) return; watching = w; if (!w) ups[1] = false; if (!w && by_ !== 2) { up = false; $('mring').hidden = true; } if (a) asked = true; send({ do: 'hands', on: w, ask: a }); }
   setInterval(watch, 5000);
@@ -189,16 +189,19 @@ var Music = (function () {
   setInterval(two, 3000);
   function ring(h, ms) { var n = $('mring'); n.innerHTML = h; n.hidden = false; clearTimeout(ringT); if (ms) ringT = setTimeout(function () { n.hidden = true; }, ms); }
   function dial() { var r = 44, c = 2 * Math.PI * r; return '<svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="44"/><circle class="a" cx="50" cy="50" r="44" stroke-dasharray="' + (c * lev).toFixed(1) + ' ' + c.toFixed(1) + '" transform="rotate(-90 50 50)"/></svg><b>' + Math.round(lev * 100) + '</b>'; }
+  /* the ring lives only as long as a hand is really seen: without a word from the camera for a moment it goes, whatever got lost */
+  setInterval(function () { if (up && Date.now() - beat > (by_ === 2 ? 4000 : 2000)) { ups = {}; up = false; $('mring').hidden = true; two(); } }, 500);
   function hand(m, from) {
     from = from || 1;
+    if (m.e === 'hold') { if (up && by_ === from) beat = Date.now(); return; }
     if (from === 2) { if (m.e === 'hello') { told2 = ''; return two(); } if (m.e === 'gone') { ups[2] = false; if (up && by_ === 2) { up = false; $('mring').hidden = true; } return; } }
     if (m.e === 'no') { handsNo = /NotAllowed/.test(m.why) ? 'Camera not allowed' : 'No camera'; return; } if (m.e === 'on') { handsNo = ''; return; }
     if (m.e === 'pace' && m.every) looks = ', ' + (1000 / m.every).toFixed(0) + ' looks a second';
     if (m.e === 'pace' || m.e === 'bad' || m.e === 'ready') return console.log('hands ' + JSON.stringify(m)); if (now.s === -9 || from === 1 && !hands) return;
     /* both tablets may see the same hand: the one that turns it has it, and one that only holds a ring up does not keep the other from working */
     var t = Date.now(), other = up && by_ !== from, idle = t - turned > 700;
-    if (m.e === 'ring') { ups[from] = m.on; if (m.on) { if (other) return; by_ = from; up = true; goal = lev; turned = 0; askLoud(true); sentLev = -1; ring(dial(), 60000); } else { if (other || !up) return; if (ups[3 - from]) { by_ = 3 - from; return two(); } up = false; ring(dial(), 700); } two(); }
-    else if (m.e === 'turn') { if (!ups[from] || other && !idle) return; if (!up) up = true; if (other) goal = lev; by_ = from; turned = t; goal = Math.max(0, Math.min(1, goal + m.by * .22)); loudAt = t; glide(); }
+    if (m.e === 'ring') { ups[from] = m.on; if (m.on) { if (other) return; by_ = from; up = true; beat = t; goal = lev; turned = 0; askLoud(true); sentLev = -1; ring(dial(), 60000); } else { if (other || !up) return; if (ups[3 - from]) { by_ = 3 - from; return two(); } up = false; ring(dial(), 700); } two(); }
+    else if (m.e === 'turn') { if (from === 1 && !ups[1] || other && !idle) return; up = ups[from] = true; beat = t; if (other) goal = lev; by_ = from; turned = t; goal = Math.max(0, Math.min(1, goal + m.by * .22)); loudAt = t; glide(); }
     else { if (up && !idle || t - did_ < 1500 && didBy !== from) return; did_ = t; didBy = from; up = false; ups = {};
       if (m.e === 'palm') { ring('<i>' + v(playing() ? 'pause' : 'play') + '</i>', 1100); press('pp'); } else { ring('<i>' + v(m.right ? 'next' : 'back') + '</i>', 1100); press(m.right ? 'next' : 'back'); } two(); }
   }
