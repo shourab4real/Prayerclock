@@ -1,0 +1,77 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Tablets</title>
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Tablets"><meta name="apple-mobile-web-app-status-bar-style" content="black"><meta name="theme-color" content="#060302"><link rel="apple-touch-icon" href="phone-icon.png">
+<style>
+@font-face{font-family:Mulish;font-weight:500;src:url(mulish-500.woff2)}@font-face{font-family:Mulish;font-weight:700;src:url(mulish-700.woff2)}@font-face{font-family:Marcellus;src:url(marcellus.woff2)}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}html{background:#060302}
+body{margin:0;background:#060302;color:#ffc65c;font:500 17px/1.35 Mulish,-apple-system,sans-serif;padding:calc(env(safe-area-inset-top) + 14px) 18px calc(env(safe-area-inset-bottom) + 90px);max-width:1080px;margin:auto;-webkit-text-size-adjust:100%}
+h1{font:400 32px Marcellus,serif;margin:6px 4px 16px}
+#tabs{position:sticky;top:0;z-index:5;background:#060302;padding:calc(env(safe-area-inset-top)*0 + 6px) 0 12px;display:flex;gap:8px}
+#tabs button{flex:1;min-height:50px;font:700 18px Mulish,sans-serif;color:#c98a3f;background:#170c06;border:0;border-radius:16px}#tabs .on{color:#1c0d04;background:#ffb845}
+.card{background:#170c06;border-radius:22px;padding:6px 18px;margin:0 0 18px;break-inside:avoid}h2{font:700 15px Mulish,sans-serif;color:#b97a35;margin:0 6px 8px;break-after:avoid}
+.r{display:flex;align-items:center;gap:14px;min-height:58px;padding:9px 0;width:100%;text-align:left;background:none;border:0;color:inherit;font:inherit}.r+.r{box-shadow:0 -1px #2a170c}
+.r span{flex:1;min-width:0}.r small{display:block;font-size:14px;color:#b97a35}.r b{max-width:52%;text-align:right;font-weight:700;color:#ffa43a;overflow-wrap:anywhere}.r.no{color:#a06a32}.r.no b{color:#7d5228;font-weight:500}.r:active{opacity:.55}
+.r i{font:700 26px/44px Mulish;width:44px;height:44px;text-align:center;border-radius:12px;background:#2b170c;color:#ffb845;flex:none}
+.me{display:flex;gap:18px;align-items:center;padding:16px 0 10px}#pic{width:96px;height:96px;flex:none;border:0;border-radius:50%;background:#ff9d24 center/cover;color:#3a1a06;padding:0;display:grid;place-items:center}#pic svg{width:44px;height:44px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.me div{flex:1;min-width:0}.me h3{font:400 27px Marcellus,serif;margin:0 0 4px;overflow-wrap:anywhere}.me p{margin:0;color:#c98a3f;font-size:15px}
+label{display:block;color:#c98a3f;font-size:15px;margin:12px 0}input[type=text]{display:block;width:100%;margin-top:6px;min-height:50px;font:700 19px Mulish,sans-serif;color:#ffd27a;background:#2b170c;border:0;border-radius:14px;padding:0 16px;outline:0}input:focus{box-shadow:0 0 0 2px #ffb845}
+.go{display:block;width:100%;min-height:52px;margin:10px 0;font:700 18px Mulish,sans-serif;border:0;border-radius:16px;background:#ffb845;color:#1c0d04}.soft{background:#2b170c;color:#ffc65c}.go:disabled{opacity:.4}
+.pick{display:flex;flex-wrap:wrap;gap:8px;padding:12px 0}.pick button{min-height:46px;padding:0 18px;font:700 16px Mulish,sans-serif;color:#c98a3f;background:#2b170c;border:0;border-radius:14px}.pick .on{background:#ffb845;color:#1c0d04}.t{color:#c98a3f;font-size:15px;padding-top:12px}
+#msg{position:fixed;left:18px;right:18px;bottom:calc(env(safe-area-inset-bottom) + 18px);max-width:560px;margin:auto;background:#ffb845;color:#1c0d04;font-weight:700;border-radius:16px;padding:15px 18px;opacity:0;pointer-events:none;transition:opacity .2s}#msg.on{opacity:1}
+.busy{opacity:.55;pointer-events:none}@media(min-width:680px){#main{columns:2;column-gap:20px}.card,.g{break-inside:avoid}#tabs{max-width:480px}}
+</style></head><body><h1>Tablet settings</h1><div id="tabs"><button data-t="1">Tablet 1</button><button data-t="2">Tablet 2</button></div><div id="main"></div><input type="file" id="file" accept="image/*" hidden><div id="msg" role="status"></div>
+<script>
+var D = null, tab = 1, timer = 0, busy = false, typed = {}, DEMO = window.DEMO;
+var $ = function (i) { return document.getElementById(i); }, esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
+try { tab = +sessionStorage.getItem('tab') || 1; } catch (e) {}
+function say(s) { if (!s) return; $('msg').textContent = s; $('msg').className = 'on'; clearTimeout(timer); timer = setTimeout(function () { $('msg').className = ''; }, 5000); }
+function ask(m, quiet) {
+  if (busy) return Promise.resolve(); busy = true; if (!quiet) $('main').className = 'busy';
+  return (DEMO ? DEMO(m) : fetch('ask', { method: 'POST', headers: { 'X-Clock': '1' }, body: JSON.stringify(m) }).then(function (r) { if (!r.ok) throw 0; return r.json(); })).then(function (r) {
+    busy = false; $('main').className = ''; if (r.bad) return say(r.bad); D = D || {}; if (r.one) D.one = r.one; if (r.two) D.two = r.two; draw(); say(r.said);
+  }).catch(function () { busy = false; $('main').className = ''; say('I cannot reach Tablet 1. Be on your home Wi-Fi, with PrayerClock open on it.'); if (!D) $('main').innerHTML = '<button class="go" onclick="ask({do:\'all\'})">Try again</button>'; });
+}
+/* Tablet 1 keeps one long list; here it is put in groups */
+var G = [['This tablet', /^(Update|Pin|PIN|Open the clock|Your phone)/], ['Assistant', /(voice|wakes|wait for|brain|claps|listen|talk|Tablet 2$|answers|Teach|name)/i], ['Music', /(Music|finger|Bass)/], ['Prayer times', /^(Prayer times|City|Times last|Calculation|Asr|Fajr|Sunrise|Dhuhr|Maghrib|Isha|Jumu)/], ['TV', /\bTV\b/], ['Cars', /^Cars/], ['Cameras', /camera/i]];
+function group(rows) {
+  if (tab === 2) { var o = [], c = null; rows.forEach(function (r) { if (r.h) { c = [r.h, []]; o.push(c); } else c[1].push(r); }); return o; }
+  var M = {}, O = []; rows.forEach(function (r) { var k = /^(Kasa|Dreo|Apple Home)/.test(r.s) || /^(Kasa|Dreo)/.test(r.a) ? 'Switches' : r.s === 'Eufy' ? 'Cameras' : /^(Face|App icon)$/.test(r.s) ? 'Pages and icons' : (G.filter(function (g) { return g[1].test(r.a); })[0] || ['Screen'])[0]; if (!M[k]) { M[k] = []; } M[k].push(r); });
+  ['This tablet', 'Assistant', 'Prayer times', 'Music', 'Switches', 'Cameras', 'TV', 'Cars', 'Screen', 'Pages and icons'].forEach(function (k) { if (M[k]) O.push([k, M[k]]); }); return O;
+}
+function row(r) {
+  var s = '<span>' + esc(r.a) + (r.s ? '<small>' + esc(r.s) + '</small>' : '') + '</span>';
+  if (r.here) return '<div class="r no">' + s + '<b>On the tablet</b></div>';
+  if (r.two) return '<div class="r">' + s + '<b>' + esc(r.v) + '</b><i role="button" aria-label="Before" data-i="' + r.i + '" data-d="-1">‹</i><i role="button" aria-label="Next" data-i="' + r.i + '" data-d="1">›</i></div>';
+  return '<button class="r" data-i="' + r.i + '" data-d="1">' + s + '<b>' + esc(r.v) + '</b></button>';
+}
+function pick(t, k, L) { return '<div class="t">' + t + '</div><div class="pick">' + L.map(function (x) { return '<button data-k="' + k + '" data-v="' + esc(x[0]) + '"' + (x[2] ? ' class="on" aria-pressed="true"' : '') + '>' + esc(x[1]) + '</button>'; }).join('') + '</div>'; }
+function draw() {
+  [].forEach.call($('tabs').children, function (b) { b.className = +b.dataset.t === tab ? 'on' : ''; }); var d = D && (tab === 1 ? D.one : D.two), h = ''; if (!d) return;
+  if (d.off) { $('main').innerHTML = '<div class="card"><p>' + esc(d.off) + '</p><button class="go" data-do="all">Look again</button></div>'; return; }
+  var a = d.agent, t = typed[tab] || {}, n = t.name === undefined ? a.name : t.name, m = t.me === undefined ? a.me : t.me;
+  h += '<div class="g"><h2>Assistant on Tablet ' + tab + '</h2><div class="card"><div class="me"><button id="pic" aria-label="Change the picture"' + (a.pic ? ' style="background-image:url(' + esc(a.pic) + ')"' : '') + '>' + (a.pic ? '' : '<svg viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.500"/></svg>') + '</button><div><h3>' + esc(a.name || 'No name yet') + '</h3><p>' + (a.name ? a.taught ? 'Knows how you say “Wake up ' + esc(a.name) + '”' : 'Has not learned your voice yet' : 'Give it a name below') + '</p></div></div>' +
+    '<button class="go soft" data-do="pic">' + (a.pic ? 'Change the picture' : 'Choose a picture') + '</button>' + (a.pic ? '<button class="go soft" data-do="nopic">Remove the picture</button>' : '') +
+    '<label>Its name<input type="text" id="name" maxlength="20" autocomplete="off" autocorrect="off" spellcheck="false" value="' + esc(n) + '"></label>' + (tab === 1 ? '<label>What it calls you<input type="text" id="me" maxlength="30" autocomplete="off" autocorrect="off" spellcheck="false" value="' + esc(m) + '"></label>' : '') +
+    '<button class="go" data-do="save">Save</button>' + (a.name ? '<button class="go soft" data-do="teach">' + (a.taught ? 'Teach it your voice again' : 'Teach it your voice') + '</button>' : '') + '</div></div>';
+  if (d.athan) h += '<div class="g"><h2>Athan</h2><div class="card">' + pick('Plays for', 'on', d.athan.on) + pick('Loudness', 'vol', d.athan.vol) + pick('Voice for Fajr', 'fajr', d.athan.fajr) + pick('Voice for the others', 'day', d.athan.day) + '</div></div>';
+  group(d.rows).forEach(function (g) { if (g[1].length) h += '<div class="g"><h2>' + esc(g[0]) + '</h2><div class="card">' + g[1].map(row).join('') + '</div></div>'; });
+  $('main').innerHTML = h;
+}
+$('tabs').onclick = function (e) { var t = +e.target.dataset.t; if (!t) return; tab = t; try { sessionStorage.setItem('tab', t); } catch (x) {} draw(); scrollTo(0, 0); };
+$('main').oninput = function (e) { if (e.target.id) { typed[tab] = typed[tab] || {}; typed[tab][e.target.id] = e.target.value; } };
+$('main').onclick = function (e) {
+  var n = e.target.closest('[data-i],[data-do],[data-k],#pic'); if (!n) return; var s = n.dataset, d = tab === 1 ? D && D.one : D && D.two;
+  if (n.id === 'pic' || s.do === 'pic') return $('file').click();
+  if (s.do === 'all') return ask({ do: 'all' }); if (s.do === 'nopic') return ask({ do: 'agent', tab: tab, pic: '' }); if (s.do === 'teach') return ask({ do: 'teach', tab: tab });
+  if (s.do === 'save') { var m = { do: 'agent', tab: tab, name: $('name').value.trim() }; if ($('me')) m.me = $('me').value.trim(); if (document.activeElement) document.activeElement.blur(); delete typed[tab]; return ask(m); }
+  if (s.k) return ask({ do: 'athan', tab: 1, k: s.k, v: s.v });
+  var r = d.rows.filter(function (x) { return x.i === +s.i; })[0]; if (r) ask({ do: 'tap', tab: tab, i: r.i, a: r.a, d: +s.d });
+};
+/* the picture is made small here, before it leaves the phone */
+$('file').onchange = function () {
+  var f = this.files[0], me = this; if (!f) return; var u = URL.createObjectURL(f), i = new Image();
+  i.onload = function () { var c = document.createElement('canvas'), s = Math.min(i.naturalWidth, i.naturalHeight); c.width = c.height = 320; c.getContext('2d').drawImage(i, (i.naturalWidth - s) / 2, (i.naturalHeight - s) / 2, s, s, 0, 0, 320, 320); URL.revokeObjectURL(u); me.value = ''; ask({ do: 'agent', tab: tab, pic: c.toDataURL('image/jpeg', .82) }); };
+  i.onerror = function () { me.value = ''; say('That picture could not be opened. Try another one.'); }; i.src = u;
+};
+document.addEventListener('visibilitychange', function () { if (!document.hidden && !Object.keys(typed).length) ask({ do: 'all' }, true); });
+draw(); ask({ do: 'all' });
+</script></body></html>

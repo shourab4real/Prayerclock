@@ -5,7 +5,7 @@
   function keep(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
   function esc(t) { return String(t).replace(/[&<>"]/g, function (c) { return '&#' + c.charCodeAt(0) + ';'; }); }
   var clearing;
-  function say(s) { $('msg').textContent = s; $('msg').style.opacity = 1; clearTimeout(clearing); clearing = setTimeout(function () { $('msg').style.opacity = 0; }, 5000); }
+  function say(s) { PAD.last = s; $('msg').textContent = s; $('msg').style.opacity = 1; clearTimeout(clearing); clearing = setTimeout(function () { $('msg').style.opacity = 0; }, 5000); }
 
   /* --- the switches, each in its own spot --- */
   var spots = load('spots', []), cfg = load('two', { rest: 60, light: null });
@@ -321,6 +321,7 @@
   document.addEventListener('visibilitychange', function () { if (!document.hidden) PAD.awake(); });
   Ears.start({ say: say, look: function () { if (open) rows(); } });
   Signs2.start();
+  Phone2.start({ list: list, go: function (r) { r[2](); if (open) rows(); } });
   TV.start({ say: say, look: function () { draw(); if (open) rows(); } });
   draw(); light(); PAD.send({ act: 'ready' }); quick(true); setTimeout(keepUp, 4000);
 })();

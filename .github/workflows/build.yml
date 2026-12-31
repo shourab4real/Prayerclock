@@ -59,7 +59,7 @@ jobs:
           (
             set -e
             WEB_VERSION=1000 tools/build.sh out-debug /tmp/k.p12 debug
-            if [ -f tools/onlymusic ]; then WEB_VERSION=1000 tablet2/build.sh out-debug /tmp/k.p12 debug; fi
+            if [ -f tools/onlymusic ] || [ -f tools/onlyphone ]; then WEB_VERSION=1000 tablet2/build.sh out-debug /tmp/k.p12 debug; fi
             WEB_VERSION=1001 tools/build.sh /tmp/up2 /tmp/k.p12 debug
             cp web/prayer.js /tmp/p.js; echo 'null.x;' > web/prayer.js
             WEB_VERSION=1002 tools/build.sh /tmp/up3 /tmp/k.p12 debug

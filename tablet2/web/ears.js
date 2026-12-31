@@ -52,5 +52,14 @@ var Ears = (function () {
     if (me.name || state === 'here') R.push(['How easily it wakes', ['Careful', 'Normal', 'Easy'][st.easy === undefined ? 1 : st.easy], function () { send('easy', { n: ((st.easy === undefined ? 1 : st.easy) + 1) % 3 }); }]);
     R.push(['Listening', st.on === false ? 'Off, the microphone is closed' : st.mic ? 'On' : 'Tap to allow the microphone', function () { if (st.on !== false && !st.mic) return send('tap'); st.on = st.on === false; send('on', { on: st.on }); }]); return R;
   }
-  return { start: function (e) { env = e; $('ears').onclick = close; }, rows: rows, is: function (s) { st = s; state = s.link || state; if (env) env.look(); }, two: two, woke: woke, ask: ask, live: live, fail: fail, got: got, learned: learned, may: function (ok, teaching) { st.mic = ok; if (!ok && teaching) { teach = null; var d = $('teach'); if (d) d.remove(); env.say('It needs the microphone to hear you.'); } env.look(); }, back: function () { var d = $('teach'); if (d) { var n = d.querySelector('.no'); if (n) n.click(); return true; } if (on) { close(); return true; } return false; } };
+  /* its picture, and its name and picture from the owner's phone */
+  var pic = ''; try { pic = localStorage.getItem('earpic') || ''; } catch (e) {} if (!/^data:image\/(webp|jpeg|png);base64,[A-Za-z0-9+\/=]+$/.test(pic)) pic = '';
+  function face() { var o = $('ears').querySelector('.o'); o.style.background = pic ? 'center/cover url(' + pic + ')' : ''; o.firstChild.style.display = pic ? 'none' : ''; }
+  function set(n, p) {
+    if (p != null && (p === '' || /^data:image\/(webp|jpeg|png);base64,[A-Za-z0-9+\/=]+$/.test(p))) { pic = p; try { localStorage.setItem('earpic', p); } catch (e) {} face(); }
+    if (n == null) return 'Saved.'; n = String(n).replace(/[^A-Za-zÀ-ɏ' -]/g, '').trim().slice(0, 20); if (n.length < 2) return 'Use a name with at least 2 letters.'; if (n === me.name) return 'Saved.';
+    me.name = n; keep(); send('newName'); st.taught = false; env.look(); return 'Saved. Now teach it how you say “Wake up ' + n + '”.';
+  }
+  face();
+  return { who: function () { return { name: me.name, pic: pic, taught: !!st.taught }; }, set: set, learn: function () { if (me.name) begin(); }, start: function (e) { env = e; $('ears').onclick = close; }, rows: rows, is: function (s) { st = s; state = s.link || state; if (env) env.look(); }, two: two, woke: woke, ask: ask, live: live, fail: fail, got: got, learned: learned, may: function (ok, teaching) { st.mic = ok; if (!ok && teaching) { teach = null; var d = $('teach'); if (d) d.remove(); env.say('It needs the microphone to hear you.'); } env.look(); }, back: function () { var d = $('teach'); if (d) { var n = d.querySelector('.no'); if (n) n.click(); return true; } if (on) { close(); return true; } return false; } };
 })();

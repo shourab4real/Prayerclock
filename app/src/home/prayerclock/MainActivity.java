@@ -51,6 +51,7 @@ public class MainActivity extends Activity {
   private Speakers speakers;
   private Reader reader;
   private Hands hands;
+  private Phone phone;
   private boolean wantHands;
   private Code code;
   private Voice voice;
@@ -90,6 +91,10 @@ public class MainActivity extends Activity {
       public String get() { return store.hidden("music"); }
       public void put(String v) { store.put("_music", v); }
     }, js -> ui.post(() -> run(js)));
+    phone = new Phone(new Phone.Safe() { public String get() { return store.hidden("phone"); } public void put(String v) { store.put("_phone", v); } }, new Phone.Home() {
+      public byte[] file(String n) { try { return java.nio.file.Files.readAllBytes(new java.io.File(updater.screens(), n.endsWith(".woff2") ? "fonts/" + n : n).toPath()); } catch (Exception e) { return null; } }
+      public void ask(int id, JSONObject m) { ui.post(() -> run("window.Phone&&Phone.ask(" + id + "," + m + ")")); }
+    });
     speakers = new Speakers(this, new Speakers.Out() {
       public void run(String js) { ui.post(() -> MainActivity.this.run(js)); }
       public void settings() { bluetooth(); }
@@ -255,6 +260,7 @@ public class MainActivity extends Activity {
     });
     voice.link(link);
     link.start();
+    phone.start();
   }
   /** What the page asks about Tablet 2, and its answers for it. */
   private void link(JSONObject m) throws Exception {
@@ -262,6 +268,7 @@ public class MainActivity extends Activity {
       case "meet": link.introduce(); break;
       case "same": link.same(m.optBoolean("yes")); break;
       case "forget": link.forget(); break;
+      case "phone": link.send(new JSONObject().put("t", "phone").put("m", m.getJSONObject("m"))); break;
       case "setup": link.send(voice.lend().put("t", "setup").put("id", m.optInt("id")).put("setup", m.getJSONObject("setup"))); break;
       case "did": link.send(new JSONObject().put("t", "did").put("id", m.optString("id")).put("result", m.optString("result"))); break;
       default:
@@ -274,6 +281,7 @@ public class MainActivity extends Activity {
       case "setup": run("Voice.lend(" + m.optInt("id") + "," + q(m.optString("name")) + "," + q(m.optString("voice")) + "," + q(m.optString("said")) + ")"); break;
       case "do": run("Voice.lendDo(" + q(m.optString("id")) + "," + m.optJSONObject("args") + ")"); break;
       case "name": voice.lendName(); break;
+      case "phoned": run("window.Phone&&Phone.two(" + m.optJSONObject("m") + ")"); break;
       case "hand": {
         JSONObject s = m.getJSONObject("s");
         String e = s.optString("e");
@@ -392,6 +400,11 @@ public class MainActivity extends Activity {
         RoleManager r = getSystemService(RoleManager.class);
         if (r != null && r.isRoleAvailable(RoleManager.ROLE_HOME) && !r.isRoleHeld(RoleManager.ROLE_HOME)) leave(() -> startActivityForResult(r.createRequestRoleIntent(RoleManager.ROLE_HOME), 5));
         else leave(() -> startActivity(new Intent(Settings.ACTION_HOME_SETTINGS)));
+        break;
+      case "phoned": phone.did(m.optInt("id"), m.optString("a")); break;
+      case "phone":
+        if (m.optString("do").equals("new")) phone.forget();
+        run("window.Phone&&Phone.show(" + q(phone.address()) + ")");
         break;
       case "uncover": uncover(); if (!onStage.isEmpty()) center.close(); break;
       case "update": update(true); break;
@@ -1104,7 +1117,7 @@ public class MainActivity extends Activity {
   @Override protected void onStart() { super.onStart(); front = true; tv.front(true); tile.front(true); still(); bassNow(); registerReceiver(power, new android.content.IntentFilter(Intent.ACTION_BATTERY_CHANGED)); mayHear(); center.run(true); run("window.PAD&&(PAD.ip=" + q(Net.address()) + ",PAD.awake&&PAD.awake())"); if (web != null) web.onResume(); ui.removeCallbacks(every); ui.postDelayed(every, 5000); ui.removeCallbacks(watchPin); ui.postDelayed(watchPin, 800); }
   @Override protected void onStop() { super.onStop(); front = false; tv.front(false); still(); tile.front(false); bassNow(); try { unregisterReceiver(power); } catch (Exception e) { /* was not on */ } owner = 0; voice.hush(); mayHear(); run("window.Voice&&Voice.close()"); center.run(false); store.flush(); if (web != null) web.onPause(); if (tubeWeb != null) tubeWeb.onPause(); if (bookWeb != null) bookWeb.onPause(); if (!calling && athan.on()) athan.stop(); }
   @Override protected void onResume() { super.onResume(); allowed(); if (tubeWeb != null) tubeWeb.onResume(); if (bookWeb != null) bookWeb.onResume(); }
-  @Override protected void onDestroy() { super.onDestroy(); athan.stop(); tile.close(); tile.bars(false); speakers.end(); music.end(); reader.end(); hands.end(); voice.end(); if (bell != null) bell.release(); if (bookWeb != null) bookWeb.destroy(); center.clear(); if (web != null) { web.destroy(); web = null; } if (tubeWeb != null) tubeWeb.destroy(); if (garageWeb != null) garageWeb.destroy(); }
+  @Override protected void onDestroy() { super.onDestroy(); athan.stop(); tile.close(); tile.bars(false); speakers.end(); music.end(); phone.end(); reader.end(); hands.end(); voice.end(); if (bell != null) bell.release(); if (bookWeb != null) bookWeb.destroy(); center.clear(); if (web != null) { web.destroy(); web = null; } if (tubeWeb != null) tubeWeb.destroy(); if (garageWeb != null) garageWeb.destroy(); }
   @Override public void onConfigurationChanged(Configuration c) { super.onConfigurationChanged(c); }
   @Override @SuppressWarnings("deprecation") public void onBackPressed() {
     if (ringing != null) { if (calling) rung(false); return; }

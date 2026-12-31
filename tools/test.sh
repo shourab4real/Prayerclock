@@ -66,6 +66,7 @@ if [ -f tools/onlytv ]; then
   note "crashes: $(grep -c 'FATAL EXCEPTION' "$L")"; exit 0; fi
 if [ -f tools/onlycars ]; then . tools/cars.sh; exit 0; fi
 if [ -f tools/onlymusic ]; then taptext_() { adb shell uiautomator dump /sdcard/u.xml > /dev/null; set -- $(adb exec-out cat /sdcard/u.xml | tr ">" "\n" | grep -E "text=\"$1\"" | tail -1 | grep -oE "bounds=\"[^\"]+\"" | grep -oE "[0-9]+"); [ -n "$4" ] && adb shell input tap $((($1+$3)/2)) $((($2+$4)/2)); }; . tools/music.sh; exit 0; fi
+if [ -f tools/onlyphone ]; then . tools/phone.sh; exit 0; fi
 if [ -f tools/onlyquick ]; then . tools/quick.sh; exit 0; fi
 if [ -f tools/onlybrain ]; then
   python3 tools/brain.py > "$O/brain.txt" 2>&1 & sleep 1; adb shell pm grant home.prayerclock android.permission.RECORD_AUDIO; adb shell am force-stop home.prayerclock; sleep 1

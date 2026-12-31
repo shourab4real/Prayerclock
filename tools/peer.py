@@ -37,11 +37,19 @@ def one(c):
             try:w.send(b'\2')
             except Exception:return
     threading.Thread(target=ping,daemon=True).start()
+    if len(sys.argv)>3 and sys.argv[3]=='phone':
+        def orders():
+            time.sleep(12)
+            for m in ({'do':'all'},{'do':'agent','name':'Aria','pic':'data:image/jpeg;base64,'+'A'*60000},{'do':'tap','i':1,'a':'Shelf light'},{'do':'tap','i':0,'a':'Pin it, so nothing else opens'}):
+                orders.k=getattr(orders,'k',0)+1;m['k']=orders.k;w.say(t='phone',m=m);time.sleep(2.5)
+        threading.Thread(target=orders,daemon=True).start()
     while 1:
         b=w.read()
         if b is None:log('gone');return
         if b[0]==0:
-            m=json.loads(b[1:]);log('gets',json.dumps(m)[:200])
+            m=json.loads(b[1:]);x=m.get('m') if m['t']=='phoned' else None
+            if x:log('phoned',x['k'],'said',repr(x['said']),'name',x['agent']['name'],'picture',len(x['agent']['pic']),'rows',len(x['rows']),json.dumps(x['rows'][1])[:120]);continue
+            log('gets',json.dumps(m)[:200])
             if m['t']=='setup':w.say(t='setup',id=m['id'],ok=True,key='AIzaTest-0123456789abcdef',kind=0,setup=SET)
             if m['t']=='do':w.say(t='did',id=m['id'],result='Shelf light is on.')
 if sys.argv[1]=='one':

@@ -6,7 +6,7 @@ var Voice = (function () {
   /* only something that starts like "hey" and is close to the name may stand for it */
   who.as = (who.as || []).filter(near);
   function keep() { try { localStorage.setItem('agent', JSON.stringify(who)); } catch (e) {} }
-  var using = '', pic = localStorage.getItem('agentpic') || ''; if (!/^data:image\/webp;base64,[A-Za-z0-9+\/=]+$/.test(pic)) pic = '';
+  var using = '', pic = localStorage.getItem('agentpic') || ''; if (!/^data:image\/(webp|jpeg|png);base64,[A-Za-z0-9+\/=]+$/.test(pic)) pic = '';
   function face(p) { if (p !== undefined) { pic = p; try { localStorage.setItem('agentpic', p); } catch (e) {} } [].forEach.call(document.querySelectorAll('.orb'), function (n) { n.style.backgroundImage = pic ? 'url(' + pic + ')' : ''; }); $('aoff').hidden = !pic; $('apick').textContent = pic ? 'Change the picture' : 'Choose a picture'; }
   function name() { return who.name || 'Clock'; }
   function ok() { return 'OK' + (who.me ? ', ' + who.me : '') + '. '; }
@@ -701,7 +701,13 @@ var Voice = (function () {
   mute(!!PAD.mute);
   $('nmic').onclick = function () { if (PAD.mute) return env.say('Muted. Tap the red button to unmute.'); if (busy) return close(); pending = null; if (!PAD.mic) return PAD.send({ act: 'listen', hints: [] }); /* the tablet asks first */ listen(); };
   $('voice').onclick = close;
-  return { start: function (e) { env = e; PAD.send({ act: 'claps', on: clapName() !== 'off' }); setInterval(due, 5000); setTimeout(prepare, 15000); setInterval(prepare, 1200000); PAD.send({ act: 'voice', name: who.voice }); sayings(); if (who.on) { waitName(false); if (!PAD.taught) setTimeout(function () { env.say('New: open Settings and tap “Teach it your voice”, so ' + name() + ' hears you every time.'); }, 6000); } }, voices: function (L, u) { voices = L; using = u; if (!$('settings').hidden) env.closed(); }, hear: hear, heard: heard, woke: woke, silent: silent, got: got, learned: learned, trouble: trouble, rows: rows, open: open, called: called, face: face, allowed: function () { PAD.mic = true; setTimeout(listen, 400); }, close: close, clean: clean,
+  /* the same from the owner's phone */
+  function set(n, m, p) {
+    if (p != null) face(p); if (m != null) { who.me = String(m).replace(/[<>&"]/g, '').trim().slice(0, 40); keep(); sayings(); }
+    if (n == null) return 'Saved.'; n = String(n).replace(/[^A-Za-z' -]/g, '').trim().slice(0, 30); if (n.replace(/[^A-Za-z]/g, '').length < 3) return 'Use a name with at least 3 English letters.'; if (n.toLowerCase() === who.name.toLowerCase()) { who.name = n; keep(); return 'Saved.'; }
+    who.name = n; who.as = []; PAD.taught = false; PAD.send({ act: 'unlearn' }); who.on = true; keep(); waitName(true); sayings(); return 'Saved. Now teach it how you say “Wake up ' + n + '”.';
+  }
+  return { who: function () { return { name: who.name || '', me: who.me || '', pic: pic, taught: !!PAD.taught }; }, set: set, learn: function () { if (who.name) begin(); }, start: function (e) { env = e; PAD.send({ act: 'claps', on: clapName() !== 'off' }); setInterval(due, 5000); setTimeout(prepare, 15000); setInterval(prepare, 1200000); PAD.send({ act: 'voice', name: who.voice }); sayings(); if (who.on) { waitName(false); if (!PAD.taught) setTimeout(function () { env.say('New: open Settings and tap “Teach it your voice”, so ' + name() + ' hears you every time.'); }, 6000); } }, voices: function (L, u) { voices = L; using = u; if (!$('settings').hidden) env.closed(); }, hear: hear, heard: heard, woke: woke, silent: silent, got: got, learned: learned, trouble: trouble, rows: rows, open: open, called: called, face: face, allowed: function () { PAD.mic = true; setTimeout(listen, 400); }, close: close, clean: clean,
     ready: function () { if (busy && !pending) show('', name() + ' is listening…'); }, part: partly, clap: clap, live: lvEvent, liveIs: function () { if (!$('settings').hidden) env.closed(); }, lvDo: lvDo, lvSetup: lvSetup, far: farWoke, lend: lend, lendDo: lendDo, two: two, almost: almost, looked: looked, due: due, pause: pause, bit: bit, tell: tell,
     thought: thought, brain: brain,
     spoken: spoken };

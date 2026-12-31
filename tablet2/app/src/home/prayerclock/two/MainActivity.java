@@ -60,7 +60,7 @@ public class MainActivity extends Activity {
     }, js -> ui.post(() -> run(js)));
     if (debug()) testing();
     link = new Link(false, new Link.Safe() { public String get() { return store.hidden("link"); } public void put(String v) { store.put("_link", v); } }, new Link.Heard() {
-      @Override public void got(JSONObject m) { ui.post(() -> { try { if (m.optString("t").equals("hands")) music(m); else listen.got(m); } catch (Exception e) { android.util.Log.w(TAG, "from Tablet 1", e); } }); }
+      @Override public void got(JSONObject m) { ui.post(() -> { try { if (m.optString("t").equals("hands")) music(m); else if (m.optString("t").equals("phone")) run("window.Phone2&&Phone2.got(" + m.optJSONObject("m") + ")"); else listen.got(m); } catch (Exception e) { android.util.Log.w(TAG, "from Tablet 1", e); } }); }
       @Override public void sound(byte[] b, double is, double need, boolean v) { }
       @Override public void state(String s, String c) { ui.post(() -> { run("window.Ears&&Ears.two(" + q(s) + "," + q(c) + ")"); listen.linked(s.equals("here")); if (!s.equals("here") && music) { music = false; handsNow(); run("window.Signs2&&Signs2.gone()"); } }); }
     });
@@ -175,6 +175,7 @@ public class MainActivity extends Activity {
       case "code": code(m); break;
       case "tv": tv.ask(m); break;
       case "ears": ears(m); break;
+      case "phoned": link.send(new JSONObject().put("t", "phoned").put("m", m.getJSONObject("m"))); break;
       case "hands":
         wantHands = m.optBoolean("on");
         if (wantHands && m.optBoolean("ask") && !camera()) requestPermissions(new String[] {android.Manifest.permission.CAMERA}, 8);

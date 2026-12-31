@@ -72,7 +72,7 @@
 
   function burn() {} /* the wall is a still picture now */
   var timer;
-  function say(s) { $('msg').textContent = s; $('msg').style.opacity = 1; clearTimeout(timer); timer = setTimeout(function () { $('msg').style.opacity = 0; }, 6000); }
+  function say(s) { PAD.last = s; $('msg').textContent = s; $('msg').style.opacity = 1; clearTimeout(timer); timer = setTimeout(function () { $('msg').style.opacity = 0; }, 6000); }
 
   /* --- switches --- */
   var no = {}; try { no = JSON.parse(localStorage.getItem('no')) || {}; } catch (e) {}
@@ -204,6 +204,7 @@
   function list() {
     var R = [['Update <small>version ' + (PAD.version || '') + '</small>', looking ? 'Looking…' : fresh ? 'New one ready. Tap to install' : 'Tap to update', function () { if (looking) return; looking = true; clearTimeout(lookT); lookT = setTimeout(function () { looking = false; if (open) rows(); }, 90000); PAD.send({ act: 'update' }); }],
       ['Pin the clock, so nothing else opens', PAD.pinned ? 'On. Tap to unpin' : 'Off. Tap to pin', function () { PAD.send({ act: 'pin' }); }],
+      Phone.row(),
       ['Prayer times from', cfg.calc ? 'Calculation' : Mosque.name, function () { cfg.calc = cfg.calc ? 0 : 1; }]];
     function wrap(v, n) { return (v + n) % n; }
     R.push(['City', CITIES[cfg.city][0], function (d) { cfg.city = wrap(cfg.city + d, CITIES.length); Faces.weather(true); }]);
@@ -254,6 +255,7 @@
   document.addEventListener('visibilitychange', function () { if (!document.hidden) PAD.awake(); });
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(drawSwitches);
   Cams.start({ say: say, draw: drawSwitches, closed: function () { size(); if (open) rows(); } });
+  Phone.start({ say: say, list: list, go: function (r, d) { r[2](d); save(); if (open) rows(); draw(true); } });
   Faces.start({ say: say, place: function () { return CITIES[cfg.city] || CITIES[0]; }, look: refresh }); size(); draw(true); update(); PAD.send({ act: 'ready' });
   /* the tablet's battery, in the corner */
   PAD.battery = function (n, plug) { var b = $('batt'); b.hidden = false; b.className = (plug ? 'plug' : '') + (n <= 15 && !plug ? ' low' : ''); b.firstChild.textContent = n + '%'; b.querySelector('.f').setAttribute('width', Math.max(2, 35 * n / 100)); b.setAttribute('aria-label', 'Battery ' + n + ' percent' + (plug ? ', charging' : '')); PAD.level = n; };

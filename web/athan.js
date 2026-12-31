@@ -75,6 +75,8 @@ var Athan = (function () {
     start: function (e) { env = e; setInterval(check, 1000); check(); fetch_(); setInterval(fetch_, 6 * 36e5); }, check: check, next: next, ended: ended, state: state, open: open, all: all, calling: function () { return calling; },
     word: function () { var n = N.filter(function (i) { return s.on[i]; }).length; return !n ? 'Off' : n === 5 ? mine(false)[1] : n + ' of 5 prayers'; },
     set: function (i, v) { s.on[i] = v ? 1 : 0; keep(); Alarms.plan(); paint(); },
+    get: function () { return { on: N.map(function (i) { return [i, ['Fajr', '', 'Dhuhr', 'Asr', 'Maghrib', 'Isha'][i], !!s.on[i]]; }), vol: VOL.map(function (v, i) { return [i, v[0], s.vol === v[1]]; }), fajr: FAJR.map(function (v) { return [v[0], v[1], v[0] === mine(true)[0]]; }), day: DAY.map(function (v) { return [v[0], v[1], v[0] === mine(false)[0]]; }) }; },
+    put: function (k, v) { if (k === 'on' && N.indexOf(+v) >= 0) { s.on[+v] = s.on[+v] ? 0 : 1; Alarms.plan(); } else if (k === 'vol' && VOL[+v]) s.vol = VOL[+v][1]; else if (k === 'fajr' && FAJR.concat(DAY).some(function (x) { return x[0] === v; }) || k === 'day' && DAY.some(function (x) { return x[0] === v; })) { s[k] = v; fetch_(); } else return; keep(); paint(); },
     play: function (fajr) { var v = mine(fajr); trying = v[0]; mode = 'wait'; open(true); PAD.send(pack(v, 'athanTry')); }
   };
 })();
