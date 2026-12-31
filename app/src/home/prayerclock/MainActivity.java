@@ -286,7 +286,7 @@ public class MainActivity extends Activity {
 
   private void handle(String act, JSONObject m) throws Exception {
     switch (act) {
-      case "ready": { ready = true; voice.liveKey(store.hidden("brain")); pushCameras(); tellBattery(); int v = running; work.execute(() -> updater.worked(v)); break; }
+      case "ready": { ready = true; voice.liveKey(store.hidden("brain")); pushCameras(); tellBattery(); int v = running; work.execute(() -> updater.worked(v)); if (goOn) { goOn = false; ui.postDelayed(() -> { if (ringing == null) tile.go(true); }, 1500); } break; }
       case "broken": if (!ready) wrong(m.optString("msg")); break;
       case "youtube":
         tube(true);
@@ -999,7 +999,7 @@ public class MainActivity extends Activity {
   };
 
   private void update(boolean told) {
-    if (checking) return;
+    if (checking) { if (told) say("Already looking for one."); return; }
     checking = true;
     checked = System.currentTimeMillis();
     if (told) say("Looking for an update. This can take a minute.");
@@ -1007,6 +1007,7 @@ public class MainActivity extends Activity {
       String r = updater.check(told);
       ui.post(() -> {
         checking = false;
+        if (told) run("window.PAD&&PAD.looked&&PAD.looked()");
         if (r.equals("web")) swap(told);
         else if (r.equals("allow")) allow();
         else if (told) say(r.isEmpty() ? "The clock is up to date." : r.equals("app") ? "Installing the update. The clock will close and open again." : r.equals("waiting") ? "Android is still installing it. Give it a minute." : r);
@@ -1029,8 +1030,18 @@ public class MainActivity extends Activity {
   }
 
   /** New screens are shown when nobody is using the clock. */
+  private boolean goOn; // the music stood still for the new screens, and goes on after them
   private void swap(boolean now) {
-    if (ringing != null || tile.playing() || !now && (wantBars || System.currentTimeMillis() - touched < 20_000 || tube != null || book != null || garage != null || !onStage.isEmpty())) { ui.postDelayed(() -> swap(false), 5000); return; }
+    if (now) { /* the owner asked for it: right away, also while music plays */
+      if (ringing != null) { say("The update is ready. It goes in after the alarm."); ui.postDelayed(() -> swap(false), 5000); return; }
+      goOn = tile.playing();
+      if (goOn) tile.go(false);
+      say("Installing the update.");
+      ui.postDelayed(this::load, goOn ? 900 : 300);
+      return;
+    }
+    run("window.PAD&&PAD.fresh&&PAD.fresh()");
+    if (ringing != null || tile.playing() || wantBars || System.currentTimeMillis() - touched < 20_000 || tube != null || book != null || garage != null || !onStage.isEmpty()) { ui.postDelayed(() -> swap(false), 5000); return; }
     load();
   }
 

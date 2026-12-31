@@ -199,9 +199,12 @@
     });
   }
   /* --- clock settings: tap an arrow to change a line --- */
-  var open = false;
+  var open = false, looking = false, fresh = false, lookT = 0;
+  PAD.fresh = function () { fresh = true; if (open) rows(); }; PAD.looked = function () { looking = false; if (open) rows(); };
   function list() {
-    var R = [['Prayer times from', cfg.calc ? 'Calculation' : Mosque.name, function () { cfg.calc = cfg.calc ? 0 : 1; }]];
+    var R = [['Update <small>version ' + (PAD.version || '') + '</small>', looking ? 'Looking…' : fresh ? 'New one ready. Tap to install' : 'Tap to update', function () { if (looking) return; looking = true; clearTimeout(lookT); lookT = setTimeout(function () { looking = false; if (open) rows(); }, 90000); PAD.send({ act: 'update' }); }],
+      ['Pin the clock, so nothing else opens', PAD.pinned ? 'On. Tap to unpin' : 'Off. Tap to pin', function () { PAD.send({ act: 'pin' }); }],
+      ['Prayer times from', cfg.calc ? 'Calculation' : Mosque.name, function () { cfg.calc = cfg.calc ? 0 : 1; }]];
     function wrap(v, n) { return (v + n) % n; }
     R.push(['City', CITIES[cfg.city][0], function (d) { cfg.city = wrap(cfg.city + d, CITIES.length); Faces.weather(true); }]);
     if (!cfg.calc) {
@@ -229,7 +232,7 @@
     if (window.TV) TV.rows(esc).forEach(function (r) { R.push(r); });
     Voice.rows(esc).forEach(function (r) { R.push(r); });
     Watch.rows().forEach(function (r) { R.push(r); });
-    R.push(['Pin the clock, so nothing else opens', PAD.pinned ? 'On. Tap to unpin' : 'Off. Tap to pin', function () { PAD.send({ act: 'pin' }); }], ['PIN for Settings and unpinning', PAD.code ? 'Change' : 'Choose one', function () { Lock.make(false); }], ['Open the clock by itself', 'Set up', function () { PAD.send({ act: 'home' }); }], ['Tablet 1, version ' + (PAD.version || ''), 'Check for update', function () { say('Looking for an update…'); PAD.send({ act: 'update' }); }]);
+    R.push(['PIN for Settings and unpinning', PAD.code ? 'Change' : 'Choose one', function () { Lock.make(false); }], ['Open the clock by itself', 'Set up', function () { PAD.send({ act: 'home' }); }]);
     Faces.rows().forEach(function (r) { R.push(r); });
     return R;
   }
