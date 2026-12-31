@@ -66,7 +66,7 @@ function follow(src) {
 }
 function keep(o) { home = o && o.v ? o : null; signs.learn(home); }
 async function look(src, t) {
-  var z, held = signs.armed(); if (!held || n++ % 6 === 0) light = room.see(src, 0, 0, W, H); var here = home && !lesson && place(); if (here && !held) bed.see(src, here.x, here.y, here.w, here.h); if (lesson && !at) fine.see(src, 0, 0, W, H);
+  var z, held = signs.armed(); if (!held || n++ % 6 === 0) light = room.see(src, 0, 0, W, H); var here = home && !lesson && place(); if (here && !held) bed.see(src, here.x, here.y, here.w, here.h); if (!at) fine.see(src, 0, 0, W, H);
   var mv = at && !lost && follow(src); if (mv) at = { x: at.x + mv.x, y: at.y + mv.y, w: at.w };
   if (at && lost < (held ? 3 : 5)) z = at;
   /* lost in the middle of a circle: look around the same place, wider and wider, instead of starting over */
@@ -79,8 +79,10 @@ async function look(src, t) {
     if (lesson) { stir = 1; z = i % 6 < 5 && fine.pick([85 * k, 140 * k, 230 * k, 60 * k]) || piece({ x: 0, y: 0, w: W, h: H }, [260, 420][(i / 40 | 0) % 2] * k); }
     /* first of all the owner's own place: where it moves there, and piece by piece */
     else if (here && i % 4 !== 3) { q = i % 4 < 2 && bed.pick([here.z * 1.4, here.z]); stir = q ? 1 : stir; z = q || piece(here, here.z); }
+    /* a finger that circles stays where it is, near or far: every other look goes to such a place */
+    else if ((here ? i / 4 | 0 : i) % 3 && (q = fine.pick([430 * k, 140 * k, 230 * k, 90 * k]))) { stir = 1; z = q; }
     else {
-    if (here) i = i / 4 | 0; L = room.warm(2); stir = L.length; q = L[0]; c2 = L[1] || q; i %= 6; var A = [q && [q, 520], c2 && [c2, 520], known && t - known.t < 60000 && [known, 520], q && [q, 860], c2 && [c2, 300], null]; o = A[i];
+    i = here ? i / 12 | 0 : i / 3 | 0; L = room.warm(2); stir = L.length; q = L[0]; c2 = L[1] || q; i %= 6; var A = [q && [q, 520], c2 && [c2, 520], known && t - known.t < 60000 && [known, 520], q && [q, 860], c2 && [c2, 300], null]; o = A[i];
     if (!o) { var e = (m / 2 | 0) % 3; o = [{ x: W * [.5, .25, .75][e], y: H * .5 }, 760]; }
     z = { x: o[0].x, y: o[0].y, w: o[1] * k }; }
     z.y = Math.max(z.w * .3, Math.min(H - z.w * .3, z.y));
@@ -106,7 +108,7 @@ async function look(src, t) {
   }
   signs.see(t, h);
   /* a hand at rest must not keep the eye: after a second it looks around again, and stays only with a hand that means something */
-  if (!signs.dull(t)) bored = 0; else { if (!bored) bored = t; if (t - bored > 1000) at = null; }
+  if (!signs.dull(t)) bored = 0; else { if (!bored) bored = t; if (t - bored > 1000) { at = null; bored = 0; } }
 }
 onmessage = async function (e) {
   var m = e.data;
