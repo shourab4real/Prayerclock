@@ -123,7 +123,7 @@ public class MainActivity extends Activity {
     tile = new Tile(this, root, new Tile.Out() {
       public void run(String js) { if (android.os.Looper.myLooper() == android.os.Looper.getMainLooper()) MainActivity.this.run(js); else ui.post(() -> MainActivity.this.run(js)); }
       public void list(String id, JSONArray videos) { music.named(id, videos); }
-      public void on(boolean playing) { bassNow(); if (playing && !onStage.isEmpty()) still(); }
+      public void on(boolean playing) { bassNow(); if (voice != null) voice.music(playing); if (playing && !onStage.isEmpty()) still(); }
     });
     setContentView(root);
     /* make room for the keyboard */
@@ -251,7 +251,7 @@ public class MainActivity extends Activity {
     link = new Link(true, new Link.Safe() { public String get() { return store.hidden("link"); } public void put(String v) { store.put("_link", v); } }, new Link.Heard() {
       @Override public void got(JSONObject m) { ui.post(() -> { try { fromTwo(m); } catch (Exception e) { android.util.Log.w("PrayerClock", "from Tablet 2", e); } }); }
       @Override public void sound(byte[] b, double is, double need, boolean v) { voice.farSound(b, is, need, v); }
-      @Override public void state(String s, String code) { ui.post(() -> { run("PAD.two=" + q(s) + ";window.Voice&&Voice.two&&Voice.two(" + q(s) + "," + q(code) + ")"); if (s.equals("here")) voice.lendName(); if (s.equals("away")) voice.farGone(); run("window.Music&&Music.hand({e:'" + (s.equals("here") ? "hello" : "gone") + "'},2)"); }); }
+      @Override public void state(String s, String code) { ui.post(() -> { run("PAD.two=" + q(s) + ";window.Voice&&Voice.two&&Voice.two(" + q(s) + "," + q(code) + ")"); if (s.equals("here")) voice.lendName(); if (s.equals("away")) voice.farGone(); voice.music(tile.playing()); run("window.Music&&Music.hand({e:'" + (s.equals("here") ? "hello" : "gone") + "'},2)"); }); }
     });
     voice.link(link);
     link.start();
@@ -1050,6 +1050,7 @@ public class MainActivity extends Activity {
     if (i.hasExtra("js") && web != null && (getApplicationInfo().flags & ApplicationInfo.FLAG_DEBUGGABLE) != 0) web.evaluateJavascript(i.getStringExtra("js"), r -> android.util.Log.i("PrayerClock", "js " + r));
     if (i.hasExtra("book") && bookWeb != null && (getApplicationInfo().flags & ApplicationInfo.FLAG_DEBUGGABLE) != 0) bookWeb.evaluateJavascript(i.getStringExtra("book"), r -> android.util.Log.i("PrayerClock", "book " + r));
     if (i.hasExtra("tube") && tubeWeb != null && (getApplicationInfo().flags & ApplicationInfo.FLAG_DEBUGGABLE) != 0) tubeWeb.evaluateJavascript(i.getStringExtra("tube"), r -> android.util.Log.i("PrayerClock", "tube " + r));
+    if (i.hasExtra("tunes") && (getApplicationInfo().flags & ApplicationInfo.FLAG_DEBUGGABLE) != 0) voice.music(i.getStringExtra("tunes").equals("on"));
     if ("installed".equals(i.getAction())) {
       if (i.getIntExtra(PackageInstaller.EXTRA_STATUS, 0) == PackageInstaller.STATUS_PENDING_USER_ACTION) {
         Intent ask = i.getParcelableExtra(Intent.EXTRA_INTENT);

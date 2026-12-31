@@ -264,7 +264,7 @@ final class Voice implements RecognitionListener {
   private void tell(String t) { if (link != null) try { link.send(new org.json.JSONObject().put("t", t)); } catch (Exception e) { /* no */ } }
   /** Its name was called there first. */
   void farWake(boolean noisy) {
-    if (talk != null || mute || !may || teaching || System.currentTimeMillis() - wokeAt < 2500 || !live().optBoolean("ok")) { tell("stop"); return; }
+    if (handsOver() || talk != null || mute || !may || teaching || System.currentTimeMillis() - wokeAt < 2500 || !live().optBoolean("ok")) { tell("stop"); return; }
     farNoisy = noisy;
     farAt = System.currentTimeMillis();
     farLead = new ArrayList<>();
@@ -456,6 +456,11 @@ final class Voice implements RecognitionListener {
   /** Only while the clock itself is showing. */
   void may(boolean on) { if (may == on) return; may = on; tend(); }
 
+  /** While music plays here the songs would call this tablet by mistake: then its microphone stays closed, and Tablet 2, with its own name, does the listening. A tap still works. */
+  private boolean tunes;
+  private final Runnable tunesOver = () -> { tunes = false; tend(); };
+  void music(boolean on) { ui.removeCallbacks(tunesOver); if (on) { if (!tunes) { tunes = true; log("music: Tablet 2 listens"); } tend(); } else if (tunes) ui.postDelayed(tunesOver, 12_000); }
+  private boolean handsOver() { return tunes && link != null && link.here(); }
   private boolean mute;
   boolean muted() { return mute; }
   /** Muted means the microphone is closed: nothing can open it until the owner unmutes. It stays muted after a restart. */
@@ -496,6 +501,7 @@ final class Voice implements RecognitionListener {
     long now = System.currentTimeMillis();
     load();
     boolean go = !mute && (teaching || !loading && (want || talk != null || asking && !plain)) && may && !talking && !(asking && plain) && a.checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED;
+    if (go && talk == null && !asking && !teaching && handsOver()) go = false;
     if (go && now < hold) { ui.postDelayed(again, hold - now + 50); go = false; }
     if (!go) { stopMic(); return; }
     int job = teaching ? Ear.TEACH : asking ? Ear.ASK : Ear.NAME;
