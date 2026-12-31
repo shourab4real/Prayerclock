@@ -45,7 +45,7 @@ async function connect(t) {
     await p.setLocalDescription(await p.createOffer()); await whole(p); if (p !== pc) return;
     clock = setTimeout(function () { drop(); show('Tablet 1 does not answer. This link may be old. Tap “Watch live” in Telegram again.', true, 'Try again', function () { connect(); }); }, 20000);
     await post('offer', p.localDescription.sdp);
-  } catch (x) { if (id !== me) return; drop(); show('This phone has no internet right now.', true, 'Try again', function () { connect(); }); }
+  } catch (x) { if (id !== me) return; drop(); show(/^post/.test(x.message) ? 'The meeting point for the phone and the tablet is busy (' + x.message.slice(5) + '). Please try again in a minute, or tap “Photo now” in Telegram.' : 'No connection right now. ' + String(x.message || x).slice(0, 80), true, 'Try again', function () { connect(); }); }
 }
 /* Direct did not work. Once more, and then the tablet sends pictures to Telegram instead. */
 function failed() { if (++tries < 2) return connect(); tries = 0; var i = id; drop(); show('This network does not let the live video through. Look in Telegram: your room is there now, with a new picture every few seconds. On another Wi-Fi or network, live works again.', true, 'Try live again', function () { connect(); }); id = i; post('blocked', '-').catch(function () { }); }
