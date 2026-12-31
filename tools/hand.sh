@@ -15,5 +15,5 @@ adb shell am start -W -n $T2/.MainActivity --es set "$S5" --es from http://10.0.
 (while true; do echo "$(date +%s.%N) $(adb shell cmd media_session volume --stream 3 --get | grep -o 'is [0-9]*')"; sleep .4; done) > $O/vol.txt &
 for i in $(seq 1 14); do sleep 20; shot v$i; done
 adb shell "am start -n $T2/.MainActivity --es js 'JSON.stringify(Signs2.row().slice(0,2))'" > /dev/null; sleep 2
-grep -aE "hands|js |E/|Error|VIDEO speed" $O/two.txt | cut -c1-240 >> $O/results.txt; grep -a VOL $O/one.txt | tail -3 >> $O/results.txt
+grep -aE "hands|js |E/|Error|VIDEO speed|SIGN" $O/two.txt | cut -c1-240 >> $O/results.txt; grep -a VOL $O/one.txt | tail -3 >> $O/results.txt
 note "crashes: $(grep -c 'FATAL EXCEPTION' "$L")"
