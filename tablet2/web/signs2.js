@@ -19,7 +19,7 @@ var Signs2 = (function () {
     if (!up) gone(); step = 'go'; left = 15; fill(0); wipe(); $('lring').className = ''; $('learn').hidden = false; $('lno').textContent = 'Cancel'; write('Go to your bed', 'Lie the way you always do. After the beep, hold one finger up and draw circles until the ring is full.', 'Start now'); $('lnum').textContent = left; beep(1, 10);
     clearInterval(tick); tick = setInterval(function () { left--; if (step === 'go') { $('lnum').textContent = left; if (left <= 0) watch(); } else if (step === 'look' && left <= 0) lose(); }, 1000);
   }
-  function watch() { step = 'look'; left = 100; $('lnum').textContent = ''; write('One finger up, and circle', 'Slow, big circles.'); beep(880, 250); tell(true); }
+  function watch() { step = 'look'; left = 120; $('lnum').textContent = ''; write('One finger up, and circle', 'Slow, big circles.'); beep(880, 250); tell(true); }
   function lose() { step = 'lost'; clearInterval(tick); wipe(); tell(false); write(no || 'I could not see it', no ? 'It needs the camera for this.' : 'Turn on a light or turn the tablet a little toward your bed. Then try again.', 'Try again'); beep(300, 400); }
   function close() { var was = step; step = ''; clearInterval(tick); $('learn').hidden = true; if (was === 'look') tell(false); }
   function taught(m) {

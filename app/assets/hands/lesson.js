@@ -9,7 +9,7 @@ function round(P) {
   return { x: x, y: y, big: big, flat: q, m: [C * C + k * S * S, C * S * (1 - k), C * S * (1 - k), S * S + k * C * C] };
 }
 function Lesson(tell) {
-  var way = [], all = [], ang = null, sum = 0, seen = 0, told = 0, hint = 0, NEED = 5, live = 0, sum0 = 0;
+  var way = [], all = [], ang = null, sum = 0, seen = 0, told = 0, hint = 0, NEED = 5, live = 0, sum0 = 0, way1 = 0, back = 0;
   function mid(L) { L = L.slice().sort(function (a, b) { return a - b; }); return L[L.length >> 1]; }
   return {
     busy: function (t) { return t - live < 2500; },
@@ -22,7 +22,7 @@ function Lesson(tell) {
       seen = t; way.push({ t: t, x: tip.x, y: tip.y }); while (t - way[0].t > 2200) way.shift();
       var r = round(way), dx = tip.x - r.x, dy = tip.y - r.y, going = false;
       if (way.length > 5 && r.big > size * .16 && r.flat > .2) {
-        var a = Math.atan2(r.m[2] * dx + r.m[3] * dy, r.m[0] * dx + r.m[1] * dy); if (ang !== null) { var q = a - ang; while (q > Math.PI) q -= 2 * Math.PI; while (q < -Math.PI) q += 2 * Math.PI; if (Math.abs(q) < 2.6) { sum += q; going = true; } } ang = a;
+        var a = Math.atan2(r.m[2] * dx + r.m[3] * dy, r.m[0] * dx + r.m[1] * dy); if (ang !== null) { var q = a - ang; while (q > Math.PI) q -= 2 * Math.PI; while (q < -Math.PI) q += 2 * Math.PI; if (Math.abs(q) < 2.6) { going = true; if (q * way1 >= 0) { way1 = way1 || (q > 0 ? 1 : -1); sum += Math.max(0, Math.abs(q) - back); back = Math.max(0, back - Math.abs(q)); } else if ((back += Math.abs(q)) > 2) { way1 = -way1; sum += back; back = 0; } } } /* either way around counts */ ang = a;
       } else ang = null;
       all.push({ v: posed(h), s: size, tip: tip, c: c, ai: ai, go: going }); if (all.length > 900) all.shift();
       var n = Math.abs(sum) / 2 / Math.PI; if (t - told > 60) { told = t; tell({ e: 'lesson', at: 'seen', n: Math.min(n, NEED) / NEED, x: Math.round((tip.x - r.x) / size * 100) / 100, y: Math.round((tip.y - r.y) / size * 100) / 100 }); }
