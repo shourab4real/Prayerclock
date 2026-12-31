@@ -61,7 +61,7 @@ function Signs(tell) {
     if (ok < .35 && started) return false;
     pace = now; ang = n; angAt = t;
     if (!started) {
-      going = going * q < 0 ? q : going + q; if (Math.abs(going) < 3.6 || ok < .6) return false;
+      going += q; if (Math.abs(going) < 3.6 || ok < .6) return false;
       started = true; dir = going > 0 ? 1 : -1; if (!shown) { shown = true; tell({ e: 'ring', on: true }); } 
     }
     /* it turns around only after a clear piece of the other way, so it never goes up and down by itself */

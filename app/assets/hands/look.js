@@ -7,11 +7,15 @@ var W = 1280, H = 720, S = 720, C = 288, crop = new OffscreenCanvas(288, 288), g
 var net = null, pts = null, back = null, heat = new Float32Array(64 * 36), at = null, lost = 0, bored = 0, light = 90, known = null, stir = 1, n = 0, m = 0, stats = { looks: 0, ms: 0, found: 0 };
 function say(o) { postMessage({ say: o }); }
 var signs = Signs(say);
+/* The finder can work on the graphics chip or on the processor. Which one is quicker differs from tablet to tablet, and some graphics chips give nonsense: both are timed once, the quicker one stays. */
+var cpu = true, odd = 0;
+async function use(c) { cpu = c; net.setOptions({ maxNumHands: 1, modelComplexity: 0, useCpuInference: c, minDetectionConfidence: .6, minTrackingConfidence: .5 }); await net.initialize(); g.filter = 'none'; g.fillStyle = '#432'; g.fillRect(0, 0, C, C); await net.send({ image: crop }); }
+async function speed() { var L = []; for (var i = 0; i < 5; i++) { var a = performance.now(); await net.send({ image: crop }); L.push(performance.now() - a); } return L.sort(function (x, y) { return x - y; })[2]; }
 async function ready() {
-  if (net) return; net = new Hands({ locateFile: function (f) { return f; } });
-  net.setOptions({ maxNumHands: 1, modelComplexity: 0, minDetectionConfidence: .6, minTrackingConfidence: .5 });
-  net.onResults(function (r) { pts = r.multiHandLandmarks && r.multiHandLandmarks[0] || null; }); await net.initialize();
-  g.fillStyle = '#432'; g.fillRect(0, 0, C, C); var a = performance.now(); await net.send({ image: crop }); var b = performance.now(); await net.send({ image: crop }); say({ e: 'ready', first: Math.round(b - a), next: Math.round(performance.now() - b) }); pts = null;
+  if (net) return; net = new Hands({ locateFile: function (f) { return f; } }); net.onResults(function (r) { pts = r.multiHandLandmarks && r.multiHandLandmarks[0] || null; });
+  await use(true); var a = await speed(), b = 9999;
+  if (a > 30) { try { await use(false); b = await speed(); } catch (e) {} if (a <= b * 1.15) await use(true); }
+  pts = null; say({ e: 'ready', cpu: Math.round(a), gpu: Math.round(b), on: cpu ? 'cpu' : 'gpu' });
 }
 /* where something has just moved: a hand that goes up always does */
 function moved(src) {
@@ -58,7 +62,7 @@ async function look(src, t) {
   g.fillStyle = '#000'; g.fillRect(0, 0, C, C); g.imageSmoothingQuality = 'medium'; g.filter = light < 70 ? 'brightness(' + Math.min(3, 90 / Math.max(light, 8)).toFixed(1) + ')' : 'none'; /* a dark room */
   g.drawImage(src, z.x - z.w / 2, z.y - z.w / 2, z.w, z.w, 0, 0, C, C); g.filter = 'none';
   var a = performance.now(); await net.send({ image: crop }); if (!pts && at && lost < 3) await net.send({ image: crop }); /* it lets go first and searches the second time */ stats.looks++; stats.ms += performance.now() - a;
-  if (pts && Math.hypot(pts[0].x - pts[9].x, pts[0].y - pts[9].y) < .02) pts = null; // no hand is that small in the zoom: the graphics gave nonsense
+  if (pts) { var pz = Math.hypot(pts[0].x - pts[9].x, pts[0].y - pts[9].y); if (!(pz > .02 && pz < 1.5 && Math.abs(pts[8].x - .5) < 1.5 && Math.abs(pts[8].y - .5) < 1.5)) { pts = null; if (!cpu && ++odd > 3) { odd = 0; await use(true); pts = null; say({ e: 'switched' }); } } else odd = 0; } // no hand looks like that: the graphics gave nonsense
   if (!pts) { lost++; if (lost > 40) bored = 0; signs.see(t, null); return; }
   stats.found++; lost = 0;
   /* as the owner sees it: left and right swapped, in the picture's short side */
