@@ -11,7 +11,7 @@ async function look(src, t) { var b = await createImageBitmap(src); return ask({
 async function start() {
   if (on) return; on = true;
   try {
-    var s = stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: 'user', width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 24, max: 30 } } });
+    var s = stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: 'user', width: { ideal: 1920 }, height: { ideal: 1080 }, frameRate: { ideal: 24, max: 30 } } });
     if (!on) { s.getTracks().forEach(function (t) { t.stop(); }); return; }
     video = document.createElement('video'); video.muted = true; video.playsInline = true; video.srcObject = s; await video.play(); if (!on) return stop();
     fresh(video.videoWidth, video.videoHeight); say({ e: 'on', w: W, h: H }); fine = performance.now() + 60000; await ready(); fine = performance.now(); step();
@@ -25,5 +25,8 @@ async function step() {
 }
 /* the camera sometimes stands still (another app had it, or the tablet was busy): start over */
 setInterval(function () { if (!on || !video) return; var a = performance.now(); if (video.currentTime !== pos) { pos = video.currentTime; if (!then || a - sent < 8000) fine = a; } if (a - fine > 5000) { fine = a; then = null; stop(); start(); } }, 1000);
+/* what the owner taught, and the teaching itself */
+function home(o) { helper.postMessage({ home: o || null }); }
+function lesson(yes) { helper.postMessage({ lesson: !!yes, t: performance.now() + 5000 }); }
 function stop() { on = false; clearTimeout(timer); if (stream) stream.getTracks().forEach(function (t) { t.stop(); }); stream = null; if (video) { video.srcObject = null; video = null; } helper.postMessage({ end: performance.now() + 5000 }); }
 </script>

@@ -13,7 +13,8 @@ T2=home.prayerclock.two; adb install -r out-debug/PrayerClock-Tablet2.apk; for p
 adb logcat -v epoch PrayerClock:V '*:S' > $O/one.txt & sleep 1
 adb shell am start -W -n $T2/.MainActivity --es set "$S5" --es from http://10.0.2.2:8000/ --es one 127.0.0.1; sleep 30
 (while true; do echo "$(date +%s.%N) $(adb shell cmd media_session volume --stream 3 --get | grep -o 'is [0-9]*')"; sleep .4; done) > $O/vol.txt &
-for i in $(seq 1 14); do sleep 20; shot v$i; done
+t2() { adb shell "am start -n $T2/.MainActivity --es js '$1'" > /dev/null; }
+t2 "Signs2.more()[0][2]();document.getElementById(\"lgo\").click();1"; for i in $(seq 1 14); do sleep 20; shot v$i; done; t2 "JSON.stringify(Signs2.more().map(function(r){return r.slice(0,2)}))"; sleep 2
 adb shell "am start -n $T2/.MainActivity --es js 'JSON.stringify(Signs2.row().slice(0,2))'" > /dev/null; sleep 2
 grep -aE "hands|js |E/|Error|VIDEO speed|SIGN" $O/two.txt | cut -c1-240 >> $O/results.txt; grep -a VOL $O/one.txt | tail -3 >> $O/results.txt
 note "crashes: $(grep -c 'FATAL EXCEPTION' "$L")"

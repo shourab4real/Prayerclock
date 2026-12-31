@@ -38,7 +38,7 @@ public class MainActivity extends Activity {
   private Link link;
   private Listen listen;
   private Hands hands;
-  private boolean wantHands, music, askedHands;
+  private boolean wantHands, music, askedHands, teaching;
   private long owner; // the PIN was just typed: Settings may be used until then
   private boolean toldPinned, ready, front, checking, resting, typing;
   private int running, tries, calm;
@@ -153,7 +153,7 @@ public class MainActivity extends Activity {
   // --- hands: this tablet's front camera watches too while Tablet 1 has music, and passes on what it sees ---
 
   private boolean camera() { return checkSelfPermission(android.Manifest.permission.CAMERA) == android.content.pm.PackageManager.PERMISSION_GRANTED; }
-  private void handsNow() { if (hands != null) hands.watch(wantHands && music && front && camera()); }
+  private void handsNow() { if (hands != null) { hands.watch((wantHands && music || teaching) && front && camera()); hands.teach(teaching); } }
   private void music(JSONObject m) {
     boolean was = music;
     music = m.optBoolean("on");
@@ -164,7 +164,8 @@ public class MainActivity extends Activity {
   private void hand(JSONObject o) throws Exception {
     String e = o.optString("e");
     if (e.equals("ring") || e.equals("turn") || e.equals("palm") || e.equals("swipe")) { link.send(new JSONObject().put("t", "hand").put("s", o)); if (!e.equals("turn")) { touched = System.currentTimeMillis(); rest(false); } }
-    else android.util.Log.i(TAG, "hands " + o);
+    else if (e.equals("learned")) { teaching = false; hands.home(o.getJSONObject("home").toString()); handsNow(); android.util.Log.i(TAG, "hands learned"); }
+    else if (!e.equals("lesson") && !e.equals("hold")) android.util.Log.i(TAG, "hands " + o);
     run("window.Signs2&&Signs2.saw(" + o + ")");
   }
 
@@ -178,7 +179,10 @@ public class MainActivity extends Activity {
       case "phoned": link.send(new JSONObject().put("t", "phoned").put("m", m.getJSONObject("m"))); break;
       case "hands":
         wantHands = m.optBoolean("on");
-        if (wantHands && m.optBoolean("ask") && !camera()) requestPermissions(new String[] {android.Manifest.permission.CAMERA}, 8);
+        teaching = m.optBoolean("teach");
+        if (m.has("home")) hands.home(m.isNull("home") ? null : m.getJSONObject("home").toString());
+        if (teaching) { touched = System.currentTimeMillis() + 150_000; rest(false); }
+        if ((wantHands || teaching) && m.optBoolean("ask") && !camera()) requestPermissions(new String[] {android.Manifest.permission.CAMERA}, 8);
         handsNow();
         break;
       case "ownerDone": owner = 0; break;

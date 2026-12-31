@@ -200,3 +200,11 @@ button{background:#3a2015;border-color:#8a5a33}#signin,#ek,#ed,#keep,#again{back
 /* the volume of Tablet 1, while a finger circles */
 #mring{position:fixed;z-index:40;left:50%;top:50%;width:260px;height:260px;margin:-130px 0 0 -130px;border-radius:50%;background:#0b0503;box-shadow:0 0 0 14px #0b0503,0 0 60px 20px rgba(6,3,2,.8);display:flex;align-items:center;justify-content:center;pointer-events:none}#mring[hidden]{display:none}#mring>svg{position:absolute;inset:0;width:100%;height:100%;fill:none;stroke:#3a1f0f;stroke-width:6}#mring .a{stroke:#ffb845;stroke-linecap:round}#mring b{font:700 76px/1 Mulish,sans-serif;color:#ffc65c}
 #mring i{display:block;width:120px;height:120px;color:#ffb845}#mring i svg{width:100%;height:100%;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}#mring .k{fill:currentColor}
+
+/* teaching the finger: read from the bed, so everything is big */
+#learn{position:fixed;inset:0;z-index:50;background:#0b0604;display:flex;align-items:center;justify-content:center;gap:6vw;padding:0 5vw}#learn[hidden]{display:none}
+#lring{position:relative;flex:none;width:min(62vh,42vw);height:min(62vh,42vw)}#lring svg{width:100%;height:100%;fill:none;stroke:#2b1a10;stroke-width:9;stroke-linecap:round;overflow:hidden}
+#lring .a{stroke:#ffb845;transition:stroke-dashoffset .3s linear;stroke-dasharray:578;stroke-dashoffset:578}#ltrail{stroke:#ffb845;stroke-width:3;opacity:.55}#ldot{fill:#ffd591;stroke:none}#lok{stroke:#ffb845;stroke-width:11;display:none}.ok #lok{display:block}.ok #ltrail,.ok #ldot{display:none}
+#lnum{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:min(26vh,18vw);font-weight:300;color:#ffd591}
+#lsay{flex:1;max-width:680px}#lsay h1{font-size:min(9vh,5.200vw);line-height:1.12;margin:0 0 .45em;color:#ffd591;font-weight:600}#lsay p{font-size:min(5vh,2.800vw);line-height:1.35;margin:0 0 1.2em;color:#d9a566}#lsay button{font-size:min(3.600vh,24px);margin-right:14px}
+@media(orientation:portrait){#learn{flex-direction:column;gap:5vh}#lring{width:70vw;height:70vw}#lsay{flex:none;text-align:center}#lsay h1{font-size:8vw}#lsay p{font-size:4.600vw}#lnum{font-size:30vw}}

@@ -12,10 +12,18 @@ function Signs(tell) {
   }
   function hangs(h) { return h[8].y > h[0].y || h[5].y > h[0].y; }
   function off(t) { if (armed) { armed = false; quiet = t + 500; if (shown) { shown = false; tell({ e: 'ring', on: false }); } } wide = []; ang = null; going = 0; started = false; since = 0; }
+  /* what the owner taught (lesson.js). A hand like the one he showed counts from any angle; from his place, one that is unlike it does not count */
+  var me = null, there = false, same = false;
+  function score(h, size) {
+    var ai = pointing(h); same = there = false; if (!me) return ai;
+    there = size > me.s * .5 && size < me.s * 2; var v = posed(h), m = 9; me.v.forEach(function (k) { m = Math.min(m, apart(v, k)); });
+    same = m < me.a; return same ? Math.max(ai, .95) : there && m > me.a * 3 ? Math.min(ai, .3) : ai;
+  }
   return {
+    learn: function (o) { me = o ? { a: o.a, m: o.m, s: o.s, v: o.v.map(function (k) { return k.map(function (n) { return n / 100; }); }) } : null; },
     armed: function () { return armed; },
     /* the hand that is seen now says nothing (it rests, or it is no hand at all): look elsewhere too */
-    dull: function (t) { return !armed && (spent || last !== 'finger'); },
+    dull: function (t) { return !armed && (spent || last !== 'finger' && !same); },
     /* t: ms; h: the points, or null when no hand is seen */
     see: function (t, h) {
       if (!h) { if (armed ? t - seen > 1000 : t - seen > 900) { off(t); spent = false; last = ''; } return; }
@@ -25,16 +33,16 @@ function Signs(tell) {
         /* once on, it stays on while a pointing hand is up. In a circle the finger often looks smeared, so for the way around it is enough that it points more than the
            others do. A hand that hangs, rests, opens or is gone turns nothing, and ends it after a moment. */
         seen = t;
-        var ai = pointing(h), p = ai > .5 && !hangs(h);
+        var ai = score(h, size), down = hangs(h) && !same, p = ai > .5 && !down;
         if (p) { alive = t; if (go(t, tip, size)) moved = t; }
-        else if (ai > .1 && !hangs(h) && t - alive < 900 && go(t, tip, size)) { moved = around = t; } // smeared, but still going around
-        else if (t - Math.max(alive, Math.min(around, alive + 900)) > (hangs(h) ? 300 : 900)) off(t);
+        else if (ai > .1 && !down && t - alive < 900 && go(t, tip, size)) { moved = around = t; } // smeared, but still going around
+        else if (t - Math.max(alive, Math.min(around, alive + 900)) > (down ? 300 : 900)) off(t);
         if (armed && shown && t - beat > 500) { beat = t; tell({ e: 'hold' }); }
         if (armed && t - moved > 7000) { off(t); spent = true; } // nobody holds a finger up that long: something only looks like one
         return;
       }
       /* it begins only on purpose: one finger straight up, held still for half a second. Hands that talk, scratch or hold a phone do not do that */
-      var ai1 = pointing(h), f = ai1 > .6 && h[5].y - h[8].y > Math.abs(h[8].x - h[5].x) * .9 && !hangs(h);
+      var ai1 = score(h, size), f = ai1 > .6 && (same || h[5].y - h[8].y > Math.abs(h[8].x - h[5].x) * .9 && !hangs(h));
       if (since && !f && ++miss > 1 + count * .15) since = 0;
       if (f && spent) { seen = t; return; }
       if (f && t > quiet) {
@@ -46,6 +54,7 @@ function Signs(tell) {
   };
   /* follows the tip around the middle of the way it went lately: the angle moves exactly as the finger does, also when a look was missed in between, and back at once when it turns back */
   function go(t, p, size) {
+    if (me && there) p = { x: me.m[0] * p.x + me.m[1] * p.y, y: me.m[2] * p.x + me.m[3] * p.y }; // seen from the side a circle is flat
     wide.push({ t: t, x: p.x, y: p.y }); while (t - wide[0].t > 1900) wide.shift();
     var a = 9, b = -9, c = 9, e = -9; wide.forEach(function (o) { a = Math.min(a, o.x); b = Math.max(b, o.x); c = Math.min(c, o.y); e = Math.max(e, o.y); });
     var w = b - a, h = e - c, big = Math.max(w, h), x = p.x - (a + b) / 2, y = p.y - (c + e) / 2;
