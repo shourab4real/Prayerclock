@@ -391,6 +391,6 @@ public class MainActivity extends Activity {
   }
   @Override protected void onStop() { super.onStop(); tv.front(false); listen.front(false); front = false; handsNow(); try { unregisterReceiver(power); } catch (Exception e) { /* was not on */ } owner = 0; store.flush(); if (web != null) web.onPause(); }
   @Override protected void onResume() { super.onResume(); allowed(); }
-  @Override protected void onDestroy() { super.onDestroy(); if (hands != null) hands.end(); if (web != null) { web.destroy(); web = null; } }
+  @Override protected void onDestroy() { super.onDestroy(); if (link != null) link.end(); if (hands != null) hands.end(); if (web != null) { web.destroy(); web = null; } }
   @Override @SuppressWarnings("deprecation") public void onBackPressed() { run("window.PAD&&PAD.back&&PAD.back()"); }
 }

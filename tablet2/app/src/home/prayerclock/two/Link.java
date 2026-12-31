@@ -40,20 +40,37 @@ final class Link {
   private volatile boolean meet, joined;
 
   Link(boolean one, Safe safe, Heard heard) { this.one = one; this.safe = safe; this.heard = heard; }
+  private static final Link[] last = new Link[2]; // the app may make its screen anew: then the old line lets go first, or the new one never gets the door
   void start() {
+    synchronized (last) { int i = one ? 1 : 0; if (last[i] != null && last[i] != this) last[i].end(); last[i] = this; }
     thread(one ? this::serve : this::call, "link");
     if (one) thread(this::answer, "link-ask");
   }
+  private volatile ServerSocket door;
+  private volatile DatagramSocket asked;
+  void end() {
+    over = true;
+    ServerSocket d = door; DatagramSocket a = asked; Wire w = wire; Meeting m = meeting;
+    try { if (d != null) d.close(); } catch (IOException e) { /* closed */ }
+    if (a != null) a.close();
+    if (m != null) m.no();
+    if (w != null) w.close();
+    synchronized (this) { notifyAll(); }
+  }
   private static void thread(Runnable r, String n) { Thread t = new Thread(r, n); t.setDaemon(true); t.start(); }
   private static void log(String s) { android.util.Log.i("Tablet2", "link " + s); }
-  private void state(String s, String code) { now = s; heard.state(s, code); }
+  private void state(String s, String code) { if (over) return; now = s; heard.state(s, code); }
   String state() { return key() == null ? (one && System.currentTimeMillis() < open ? "open" : "none") : here() ? "here" : "away"; }
   boolean here() { return wire != null; }
   private byte[] key() { String k = safe.get(); try { byte[] b = Base64.getDecoder().decode(k); return b.length == 32 ? b : null; } catch (Exception e) { return null; } }
-  void forget() { safe.put(""); Wire w = wire; if (w != null) w.close(); state("none", ""); }
+  void forget() { meetTill = 0; safe.put(""); Wire w = wire; if (w != null) w.close(); state("none", ""); }
 
   /** Tablet 1: for three minutes it may be found by a tablet it does not know. Tablet 2: goes and looks for it. */
-  void introduce() { if (one) { open = System.currentTimeMillis() + 180_000; state("open", ""); } else { meet = true; synchronized (this) { notifyAll(); } } }
+  void introduce() { if (one) { open = System.currentTimeMillis() + 180_000; state("open", ""); } else { meetTill = System.currentTimeMillis() + 180_000; why = ""; meet = true; synchronized (this) { notifyAll(); } } }
+  private volatile long meetTill; // Tablet 2 keeps trying that long, so it does not matter which one is tapped first
+  private int turn;
+  private String why = "";
+  private void failed(String s) { if (!s.equals(why)) { why = s; state("failed", s); } }
   /** The owner says whether both show the same number. */
   void same(boolean yes) { Meeting m = meeting; if (m == null) return; if (yes) m.yes(); else { m.no(); state(key() == null ? "none" : "away", ""); } }
 
@@ -71,6 +88,7 @@ final class Link {
   private void answer() {
     while (!over) {
       try (DatagramSocket s = new DatagramSocket(null)) {
+        asked = s;
         s.setReuseAddress(true);
         s.bind(new InetSocketAddress(ASK));
         DatagramPacket p = new DatagramPacket(new byte[64], 64);
@@ -82,7 +100,7 @@ final class Link {
           byte[] b = "PrayerClock 1".getBytes(StandardCharsets.UTF_8);
           s.send(new DatagramPacket(b, b.length, p.getAddress(), p.getPort()));
         }
-      } catch (Exception e) { log("ask " + e.getClass().getSimpleName()); nap(20_000); }
+      } catch (Exception e) { if (over) return; log("ask " + e.getClass().getSimpleName()); nap(2_000); }
     }
   }
   static boolean home(InetAddress a) { byte[] b = a.getAddress(); return b.length == 4 && (a.isLoopbackAddress() || Net.homeAddress(b[0] & 255, b[1] & 255)); }
@@ -94,6 +112,8 @@ final class Link {
       byte[] b = "PrayerClock who".getBytes(StandardCharsets.UTF_8);
       for (int i = 0; i < 4; i++) {
         for (String to : new String[] {Net.address().replaceAll("\\d+$", "255"), "255.255.255.255"}) if (!to.isEmpty()) try { s.send(new DatagramPacket(b, b.length, InetAddress.getByName(to), ASK)); } catch (IOException e) { /* the other may go */ }
+        /* some routers do not pass on what is meant for everyone: then every address at home is asked by itself */
+        if (i == 1 && Net.address().matches("[0-9.]+")) { String net = Net.address().replaceAll("\\d+$", ""); for (int k = 1; k < 255; k++) try { s.send(new DatagramPacket(b, b.length, InetAddress.getByName(net + k), ASK)); } catch (IOException e) { /* nobody there */ } }
         try { DatagramPacket p = new DatagramPacket(new byte[64], 64); s.receive(p); if (home(p.getAddress()) && new String(p.getData(), 0, p.getLength(), StandardCharsets.UTF_8).equals("PrayerClock 1")) return p.getAddress(); } catch (SocketTimeoutException e) { /* again */ }
       }
     } catch (Exception e) { log("find " + e.getClass().getSimpleName()); }
@@ -102,6 +122,7 @@ final class Link {
   private void serve() {
     while (!over) {
       try (ServerSocket s = new ServerSocket()) {
+        door = s;
         s.setReuseAddress(true);
         s.bind(new InetSocketAddress(PORT));
         while (!over) {
@@ -109,28 +130,28 @@ final class Link {
           if (!home(c.getInetAddress())) { c.close(); continue; }
           thread(() -> { try { c.setTcpNoDelay(true); c.setSoTimeout(6000); talk(c); } catch (Exception e) { log("in " + e.getClass().getSimpleName()); } finally { try { c.close(); } catch (IOException e) { /* closed */ } } }, "link-in");
         }
-      } catch (Exception e) { log("serve " + e.getClass().getSimpleName()); nap(5000); }
+      } catch (Exception e) { if (over) return; log("serve " + e.getClass().getSimpleName()); nap(700); }
     }
   }
   private void call() {
     InetAddress at = null;
     int fails = 0;
     while (!over) {
-      boolean m = meet;
+      boolean m = meet || System.currentTimeMillis() < meetTill && (key() == null || (turn++ & 1) == 0); // what it knew already is tried as well
       meet = false;
       if (m || key() != null) {
         if (at == null || m) at = find();
-        if (at == null) { if (m) state("failed", "find"); }
+        if (at == null) { if (m) failed("find"); }
         else try (Socket c = new Socket()) {
           c.connect(new InetSocketAddress(at, PORT), 3000);
           c.setTcpNoDelay(true);
           c.setSoTimeout(6000);
           if (m) meetOne(c); else hello(c);
           fails = 0;
-        } catch (Exception e) { if (m) state("failed", "" + e.getMessage()); if (joined) fails = 0; if (++fails > 1) at = null; }
+        } catch (Exception e) { if (m && System.currentTimeMillis() < meetTill) failed("tap"); if (joined) fails = 0; if (++fails > 1) at = null; }
         joined = false;
       }
-      synchronized (this) { if (!meet) try { wait(key() == null ? 600_000 : Math.min(20_000, 1500L * (fails + 1))); } catch (InterruptedException e) { return; } }
+      synchronized (this) { if (!meet && !over) try { wait(System.currentTimeMillis() < meetTill ? 1500 : key() == null ? 600_000 : Math.min(20_000, 1500L * (fails + 1))); } catch (InterruptedException e) { return; } }
     }
   }
 
@@ -151,6 +172,7 @@ final class Link {
       s.setSoTimeout(120_000);
       w.begin();
       int n = new BigInteger31(mac(key, "number".getBytes(StandardCharsets.UTF_8))).mod(1_000_000);
+      meetTill = 0;
       state("code", String.format(Locale.ROOT, "%03d %03d", n / 1000, n % 1000));
       try { for (byte[] m; (m = w.read()) != null; ) if (m.length == 2 && m[1] == 'y') other(); }
       catch (IOException e) { /* over, one way or the other */ }
@@ -229,8 +251,9 @@ final class Link {
       while (!over) {
         byte[] m = w.read(); // only the other tablet can lock something that opens here
         if (m == null) return;
-        if (!in) { in = true; c.setSoTimeout(25_000); Wire was = wire; wire = w; if (was != null) was.close(); joined = true; log("together"); state("here", ""); }
+        if (!in) { in = true; c.setSoTimeout(25_000); Wire was = wire; wire = w; if (was != null) was.close(); joined = true; meetTill = 0; log("together"); state("here", ""); }
         if (m.length == 0 || m[0] == 2) continue;
+        if (over) return;
         if (m[0] == 0) heard.got(new JSONObject(new String(m, 1, m.length - 1, StandardCharsets.UTF_8)));
         else if (m[0] == 1 && m.length > 10) { ByteBuffer b = ByteBuffer.wrap(m); b.get(); double is = b.getFloat(), need = b.getFloat(); boolean v = b.get() != 0; heard.sound(Arrays.copyOfRange(m, 10, m.length), is, need, v); }
       }

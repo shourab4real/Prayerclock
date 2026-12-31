@@ -21,7 +21,7 @@ var Ears = (function () {
   function fail(why) { if (!on) return; show('', why === 'one' ? 'Tablet 1 is not answering. Is PrayerClock open there?' : why === 'busy' || /quota|exhaust/i.test(why) ? 'The free talk time is used up. Try again in a while.' : why === 'off' ? 'I cannot listen right now.' : 'I cannot reach the internet right now.'); clearTimeout(gone); gone = setTimeout(hide, 4000); }
   /* --- being introduced to Tablet 1 --- */
   function two(s, code) {
-    state = s; var d = $('pair'); if (d) d.remove(); if (s === 'failed') env.say('I could not find Tablet 1. On Tablet 1, open Settings and tap Tablet 2 first.');
+    state = s; var d = $('pair'); if (d) d.remove(); if (s === 'failed') env.say(code === 'tap' ? 'I found Tablet 1. Now open Settings on it and tap Tablet 2. I keep trying.' : 'I cannot find Tablet 1 on this Wi-Fi yet. Is PrayerClock open on it? I keep trying.');
     if (s === 'code') {
       d = document.createElement('div'); d.id = 'pair'; d.innerHTML = '<h1>Does Tablet 1 show the same number?</h1><b>' + String(code).replace(/[^0-9 ]/g, '') + '</b><div><button>Yes, the same</button><button>No</button></div>'; B.appendChild(d); var b = d.querySelectorAll('button');
       b[0].onclick = function () { send('same', { yes: true }); d.innerHTML = '<h1>Now tap Yes on Tablet 1 too.</h1>'; }; b[1].onclick = function () { send('same', { yes: false }); d.remove(); };
@@ -46,8 +46,8 @@ var Ears = (function () {
   function learned(ok) { if (!teach) return; if (!ok) { begin(); return; } teach = null; st.taught = true; var d = $('teach'); if (d) d.remove(); env.say('Got it. Say “Wake up ' + name() + '” any time.'); env.look(); }
   function rows(esc) {
     var R = [], v = VOICES.filter(function (x) { return x[0] === me.voice; })[0] || VOICES[0];
-    R.push(['Tablet 1', { none: 'Tap to connect', failed: 'Tap to connect', open: 'Tap to connect', code: 'Check the number', away: 'Looking for it…', here: 'Connected' }[state] || 'Tap to connect', function () {
-      if (state === 'here' || state === 'away') { if (Date.now() - sure > 6000) { sure = Date.now(); return env.say('Tap again to disconnect from Tablet 1.'); } sure = 0; return send('forget'); } env.say('Looking for Tablet 1…'); send('meet'); }]);
+    R.push(['Tablet 1', { none: 'Tap to connect', failed: 'Trying…', open: 'Tap to connect', code: 'Check the number', away: 'Looking for it. Tap to connect again', here: 'Connected' }[state] || 'Tap to connect', function () {
+      if (state === 'here') { if (Date.now() - sure > 6000) { sure = Date.now(); return env.say('Tap again to disconnect from Tablet 1.'); } sure = 0; return send('forget'); } env.say('Looking for Tablet 1…'); send('meet'); }]);
     R.push(['This tablet’s own name', me.name ? esc(me.name) : 'Choose one', rename]); if (me.name) R.push(['Teach it your voice', st.taught ? 'Done. Tap to do it again' : 'Not done yet', begin], ['Its voice', v[0] + ' <small>' + v[1] + '</small>', function () { me.voice = VOICES[(VOICES.indexOf(v) + 1) % VOICES.length][0]; keep(); if (state === 'here') send('sample', { text: 'Say: Hi, it is ' + name() + '. How do I sound?' }); }]);
     if (me.name || state === 'here') R.push(['How easily it wakes', ['Careful', 'Normal', 'Easy'][st.easy === undefined ? 1 : st.easy], function () { send('easy', { n: ((st.easy === undefined ? 1 : st.easy) + 1) % 3 }); }]);
     R.push(['Listening', st.on === false ? 'Off, the microphone is closed' : st.mic ? 'On' : 'Tap to allow the microphone', function () { if (st.on !== false && !st.mic) return send('tap'); st.on = st.on === false; send('on', { on: st.on }); }]); return R;
