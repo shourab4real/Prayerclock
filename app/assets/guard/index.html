@@ -1,0 +1,50 @@
+<!doctype html><meta charset="utf-8"><script>
+/* Away mode: watches the room with the front camera. When a person comes in, it gives the app a picture at once and then the pictures of a short video, beginning a few seconds before.
+   Everything happens in this page and its helper (see.js); this page has no way to the internet. */
+var EVERY = 100, BEFORE = 3000, AFTER = 8000, LONG = 30000, MANY = 6, PAUSE = 300000, NEW = 60000; // ms; MANY videos in a row, then one every PAUSE
+var on = false, video = null, stream = null, timer = 0, W = 0, H = 0, can = document.createElement('canvas'), g = null, ring = [], helper = null, busy = 0, looked = 0, fine = 0, pos = -1, clip = null, seen = -1e9, told = -1e9, count = 0, lastClip = -1e9, trial = false, taking = false, light = 90;
+function say(o) { try { Clock.sign(JSON.stringify(o)); } catch (e) { if (window.said) said(o); } }
+function give(t, b) { try { Clock.frame(t, b); } catch (e) { if (window.framed) framed(t, b); } }
+function help() { helper = new Worker('see.js'); busy = 0; helper.onmessage = function (e) { busy = 0; heard(e.data); }; helper.onerror = function (e) { busy = 0; say({ e: 'bad', why: String(e.message).slice(0, 160) }); }; }
+async function start() {
+  if (on) return; on = true;
+  try {
+    var s = stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: 'user', width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 15, max: 30 } } });
+    if (!on) { s.getTracks().forEach(function (t) { t.stop(); }); return; }
+    video = document.createElement('video'); video.muted = true; video.playsInline = true; video.srcObject = s; await video.play(); if (!on) return stop();
+    size(); if (!helper) help(); helper.postMessage({ clear: 1 }); ring = []; fine = performance.now(); say({ e: 'on', w: W, h: H }); step();
+  } catch (e) { on = false; say({ e: 'no', why: String(e && e.name || e) }); }
+}
+function size() { var k = Math.min(1, 1280 / Math.max(video.videoWidth, video.videoHeight)); W = Math.round(video.videoWidth * k / 16) * 16; H = Math.round(video.videoHeight * k / 16) * 16; can.width = W; can.height = H; g = can.getContext('2d', { alpha: false }); }
+function stop() { on = false; clearTimeout(timer); if (clip) end(); if (stream) stream.getTracks().forEach(function (t) { t.stop(); }); stream = null; if (video) { video.srcObject = null; video = null; } ring = []; seen = told = -1e9; count = 0; }
+/* the one that is sent is made lighter in a dark room */
+function shown() { if (light > 60) return can; var c = document.createElement('canvas'); c.width = W; c.height = H; var x = c.getContext('2d', { alpha: false }); x.filter = 'brightness(' + Math.min(4, 80 / Math.max(light, 5)).toFixed(1) + ')'; x.drawImage(can, 0, 0); return c; }
+function photo(q, from) { return new Promise(function (r) { (from || can).toBlob(function (b) { if (!b) return r(''); var f = new FileReader(); f.onload = function () { r(String(f.result).split(',')[1] || ''); }; f.readAsDataURL(b); }, 'image/jpeg', q); }); }
+async function step() {
+  if (!on || !video) return; var t = performance.now();
+  if (video.currentTime !== pos && !taking) {
+    pos = video.currentTime; fine = t; taking = true;
+    try {
+      if (!clip && ring.length && t - ring[ring.length - 1][0] < 180) { /* while nobody is there, a few pictures a second are enough */ } else {
+        g.drawImage(video, 0, 0, W, H); var b = await photo(.72); if (!on) { taking = false; return; } if (b) { if (clip) give(Math.round(t - clip.from), b); else { ring.push([t, b]); while (t - ring[0][0] > BEFORE) ring.shift(); } }
+        if (trial) { trial = false; say({ e: 'photo', trial: true, pic: await photo(.85, shown()) }); }
+      }
+      if (helper && !busy && t - looked > (clip ? 700 : 250)) { looked = busy = t; var p = await createImageBitmap(can); helper.postMessage({ pic: p, t: t, on: !!clip }, [p]); }
+    } catch (e) {} taking = false;
+  }
+  if (busy && t - busy > 30000) { helper.terminate(); help(); }
+  if (clip && (t - seen > AFTER || t - clip.at > LONG)) end();
+  clearTimeout(timer); timer = setTimeout(step, Math.max(8, EVERY - (performance.now() - t)));
+}
+async function heard(m) {
+  var t = performance.now(); if (m.bad) return say({ e: 'bad', why: m.bad }); if (m.light) light = m.light; if (window.seenLook) seenLook(m); if (!on || !m.person) return; var before = seen; seen = t;
+  if (clip) return; if (t - before > NEW) count = 0;
+  if (t - told > NEW && t - before > NEW) { told = t; say({ e: 'photo', pic: await photo(.85, shown()) }); }
+  if (count >= MANY && t - lastClip < PAUSE) return;
+  count++; lastClip = t; clip = { at: t, from: ring.length ? ring[0][0] : t }; say({ e: 'clip', w: W, h: H, many: count === MANY }); ring.forEach(function (r) { give(Math.round(r[0] - clip.from), r[1]); }); ring = [];
+}
+function end() { clip = null; say({ e: 'end' }); }
+function test() { trial = true; }
+/* the camera sometimes stands still: start over */
+setInterval(function () { if (on && performance.now() - fine > 8000) { fine = performance.now(); say({ e: 'again' }); stop(); start(); } }, 2000);
+</script>

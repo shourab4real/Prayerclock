@@ -1,0 +1,217 @@
+package home.prayerclock;
+
+import java.io.*;
+import java.math.BigInteger;
+import java.net.*;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.*;
+import java.security.*;
+import java.security.interfaces.RSAPublicKey;
+import java.util.*;
+import javax.crypto.Cipher;
+import org.json.*;
+
+/** Tells the owner's phone, through a Telegram bot of his own. Pictures and videos wait in a private folder of this app until they are sent, also without internet, and are then gone from here.
+    Only the one chat that was opened with the secret link hears anything; nobody can ask or order anything here. */
+final class Tell {
+  interface Safe { String get(); void put(String v); }
+  static String API = "https://api.telegram.org";
+  static long MOST = 400_000_000;
+  private final Safe safe;
+  private final File box;
+  private final Runnable changed;
+  private JSONObject s;
+  private volatile String said = "";
+  private volatile boolean busy, over;
+  private KeyPair pair;
+  private final Object bell = new Object();
+  private final java.util.concurrent.atomic.AtomicInteger asking = new java.util.concurrent.atomic.AtomicInteger();
+
+  Tell(Safe safe, File box, Runnable changed) {
+    this.safe = safe; this.box = box; this.changed = changed;
+    try { s = new JSONObject(safe.get()); } catch (Exception e) { s = new JSONObject(); }
+    box.mkdirs();
+    Thread t = new Thread(this::post, "tell");
+    t.setDaemon(true);
+    t.start();
+  }
+  synchronized boolean linked() { return s.has("chat"); }
+  /** For the page and the phone. No secret is in it, except the link that opens the bot for the first time. */
+  synchronized JSONObject state() throws JSONException {
+    JSONObject o = new JSONObject().put("linked", s.has("chat")).put("busy", busy).put("said", said);
+    if (s.has("bot")) o.put("bot", s.optString("bot"));
+    if (s.has("chat")) o.put("who", s.optString("who"));
+    else if (s.has("code")) o.put("link", "https://t.me/" + s.optString("bot") + "?start=" + s.optString("code"));
+    int n = 0; String[] l = box.list(); if (l != null) for (String f : l) if (f.endsWith(".json")) n++;
+    return o.put("waiting", n);
+  }
+  private synchronized void keep() { safe.put(s.toString()); }
+  synchronized void forget() { s = new JSONObject(); said = ""; busy = false; asking.incrementAndGet(); keep(); File[] l = box.listFiles(); if (l != null) for (File f : l) f.delete(); changed.run(); }
+  void end() { over = true; synchronized (bell) { bell.notifyAll(); } }
+
+  // --- getting to know the bot ---
+
+  /** The phone's way here is not locked, so it locks the bot's secret with this before it sends it. */
+  synchronized String open() throws Exception {
+    if (pair == null) { KeyPairGenerator g = KeyPairGenerator.getInstance("RSA"); g.initialize(2048); pair = g.generateKeyPair(); }
+    return ((RSAPublicKey) pair.getPublic()).getModulus().toString(16);
+  }
+  void token(String locked) {
+    int me = asking.incrementAndGet();
+    busy = true; said = ""; changed.run();
+    new Thread(() -> {
+      try {
+        String t;
+        try {
+          Cipher c = Cipher.getInstance("RSA/ECB/PKCS1Padding");
+          synchronized (this) { c.init(Cipher.DECRYPT_MODE, pair.getPrivate()); }
+          byte[] b = new BigInteger(locked, 16).toByteArray(), full = new byte[256];
+          int n = Math.min(256, b.length);
+          System.arraycopy(b, b.length - n, full, 256 - n, n);
+          t = new String(c.doFinal(full), StandardCharsets.UTF_8).trim();
+        } catch (Exception e) { fail(me, "That did not arrive whole. Please try again."); return; }
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("\\d{6,14}:[A-Za-z0-9_-]{30,60}").matcher(t);
+        if (!m.find()) { fail(me, "That does not look like the bot’s code. It is a long one with a : in it, like 123456789:AB…"); return; }
+        t = m.group();
+        JSONObject r = call(t, "getMe", new JSONObject(), 15_000);
+        if (!r.optBoolean("ok")) { fail(me, r.optInt("error_code") == 401 || r.optInt("error_code") == 404 ? "Telegram does not know that code. Copy it again from BotFather." : "Telegram said no. Please try again."); return; }
+        byte[] c = new byte[15];
+        new SecureRandom().nextBytes(c);
+        synchronized (this) {
+          if (asking.get() != me) return;
+          s = new JSONObject().put("token", t).put("bot", r.getJSONObject("result").optString("username")).put("code", Base64.getUrlEncoder().withoutPadding().encodeToString(c));
+          keep();
+        }
+        busy = false; changed.run();
+        call(t, "deleteWebhook", new JSONObject(), 15_000);
+        meet(me);
+      } catch (Exception e) { fail(me, "Telegram cannot be reached. Is the tablet’s internet on?"); }
+    }, "bot").start();
+  }
+  private void fail(int me, String why) { if (asking.get() != me) return; busy = false; said = why; changed.run(); }
+  /** After a restart in the middle of it. */
+  void go() { boolean half; synchronized (this) { half = s.has("code") && !s.has("chat"); } if (half) { int me = asking.incrementAndGet(); new Thread(() -> meet(me), "bot").start(); } }
+  /** Waits for the owner to tap Start in the bot he opened with the secret link. */
+  private void meet(int me) {
+    String t, code;
+    synchronized (this) { t = s.optString("token"); code = s.optString("code"); }
+    long from = 0, till = System.currentTimeMillis() + 1_800_000;
+    while (!over && asking.get() == me && System.currentTimeMillis() < till) try {
+      JSONObject r = call(t, "getUpdates", new JSONObject().put("timeout", 25).put("offset", from).put("allowed_updates", new JSONArray().put("message")), 40_000);
+      JSONArray l = r.optJSONArray("result");
+      if (l == null) { Thread.sleep(3000); continue; }
+      for (int i = 0; i < l.length(); i++) {
+        JSONObject u = l.getJSONObject(i), m = u.optJSONObject("message");
+        from = Math.max(from, u.optLong("update_id") + 1);
+        if (m == null || !m.getJSONObject("chat").optString("type").equals("private") || !MessageDigest.isEqual(m.optString("text").trim().getBytes(StandardCharsets.UTF_8), ("/start " + code).getBytes(StandardCharsets.UTF_8))) continue;
+        synchronized (this) {
+          if (asking.get() != me) return;
+          s.put("chat", m.getJSONObject("chat").getLong("id")).put("who", m.getJSONObject("chat").optString("first_name"));
+          s.remove("code");
+          keep();
+        }
+        call(t, "getUpdates", new JSONObject().put("timeout", 0).put("offset", from), 15_000);
+        text("Connected. When Away mode is on and someone is in the room, you get a photo here right away, then a video.", false);
+        changed.run();
+        return;
+      }
+    } catch (InterruptedException e) { return; } catch (Exception e) { try { Thread.sleep(5000); } catch (InterruptedException x) { return; } }
+  }
+
+  // --- what waits to be sent ---
+
+  void text(String t, boolean quiet) { put("text", null, t, quiet); }
+  void photo(byte[] jpg, String t) { put("photo", jpg, t, false); }
+  File room(String end) { return new File(box, "new-" + System.nanoTime() + end); }
+  void video(File f, String t) { add("video", f, t, true); }
+  private void put(String kind, byte[] b, String t, boolean quiet) { try { File f = b == null ? null : room(".jpg"); if (f != null) Files.write(f.toPath(), b); add(kind, f, t, quiet); } catch (IOException e) { /* no room left */ } }
+  private synchronized void add(String kind, File f, String t, boolean quiet) {
+    if (!s.has("chat")) { if (f != null) f.delete(); return; }
+    try {
+      String n = String.format(Locale.ROOT, "%015d-%06d", System.currentTimeMillis(), System.nanoTime() / 1000 % 1_000_000);
+      JSONObject o = new JSONObject().put("kind", kind).put("text", t).put("quiet", quiet);
+      if (f != null) { File to = new File(box, n + (kind.equals("photo") ? ".jpg" : ".mp4")); if (!f.renameTo(to)) return; o.put("file", to.getName()); }
+      File w = new File(box, n + ".part");
+      Files.write(w.toPath(), o.toString().getBytes(StandardCharsets.UTF_8));
+      w.renameTo(new File(box, n + ".json"));
+      tidy();
+    } catch (Exception e) { /* no room left */ }
+    synchronized (bell) { bell.notifyAll(); }
+  }
+  /** Without internet for long, the oldest videos make room; the photos stay. */
+  private void tidy() {
+    File[] l = box.listFiles();
+    if (l == null) return;
+    Arrays.sort(l, Comparator.comparing(File::getName));
+    long all = 0;
+    for (File f : l) { all += f.length(); if (f.getName().startsWith("new-") && System.currentTimeMillis() - f.lastModified() > 600_000) f.delete(); }
+    for (File f : l) if (all > MOST && f.getName().endsWith(".mp4") && !f.getName().startsWith("new-")) { all -= f.length(); f.delete(); new File(box, f.getName().replace(".mp4", ".json")).delete(); }
+  }
+  private void post() {
+    int bad = 0;
+    while (!over) {
+      File next = null;
+      String[] l = box.list((d, n) -> n.endsWith(".json"));
+      if (l != null && l.length > 0) {
+        Arrays.sort(l);
+        next = new File(box, l[0]);
+        /* a photo goes before the videos that still wait: it is the alarm */
+        for (String n : l) if (new File(box, n.replace(".json", ".jpg")).exists()) { next = new File(box, n); break; }
+      }
+      String t; long chat;
+      synchronized (this) { t = s.optString("token"); chat = s.optLong("chat"); }
+      long rest = 0;
+      if (next == null || chat == 0) rest = 30_000;
+      else {
+        File f = null;
+        try {
+          JSONObject o = new JSONObject(new String(Files.readAllBytes(next.toPath()), StandardCharsets.UTF_8));
+          String kind = o.getString("kind");
+          f = o.has("file") ? new File(box, o.getString("file")) : null;
+          JSONObject r = f == null ? call(t, "sendMessage", new JSONObject().put("chat_id", chat).put("text", o.getString("text")).put("disable_notification", o.optBoolean("quiet")), 20_000)
+              : file(t, kind.equals("photo") ? "sendPhoto" : "sendVideo", chat, kind, f, o.getString("text"), o.optBoolean("quiet"));
+          int no = r.optInt("error_code");
+          if (r.optBoolean("ok") || no == 400 || no == 413) { if (!r.optBoolean("ok")) said = "Telegram did not take one of the " + kind + "s."; else said = ""; next.delete(); if (f != null) f.delete(); bad = 0; changed.run(); }
+          else if (no == 429) rest = 1000L * Math.max(2, r.optJSONObject("parameters") == null ? 10 : r.optJSONObject("parameters").optInt("retry_after", 10));
+          else { said = no == 401 ? "The bot’s code no longer works. Connect Telegram again." : no == 403 ? "The bot is blocked in Telegram. Open it and tap Start." : "Telegram has trouble right now."; rest = 60_000; changed.run(); }
+        } catch (JSONException e) { next.delete(); if (f != null) f.delete(); }
+        catch (FileNotFoundException | NoSuchFileException e) { next.delete(); }
+        catch (Exception e) { rest = Math.min(60_000, 3000L << Math.min(4, bad++)); }
+      }
+      if (rest > 0) synchronized (bell) { try { bell.wait(rest); } catch (InterruptedException e) { return; } }
+    }
+  }
+
+  // --- the wire ---
+
+  private static HttpURLConnection line(String token, String what, int ms) throws IOException {
+    HttpURLConnection c = (HttpURLConnection) new URL(API + "/bot" + token + "/" + what).openConnection();
+    c.setConnectTimeout(12_000); c.setReadTimeout(ms); c.setUseCaches(false); c.setInstanceFollowRedirects(false); c.setRequestMethod("POST"); c.setDoOutput(true);
+    return c;
+  }
+  private static JSONObject answer(HttpURLConnection c) throws IOException {
+    try { int n = c.getResponseCode(); InputStream in = n >= 400 ? c.getErrorStream() : c.getInputStream(); String a = in == null ? "" : new String(Net.all(in, 4_000_000), StandardCharsets.UTF_8); try { return new JSONObject(a); } catch (JSONException e) { try { return new JSONObject().put("ok", false).put("error_code", n); } catch (JSONException x) { throw new IOException(x); } } }
+    finally { c.disconnect(); }
+  }
+  private static JSONObject call(String token, String what, JSONObject m, int ms) throws IOException {
+    HttpURLConnection c = line(token, what, ms);
+    c.setRequestProperty("Content-Type", "application/json");
+    try (OutputStream o = c.getOutputStream()) { o.write(m.toString().getBytes(StandardCharsets.UTF_8)); } catch (IOException e) { c.disconnect(); throw e; }
+    return answer(c);
+  }
+  private static JSONObject file(String token, String what, long chat, String field, File f, String text, boolean quiet) throws IOException {
+    String cut = "----clock" + System.nanoTime();
+    StringBuilder h = new StringBuilder();
+    String[][] all = {{"chat_id", String.valueOf(chat)}, {"caption", text}, {"disable_notification", String.valueOf(quiet)}, {"supports_streaming", "true"}};
+    for (String[] x : all) h.append("--").append(cut).append("\r\nContent-Disposition: form-data; name=\"").append(x[0]).append("\"\r\n\r\n").append(x[1]).append("\r\n");
+    h.append("--").append(cut).append("\r\nContent-Disposition: form-data; name=\"").append(field).append("\"; filename=\"").append(field.equals("photo") ? "room.jpg" : "room.mp4").append("\"\r\nContent-Type: ").append(field.equals("photo") ? "image/jpeg" : "video/mp4").append("\r\n\r\n");
+    byte[] a = h.toString().getBytes(StandardCharsets.UTF_8), z = ("\r\n--" + cut + "--\r\n").getBytes(StandardCharsets.UTF_8);
+    try (InputStream in = new FileInputStream(f)) {
+      HttpURLConnection c = line(token, what, 90_000);
+      c.setRequestProperty("Content-Type", "multipart/form-data; boundary=" + cut);
+      c.setFixedLengthStreamingMode(a.length + f.length() + z.length);
+      try (OutputStream o = c.getOutputStream()) { o.write(a); byte[] b = new byte[65536]; for (int n; (n = in.read(b)) > 0; ) o.write(b, 0, n); o.write(z); } catch (IOException e) { c.disconnect(); throw e; }
+      return answer(c);
+    }
+  }
+}

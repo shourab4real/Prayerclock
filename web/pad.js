@@ -233,6 +233,7 @@
     if (window.TV) TV.rows(esc).forEach(function (r) { R.push(r); });
     Voice.rows(esc).forEach(function (r) { R.push(r); });
     Watch.rows().forEach(function (r) { R.push(r); });
+    if (window.Guard) R.push(Guard.row());
     R.push(['PIN for Settings and unpinning', PAD.code ? 'Change' : 'Choose one', function () { Lock.make(false); }], ['Open the clock by itself', 'Set up', function () { PAD.send({ act: 'home' }); }]);
     Faces.rows().forEach(function (r) { R.push(r); });
     return R;

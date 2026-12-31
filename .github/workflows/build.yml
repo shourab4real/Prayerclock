@@ -45,6 +45,7 @@ jobs:
           mk /tmp/k.p12; mk /tmp/other.p12
           export APP_VERSION=1000
           if [ -f tools/onlyhand ]; then cp tools/finger.mp4 app/assets/hands/finger.data; cat tools/hand.html >> app/assets/hands/index.html; python3 tools/handtrace.py; fi # a video of a finger instead of the camera, in the test build only
+          if [ -f tools/onlyguard ]; then cp tools/room.mp4 app/assets/guard/film.data; cat tools/guard.html >> app/assets/guard/index.html; fi # the same for Away mode
           if [ -f tools/onlytwo ]; then
             (
               set -e

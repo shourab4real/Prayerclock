@@ -17,7 +17,8 @@ label{display:block;color:#c98a3f;font-size:15px;margin:12px 0}input[type=text]{
 .go{display:block;width:100%;min-height:52px;margin:10px 0;font:700 18px Mulish,sans-serif;border:0;border-radius:16px;background:#ffb845;color:#1c0d04}.soft{background:#2b170c;color:#ffc65c}.go:disabled{opacity:.4}
 .pick{display:flex;flex-wrap:wrap;gap:8px;padding:12px 0}.pick button{min-height:46px;padding:0 18px;font:700 16px Mulish,sans-serif;color:#c98a3f;background:#2b170c;border:0;border-radius:14px}.pick .on{background:#ffb845;color:#1c0d04}.t{color:#c98a3f;font-size:15px;padding-top:12px}
 #msg{position:fixed;left:18px;right:18px;bottom:calc(env(safe-area-inset-bottom) + 18px);max-width:560px;margin:auto;background:#ffb845;color:#1c0d04;font-weight:700;border-radius:16px;padding:15px 18px;opacity:0;pointer-events:none;transition:opacity .2s}#msg.on{opacity:1}
-.busy{opacity:.55;pointer-events:none}@media(min-width:680px){#main{columns:2;column-gap:20px}.card,.g{break-inside:avoid}#tabs{max-width:480px}}
+.busy{opacity:.55;pointer-events:none}.away h3{font:400 27px Marcellus,serif;margin:14px 0 4px}.away p{color:#c98a3f;margin:0 0 6px;font-size:16px}.away ol{margin:10px 0 4px;padding:0;list-style:none;counter-reset:n}.away li{counter-increment:n;position:relative;padding:10px 0 10px 44px;min-height:50px}.away li:before{content:counter(n);position:absolute;left:0;top:9px;width:30px;height:30px;border-radius:50%;background:#2b170c;color:#ffb845;font-weight:700;text-align:center;line-height:30px}.away a.go{text-align:center;text-decoration:none;line-height:52px}.away .bad{color:#ff9a5c}.lit{display:inline-block;width:12px;height:12px;border-radius:50%;background:#ffb845;margin-right:10px;box-shadow:0 0 14px #ffb845}
+@media(min-width:680px){#main{columns:2;column-gap:20px}.card,.g{break-inside:avoid}#tabs{max-width:480px}}
 </style></head><body><h1>Tablet settings</h1><div id="tabs"><button data-t="1">Tablet 1</button><button data-t="2">Tablet 2</button></div><div id="main"></div><input type="file" id="file" accept="image/*" hidden><div id="msg" role="status"></div>
 <script>
 var D = null, tab = 1, timer = 0, busy = false, typed = {}, DEMO = window.DEMO;
@@ -44,9 +45,30 @@ function row(r) {
   return '<button class="r" data-i="' + r.i + '" data-d="1">' + s + '<b>' + esc(r.v) + '</b></button>';
 }
 function pick(t, k, L) { return '<div class="t">' + t + '</div><div class="pick">' + L.map(function (x) { return '<button data-k="' + k + '" data-v="' + esc(x[0]) + '"' + (x[2] ? ' class="on" aria-pressed="true"' : '') + '>' + esc(x[1]) + '</button>'; }).join('') + '</div>'; }
+/* --- Away mode --- */
+var step = 0, poll = 0, code = '';
+function away(g) {
+  var h = '<div class="g"><h2>Away mode</h2><div class="card away">', bad = g.trouble === 'ask' ? 'Tablet 1 asks if it may use its camera. Go there and tap Allow.' : g.trouble === 'camera' ? 'The camera on Tablet 1 does not start right now. It keeps trying.' : g.said;
+  if (g.linked) {
+    h += '<h3>' + (g.on ? '<span class="lit"></span>On' : 'Off') + '</h3><p>' + (g.on ? (g['in'] > 0 ? 'It starts watching in ' + g['in'] + ' seconds, so you can leave the room.' : 'Watching your room since ' + esc(g.on) + '. The tablet shows only its clock.') : 'Turn it on when you leave. If someone comes in, you get a photo in Telegram right away, then a video.') + '</p>' + (bad ? '<p class="bad">' + esc(bad) + '</p>' : '') + (g.waiting > 0 ? '<p>' + g.waiting + ' waiting to be sent.</p>' : '') +
+      '<button class="go' + (g.on ? ' soft' : '') + '" data-away="' + (g.on ? 'off' : 'on') + '">' + (g.on ? 'I am back. Turn it off' : 'I am leaving. Turn it on') + '</button><button class="go soft" data-away="test">Send me a test photo</button><button class="r" data-away="forget"><span>Telegram<small>' + esc(g.who || '') + ' in @' + esc(g.bot || '') + '</small></span><b>Disconnect</b></button>';
+  } else if (g.link) h += '<h3>One last tap</h3><p>Open your bot in Telegram and tap Start. Then come back here.</p><a class="go" href="' + esc(g.link) + '">Open my bot</a>' + (bad ? '<p class="bad">' + esc(bad) + '</p>' : '') + '<button class="go soft" data-away="forget">Start over</button>';
+  else if (step || g.busy || g.said) h += '<h3>Connect Telegram</h3><p>You do this once.</p><ol><li>Get Telegram and sign in.<br><a class="go soft" href="https://apps.apple.com/app/telegram-messenger/id686449807">Get Telegram</a></li><li>Open BotFather and send it <b>/newbot</b>. Give it any name, then a second name that ends in <b>bot</b>.<br><a class="go soft" href="https://t.me/BotFather">Open BotFather</a></li><li>It answers with a long code. Hold your finger on that code to copy it, and paste it here.<input type="text" id="bot" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="123456789:AB…" value="' + esc(code) + '"></li></ol>' + (bad ? '<p class="bad">' + esc(bad) + '</p>' : '') + '<button class="go" data-away="token"' + (g.busy ? ' disabled' : '') + '>' + (g.busy ? 'Checking…' : 'Connect') + '</button>';
+  else h += '<h3>Not set up yet</h3><p>While you are out, Tablet 1 can watch your room. If someone comes in, you get a photo on this phone right away, then a video. The tablet shows only its clock.</p><button class="go" data-away="setup">Set it up</button>';
+  /* while something is on its way, look again by itself */
+  clearTimeout(poll); if (!DEMO && tab === 1 && (g.busy || g.link || g['in'] > 0 || g.waiting > 0 || g.trouble)) poll = setTimeout(function () { if (!document.hidden && document.activeElement.tagName !== 'INPUT') ask({ do: 'all' }, true); }, 3000);
+  return h + '</div></div>';
+}
+/* the way to the tablet is not locked, so the bot's code is: only the tablet can open it (RSA, PKCS 1) */
+function lock(n, t) { var k = 256, b = [0, 2], m = new TextEncoder().encode(t), r = new Uint8Array(1); while (b.length < k - m.length - 1) { crypto.getRandomValues(r); if (r[0]) b.push(r[0]); } b.push(0); m.forEach(function (x) { b.push(x); }); var x = BigInt('0x' + b.map(function (v) { return ('0' + v.toString(16)).slice(-2); }).join('')), N = BigInt('0x' + n), y = x; for (var i = 0; i < 16; i++) y = y * y % N; return (y * x % N).toString(16); }
+function bot() {
+  code = ($('bot').value || '').trim(); if (!/\d{6,14}:[A-Za-z0-9_-]{30,60}/.test(code)) return say('Paste the whole code from BotFather. It has a : in it.'); if (DEMO) return; $('main').className = 'busy';
+  fetch('ask', { method: 'POST', headers: { 'X-Clock': '1' }, body: '{"do":"key"}' }).then(function (r) { return r.json(); }).then(function (r) { $('main').className = ''; if (!r.key) throw 0; var v = lock(r.key, code); code = ''; if (document.activeElement) document.activeElement.blur(); ask({ do: 'away', k: 'token', v: v }); }).catch(function () { $('main').className = ''; say('I cannot reach Tablet 1. Please try again.'); });
+}
 function draw() {
   [].forEach.call($('tabs').children, function (b) { b.className = +b.dataset.t === tab ? 'on' : ''; }); var d = D && (tab === 1 ? D.one : D.two), h = ''; if (!d) return;
   if (d.off) { $('main').innerHTML = '<div class="card"><p>' + esc(d.off) + '</p><button class="go" data-do="all">Look again</button></div>'; return; }
+  if (tab === 1 && d.guard) h += away(d.guard);
   var a = d.agent, t = typed[tab] || {}, n = t.name === undefined ? a.name : t.name, m = t.me === undefined ? a.me : t.me;
   h += '<div class="g"><h2>Assistant on Tablet ' + tab + '</h2><div class="card"><div class="me"><button id="pic" aria-label="Change the picture"' + (a.pic ? ' style="background-image:url(' + esc(a.pic) + ')"' : '') + '>' + (a.pic ? '' : '<svg viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.500"/></svg>') + '</button><div><h3>' + esc(a.name || 'No name yet') + '</h3><p>' + (a.name ? a.taught ? 'Knows how you say “Wake up ' + esc(a.name) + '”' : 'Has not learned your voice yet' : 'Give it a name below') + '</p></div></div>' +
     '<button class="go soft" data-do="pic">' + (a.pic ? 'Change the picture' : 'Choose a picture') + '</button>' + (a.pic ? '<button class="go soft" data-do="nopic">Remove the picture</button>' : '') +
@@ -57,9 +79,12 @@ function draw() {
   $('main').innerHTML = h;
 }
 $('tabs').onclick = function (e) { var t = +e.target.dataset.t; if (!t) return; tab = t; try { sessionStorage.setItem('tab', t); } catch (x) {} draw(); scrollTo(0, 0); };
-$('main').oninput = function (e) { if (e.target.id) { typed[tab] = typed[tab] || {}; typed[tab][e.target.id] = e.target.value; } };
+$('main').oninput = function (e) { if (e.target.id === 'bot') code = e.target.value; else if (e.target.id) { typed[tab] = typed[tab] || {}; typed[tab][e.target.id] = e.target.value; } };
 $('main').onclick = function (e) {
-  var n = e.target.closest('[data-i],[data-do],[data-k],#pic'); if (!n) return; var s = n.dataset, d = tab === 1 ? D && D.one : D && D.two;
+  var n = e.target.closest('[data-i],[data-do],[data-k],[data-away],#pic'); if (!n) return; var s = n.dataset, d = tab === 1 ? D && D.one : D && D.two;
+  if (s.away === 'setup') { step = 1; return draw(); } if (s.away === 'token') return bot();
+  if (s.away === 'forget') { if (Date.now() - (n._sure || 0) > 5000) { n._sure = Date.now(); return say('Tap again to disconnect Telegram.'); } step = 0; }
+  if (s.away) return ask({ do: 'away', k: s.away }).then(function () { if (s.away === 'test') say('A photo is on its way to Telegram.'); });
   if (n.id === 'pic' || s.do === 'pic') return $('file').click();
   if (s.do === 'all') return ask({ do: 'all' }); if (s.do === 'nopic') return ask({ do: 'agent', tab: tab, pic: '' }); if (s.do === 'teach') return ask({ do: 'teach', tab: tab });
   if (s.do === 'save') { var m = { do: 'agent', tab: tab, name: $('name').value.trim() }; if ($('me')) m.me = $('me').value.trim(); if (document.activeElement) document.activeElement.blur(); delete typed[tab]; return ask(m); }

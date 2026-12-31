@@ -1,0 +1,31 @@
+# Away mode, all the way: set up on the phone page, a video of a room is the front camera, and a pretend Telegram gets what is sent.
+pip install -q cryptography --break-system-packages 2>&1 | tail -1; sudo apt-get -qq install -y ffmpeg > /dev/null 2>&1
+python3 tools/tgram.py 8046 $O > $O/tg.txt 2>&1 &
+K=abcdefghijklmnopqrstuvwx; S6=$(python3 - "$SET" $K <<'P'
+import sys,json,base64
+d=json.loads(base64.b64decode(sys.argv[1]));d['_phone']=sys.argv[2];print(base64.b64encode(json.dumps(d).encode()).decode())
+P
+)
+adb shell pm grant home.prayerclock android.permission.RECORD_AUDIO; adb shell pm grant home.prayerclock android.permission.CAMERA; adb shell am force-stop home.prayerclock; sleep 1
+adb logcat -v epoch PrayerClock:V chromium:I AndroidRuntime:E '*:S' > $O/guard.txt &
+go() { adb shell am start -W -n home.prayerclock/.MainActivity --es set "$S6" --es from http://10.0.2.2:8000/ --es tell http://10.0.2.2:8046; sleep 18; adb forward tcp:47915 tcp:47815; }
+go; U=http://127.0.0.1:47915/$K; post() { curl -s -m 12 -H 'X-Clock: 1' -d "$1" $U/ask; }
+g() { python3 -c "import sys,json;print(json.dumps(json.load(sys.stdin)['one']['guard']))"; }
+note "before $(post '{"do":"all"}' | g)"
+lock() { python3 - "$1" "$2" <<'P'
+import sys
+from cryptography.hazmat.primitives.asymmetric import rsa,padding
+print('%x'%int.from_bytes(rsa.RSAPublicNumbers(65537,int(sys.argv[1],16)).public_key().encrypt(sys.argv[2].encode(),padding.PKCS1v15()),'big'))
+P
+}
+N=$(post '{"do":"key"}' | python3 -c "import sys,json;print(json.load(sys.stdin)['key'])"); note "key ${#N}"
+post "{\"do\":\"away\",\"k\":\"token\",\"v\":\"$(lock $N 999999999:AAH-wrongwrongwrongwrongwrongwrongwr)\"}" > /dev/null; sleep 3; note "wrong code $(post '{"do":"all"}' | g)"
+post "{\"do\":\"away\",\"k\":\"token\",\"v\":\"$(lock $N 123456789:AAH-abcdefghijklmnopqrstuvwxyz_0123)\"}" > /dev/null; sleep 4; A=$(post '{"do":"all"}' | g); note "right code $A"
+curl -s http://127.0.0.1:8046/tap/$(echo "$A" | grep -o 'start=[A-Za-z0-9_-]*' | cut -d= -f2) > /dev/null; sleep 5; note "after Start $(post '{"do":"all"}' | g)"
+post '{"do":"away","k":"test"}' > /dev/null; sleep 14; post '{"do":"away","k":"on"}' > /dev/null; sleep 2; note "on $(post '{"do":"all"}' | g)"; js 'JSON.stringify(Guard.row().slice(0,2))'; shot g-on
+sleep 75; shot g-watching; note "watching $(post '{"do":"all"}' | g)"
+adb shell svc wifi disable; adb shell svc data disable; sleep 40; adb shell svc wifi enable; adb shell svc data enable; sleep 35; adb forward tcp:47915 tcp:47815; note "after no internet $(post '{"do":"all"}' | g)"
+S6=$(python3 -c "import base64;print(base64.b64encode(b'{}').decode())"); adb shell am force-stop home.prayerclock; sleep 2; go; sleep 30; note "after a restart $(post '{"do":"all"}' | g)"
+post '{"do":"away","k":"off"}' > /dev/null; sleep 6; note "off $(post '{"do":"all"}' | g)"; adb shell dumpsys media.camera | grep -i "active camera" | head -3 >> $O/results.txt; note "left in the box: $(adb shell run-as home.prayerclock ls files/guard | tr '\r\n' '  ')"
+cat $O/tg.txt >> $O/results.txt; for f in $O/tg*.mp4; do note "$(basename $f) $(ffprobe -v error -count_frames -select_streams v -show_entries stream=codec_name,width,height,nb_read_frames,duration -of csv=p=0 $f 2>&1)"; ffmpeg -v error -y -ss 4 -i $f -frames:v 1 ${f%.mp4}-frame.png; done
+grep -aE "guard|film|E/|Uncaught|Error" $O/guard.txt | cut -c1-240 | head -30 >> $O/results.txt; note "crashes: $(grep -c 'FATAL EXCEPTION' "$L")"

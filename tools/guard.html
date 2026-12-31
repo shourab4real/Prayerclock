@@ -1,0 +1,7 @@
+<script>
+/* only in the test build: the camera is a video of a finger, over and over */
+navigator.mediaDevices.getUserMedia = async function () {
+  var v = window.film; if (!v) { v = window.film = document.createElement('video'); v.muted = v.loop = true; v.playsInline = true; v.src = URL.createObjectURL(new Blob([await (await fetch('film.data')).arrayBuffer()], { type: 'video/mp4' })); setInterval(function () { console.log('VIDEO at ' + v.currentTime.toFixed(1)); }, 2000); }
+  await v.play(); return v.captureStream();
+};
+</script>
