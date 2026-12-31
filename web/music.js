@@ -184,14 +184,16 @@ var Music = (function () {
   function watch() { var w = hands && now.s !== -9 && (playing() || !still || Date.now() - still < 300000), a = w && on && !asked; if (w === watching && !a) return; watching = w; if (!w) ups[1] = false; if (!w && by_ !== 2) { up = false; $('mring').hidden = true; } if (a) asked = true; send({ do: 'hands', on: w, ask: a }); }
   setInterval(watch, 5000);
   /* Tablet 2 watches for hands as well while there is music here; it is told whether there is, and how loud it is */
-  function two() { var m = { do: 'two', on: now.s !== -9 && (playing() || !still || Date.now() - still < 300000), v: Math.round(lev * 1000) / 1000, up: up && by_ === 2, p: playing() }, s = JSON.stringify(m); if (s === told2 && Date.now() - toldAt < 20000 || PAD.two !== 'here') return; told2 = s; toldAt = Date.now(); send(m); }
+  /* off unless the owner turns it on: it took other things for a finger */
+  var far = false; try { far = localStorage.getItem('handsTwo') === '1'; } catch (e) {}
+  function two() { var m = { do: 'two', on: far && now.s !== -9 && (playing() || !still || Date.now() - still < 300000), v: Math.round(lev * 1000) / 1000, up: up && by_ === 2, p: playing() }, s = JSON.stringify(m); if (s === told2 && Date.now() - toldAt < 20000 || PAD.two !== 'here') return; told2 = s; toldAt = Date.now(); send(m); }
   setInterval(two, 3000);
   function ring(h, ms) { var n = $('mring'); n.innerHTML = h; n.hidden = false; clearTimeout(ringT); if (ms) ringT = setTimeout(function () { n.hidden = true; }, ms); }
   function dial() { var r = 44, c = 2 * Math.PI * r; return '<svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="44"/><circle class="a" cx="50" cy="50" r="44" stroke-dasharray="' + (c * lev).toFixed(1) + ' ' + c.toFixed(1) + '" transform="rotate(-90 50 50)"/></svg><b>' + Math.round(lev * 100) + '</b>'; }
   /* the ring lives only as long as a hand is really seen: without a word from the camera for a moment it goes, whatever got lost */
   setInterval(function () { if (up && Date.now() - beat > (by_ === 2 ? 4000 : 2000)) { ups = {}; up = false; $('mring').hidden = true; two(); } }, 500);
   function hand(m, from) {
-    from = from || 1; if (from !== 2) return;
+    from = from || 1; if (from !== 2 || !far && m.e !== 'hello' && m.e !== 'gone') return;
     if (m.e === 'hold') { if (up && by_ === from) beat = Date.now(); return; }
     if (from === 2) { if (m.e === 'hello') { told2 = ''; return two(); } if (m.e === 'gone') { ups[2] = false; if (up && by_ === 2) { up = false; $('mring').hidden = true; } return; } }
     if (m.e === 'no') { handsNo = /NotAllowed/.test(m.why) ? 'Camera not allowed' : 'No camera'; return; } if (m.e === 'on') { handsNo = ''; return; }
@@ -249,5 +251,5 @@ var Music = (function () {
   }
   return { start: function (e) { env = e; paint(); }, open: function () { show(true); }, close: function () { if (side) { side = ''; send({ do: 'quiet' }); return paint(); } if (setup && any()) { setup = false; send({ do: 'door', on: false }); return paint(); } show(false); }, hand: hand, volume: function (x) { if (!dragging && Date.now() - loudAt > 1500) { level(x); lev = goal = x; two(); if (!$('mring').hidden && $('mring').querySelector('b')) ring(dial(), up ? 60000 : 2500); } }, read: read, signed: signed, sent: sent, switched: function () { if (on) power(); }, noSound: function (k) { goal = 0; paint(); env.say(k ? 'The sound system is on, but it did not connect. Tap the speaker button and pick it.' : 'Tap the speaker button and pick your sound system once. After that it connects by itself.'); }, state: state, songs: songs, now: now_, bars: bars, speakers: speakers, speakerNo: function (n) { no_ = n; paint(); },
     place: function () { place.was = ''; place(); }, width: function () { return docked ? 216 : 0; }, stay: function () { return on && (playing() || B.classList.contains('mset')); }, showing: function () { return on; }, dark: function () { if (on) { side = ''; show(false); } }, any: any, names: function () { return S.lists.map(function (x) { return x.n; }); }, meant: meant, act: act,
-    row: function () { return ['Music from YouTube', S.ended ? 'Log in again' : S.in ? S.lists.length + ' playlists' : any() ? S.lists.length + ' playlists' : 'Open', function () { env.shut(); show(true); }]; }, rowBass: function () { return noBass ? [['Bass bars', 'This tablet does not share its sound', function () {}]] : []; } };
+    row: function () { return ['Music from YouTube', S.ended ? 'Log in again' : S.in ? S.lists.length + ' playlists' : any() ? S.lists.length + ' playlists' : 'Open', function () { env.shut(); show(true); }]; }, rowBass: function () { return [['Hand controls from Tablet 2', far ? 'On' : 'Off', function () { far = !far; try { localStorage.setItem('handsTwo', far ? '1' : '0'); } catch (e) {} if (!far) { ups = {}; up = false; clearInterval(gliding); gliding = 0; $('mring').hidden = true; } told2 = ''; two(); }]].concat(noBass ? [['Bass bars', 'This tablet does not share its sound', function () {}]] : []); } };
 })();
