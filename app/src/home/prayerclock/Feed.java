@@ -55,7 +55,7 @@ final class Feed implements Runnable {
   }
   private void enough() {
     Box b = box;
-    box = null; full = false; restUntil = now() + REST; ours = now() + OURS; fresh = true;
+    box = null; full = false; restUntil = now() + REST; fresh = true;
     if (b != null) b.stop();
     synchronized (lock) { recent.clear(); }
   }
@@ -118,7 +118,7 @@ final class Feed implements Runnable {
     synchronized (diary) { tries++; until = clock(); if (told.isEmpty()) tries = 1; }
     if (told.add(n)) wrote(n); else note = n;
   }
-  void wrote(String n) {
+  private void wrote(String n) {
     note = n;
     synchronized (diary) {
       if (n.equals(lastNote)) return;
@@ -139,12 +139,7 @@ final class Feed implements Runnable {
   private boolean fresh, wasRunning;
   private long oldVideo = -60_000; // the last piece of video that was no motion
   /** Our own watching keeps the camera sending for a while, in several short pieces: those are not motion either. */
-  private boolean old() { return fresh || eye != null && (now() < ours || now() - oldVideo < 12_000); }
-  /** The box keeps a clip of our own watching and sends it some 10 or 20 seconds later. Taken for motion, it opened the camera again and again.
-   *  So the first clip in the minute after watching is ours; the one after that is motion again, since we did not watch in between. */
-  static long OURS = 60_000;
-  private volatile long ours;
-  private void mine() { if (now() < ours) { ours = 0; oldVideo = now(); wrote("a clip of our own watching, not motion"); } }
+  private boolean old() { return fresh || eye != null && now() - oldVideo < 12_000; }
   private int bytes;
   private Look end;
   private double wait;
@@ -325,7 +320,7 @@ final class Feed implements Runnable {
         late();
         if (full || t < restUntil) { end = look; wait = .2; break; } // the real thing is on
         /* show the camera with the first piece of video; the picture itself follows */
-        if (r.packets != pieces) { flowed = t; pieces = r.packets; if (lastFrame == 0 && !coming && !always) { if (old()) { mine(); if (!fresh) oldVideo = t; } else { coming = true; say(Look.moving); } } }
+        if (r.packets != pieces) { flowed = t; pieces = r.packets; if (lastFrame == 0 && !coming && !always && !old()) { coming = true; say(Look.moving); } }
         if (over[0] || t - tick < 1000) continue;
         tick = t; ticks++;
         if (!r.playing) { if (t - began > 12000) { wrote("it stopped answering after " + r.said); return; } continue; }
@@ -380,7 +375,7 @@ final class Feed implements Runnable {
     lastFrame = lastEver = now();
     seen = System.currentTimeMillis();
     /* video that was already running at the first connection is not taken for motion */
-    if (firstFrame == 0) { firstFrame = lastFrame; wasRunning = old(); mine(); fresh = false; }
+    if (firstFrame == 0) { firstFrame = lastFrame; wasRunning = old(); fresh = false; }
     if (wasRunning) oldVideo = lastFrame;
     if (!f.key) bytes += f.bytes();
     synchronized (lock) {
