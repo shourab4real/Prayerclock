@@ -4,7 +4,7 @@ self.document = { createElement: function (k) { if (k === 'canvas') return new O
   body: { appendChild: function (x) { x.go && setTimeout(function () { x.go(); }, 0); } }, addEventListener: function () {}, removeEventListener: function () {}, getElementById: function () { return null; }, querySelector: function () { return null; } };
 importScripts('hands.js', 'know.js', 'lesson.js', 'signs.js');
 var W = 1280, H = 720, S = 720, C = 288, crop = new OffscreenCanvas(288, 288), g = crop.getContext('2d', { alpha: false });
-var net = null, pts = null, home = null, lesson = null, spots = [], tile = 0, at = null, lost = 0, bored = 0, light = 90, known = null, stir = 1, n = 0, m = 0, stats = { looks: 0, ms: 0, found: 0 };
+var net = null, pts = null, home = null, lesson = null, tile = 0, at = null, lost = 0, bored = 0, light = 90, known = null, stir = 1, n = 0, m = 0, stats = { looks: 0, ms: 0, found: 0 };
 function say(o) { postMessage({ say: o }); }
 var signs = Signs(say);
 /* The finder can work on the graphics chip or on the processor. Which one is quicker differs from tablet to tablet, and some graphics chips give nonsense: both are timed once, the quicker one stays. */
@@ -19,19 +19,23 @@ async function ready() {
 }
 /* where something has just moved: a hand that goes up always does. One of these watches the whole picture; another only the owner's place, much finer */
 function Heat(A, B, eager) {
-  var c = new OffscreenCanvas(A, B), s = c.getContext('2d', { alpha: false, willReadFrequently: true }), N = A * B, heat = new Float32Array(N), been = new Float32Array(N), back = null, box = [0, 0, 1, 1]; s.imageSmoothingQuality = 'medium';
+  var c = new OffscreenCanvas(A, B), s = c.getContext('2d', { alpha: false, willReadFrequently: true }), N = A * B, heat = new Float32Array(N), been = new Float32Array(N), stay = new Float32Array(N), when = 0, tries = {}, back = null, box = [0, 0, 1, 1]; s.imageSmoothingQuality = 'medium';
   return {
-    clear: function () { back = null; heat.fill(0); been.fill(0); },
-    /* nothing was found there: the other places get their turn first */
-    vain: function (o) { var X = (o.x - box[0]) / box[2] * A | 0, Y = (o.y - box[1]) / box[3] * B | 0; for (var y = Math.max(0, Y - 6); y < Math.min(B, Y + 7); y++) for (var x = Math.max(0, X - 6); x < Math.min(A, X + 7); x++) been[y * A + x] += 1; },
+    clear: function () { back = null; heat.fill(0); been.fill(0); stay.fill(0); tries = {}; },
+    /* the place that is worth the next look. Each look there makes the others more likely, and every new look at a place takes another zoom */
+    pick: function (zooms) {
+      var o = this.warm(1)[0]; if (!o) return null; var X = (o.x - box[0]) / box[2] * A | 0, Y = (o.y - box[1]) / box[3] * B | 0, key = (X / 5 | 0) + '.' + (Y / 5 | 0), z = zooms[(tries[key] = (tries[key] || 0) + 1) % zooms.length];
+      var rx = Math.max(4, z / box[2] * A * .45 | 0), ry = Math.max(4, z / box[3] * B * .45 | 0); for (var y = Math.max(0, Y - ry); y <= Math.min(B - 1, Y + ry); y++) for (var x = Math.max(0, X - rx); x <= Math.min(A - 1, X + rx); x++) been[y * A + x] += 1; return { x: o.x, y: o.y, w: z };
+    },
     see: function (src, x, y, w, h) {
       box = [x, y, w, h]; s.drawImage(src, x, y, w, h, 0, 0, A, B); var p = s.getImageData(0, 0, A, B).data, sum = 0, i, g = new Float32Array(N); for (i = 0; i < N; i++) { g[i] = p[4 * i] * .3 + p[4 * i + 1] * .6 + p[4 * i + 2] * .1; sum += g[i]; }
-      if (back) { var k = sum / (back.sum || 1), dark = Math.max(1, Math.min(3, 90 * N / (sum || 1))), low = eager ? 5 : 9; for (i = 0; i < N; i++) { var m = Math.abs(g[i] - back.y[i] * k) * dark; been[i] *= .985; heat[i] = heat[i] * .955 + (m > low ? Math.min(40, m) : 0) * .3; back.y[i] += (g[i] - back.y[i]) * .25; } back.sum = back.sum * .75 + sum * .25; } else back = { y: g, sum: sum };
+      var now = performance.now(), keep = Math.exp(-Math.min(1000, now - when) / 1600), cool = Math.exp(-Math.min(1000, now - when) / 4000); when = now;
+      if (back) { var k = sum / (back.sum || 1), dark = Math.max(1, Math.min(3, 90 * N / (sum || 1))), low = eager ? 5 : 9; for (i = 0; i < N; i++) { var m = Math.abs(g[i] - back.y[i] * k) * dark; been[i] *= cool; stay[i] = stay[i] * keep + (m > low ? 1 - keep : 0); heat[i] = heat[i] * .955 + (m > low ? Math.min(40, m) : 0) * .3; back.y[i] += (g[i] - back.y[i]) * .25; } back.sum = back.sum * .75 + sum * .25; } else back = { y: g, sum: sum };
       return sum / N;
     },
     /* the warmest places, apart from each other */
     warm: function (k, wide) {
-      var h = heat.slice(), L = [], x, y, r = wide || 5; for (var j = 0; j < k; j++) { var b = 0, w = -1; for (y = 1; y < B - 1; y++) for (x = 1; x < A - 1; x++) { var i = y * A + x, v = h[i] + .5 * (h[i - 1] + h[i + 1] + h[i - A] + h[i + A]); if (v < 6) continue; v /= 1 + 4 * been[i]; if (v > b) { b = v; w = i; } } if (w < 0) break;
+      var h = heat.slice(), L = [], x, y, r = wide || 5; for (var j = 0; j < k; j++) { var b = 0, w = -1; for (y = 1; y < B - 1; y++) for (x = 1; x < A - 1; x++) { var i = y * A + x, v = h[i] + .5 * (h[i - 1] + h[i + 1] + h[i - A] + h[i + A]); if (v < 6) continue; if (eager) v *= .03 + stay[i] * stay[i]; v /= 1 + .7 * been[i]; /* a finger that circles stays where it is, somebody who walks by does not */ if (v > b) { b = v; w = i; } } if (w < 0) break;
         var X = w % A, Y = w / A | 0; L.push({ x: box[0] + (X + .5) * box[2] / A, y: box[1] + (Y + .5) * box[3] / B }); for (y = Math.max(0, Y - r); y <= Math.min(B - 1, Y + r); y++) for (x = Math.max(0, X - r); x <= Math.min(A - 1, X + r); x++) h[y * A + x] = 0; } return L;
     }
   };
@@ -72,9 +76,9 @@ async function look(src, t) {
     /* looks where something moves, wide enough to take in a hand that is not in the middle of it; also where a hand was last, and now and then everywhere, for one that is held still */
     at = null; var k = S / 720, o = null, i = m++, L, q, c2;
     /* being taught, it does not know yet where the owner is: every place where something moves gets its turn, near and far */
-    if (lesson) { if (!spots.length) spots = fine.warm(8, 6); stir = 1; q = spots[0]; if (q && i % 9 < 8) { z = { x: q.x, y: q.y, w: [85, 140, 230, 380][q.n = q.n || 0] * k }; if (++q.n > 3) { fine.vain(q); spots.shift(); } } else z = piece({ x: 0, y: 0, w: W, h: H }, [260, 420][(i / 40 | 0) % 2] * k); }
+    if (lesson) { stir = 1; z = i % 6 < 5 && fine.pick([85 * k, 140 * k, 230 * k, 60 * k]) || piece({ x: 0, y: 0, w: W, h: H }, [260, 420][(i / 40 | 0) % 2] * k); }
     /* first of all the owner's own place: where it moves there, and piece by piece */
-    else if (here && i % 4 !== 3) { L = bed.warm(2, 8); stir = L.length || stir; q = L[(i / 4 | 0) % 2] || L[0]; z = q && i % 4 < 2 ? { x: q.x, y: q.y - here.z * .08, w: here.z * (i % 4 ? 1.4 : 1) } : piece(here, here.z); }
+    else if (here && i % 4 !== 3) { q = i % 4 < 2 && bed.pick([here.z * 1.4, here.z]); stir = q ? 1 : stir; z = q || piece(here, here.z); }
     else {
     if (here) i = i / 4 | 0; L = room.warm(2); stir = L.length; q = L[0]; c2 = L[1] || q; i %= 6; var A = [q && [q, 520], c2 && [c2, 520], known && t - known.t < 60000 && [known, 520], q && [q, 860], c2 && [c2, 300], null]; o = A[i];
     if (!o) { var e = (m / 2 | 0) % 3; o = [{ x: W * [.5, .25, .75][e], y: H * .5 }, 760]; }
