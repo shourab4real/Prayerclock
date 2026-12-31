@@ -34,7 +34,8 @@ final class Phone {
     try {
       ServerSocket s = new ServerSocket();
       s.setReuseAddress(true);
-      s.bind(new InetSocketAddress(PORT));
+      /* a door that was just closed takes a moment to let go */
+      for (int i = 0; ; i++) try { s.bind(new InetSocketAddress(PORT)); break; } catch (BindException e) { if (i > 9) throw e; Thread.sleep(80); }
       open = s;
       Thread t = new Thread(() -> { while (!s.isClosed()) try { Socket c = s.accept(); try { many.execute(() -> guest(c)); } catch (RuntimeException e) { c.close(); } } catch (Exception e) { return; } }, "phone-door");
       t.setDaemon(true);

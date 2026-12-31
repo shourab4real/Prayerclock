@@ -6,7 +6,7 @@ import sys,json,base64
 d=json.loads(base64.b64decode(sys.argv[1]));d['_phone']=sys.argv[2];d['_link']=sys.argv[3];d['agent']=json.dumps({'name':'Noor','me':'Sho','on':False,'as':[],'voice':''});print(base64.b64encode(json.dumps(d).encode()).decode())
 P
 )
-adb shell am start -W -n home.prayerclock/.MainActivity --es set "$S6" --es from http://10.0.2.2:8000/; sleep 18; adb forward tcp:47915 tcp:47815; U=http://127.0.0.1:47915/$K
+adb shell am force-stop home.prayerclock; sleep 1; adb shell am start -W -n home.prayerclock/.MainActivity --es set "$S6" --es from http://10.0.2.2:8000/; sleep 18; adb forward tcp:47915 tcp:47815; U=http://127.0.0.1:47915/$K
 post() { curl -s -m 12 -H 'X-Clock: 1' -d "$1" $U/ask; }
 note "page $(curl -s -m 9 -o /tmp/p.html -w '%{http_code} %{size_download} %{content_type}' $U/) same $(cmp /tmp/p.html web/phone.html && echo yes)"
 note "icon $(curl -s -m 9 -o /dev/null -w '%{http_code} %{size_download}' $U/phone-icon.png) font $(curl -s -m 9 -o /dev/null -w '%{http_code} %{size_download}' $U/mulish-700.woff2)"
@@ -20,7 +20,7 @@ print(json.dumps({'do':'agent','tab':1,'pic':'data:image/jpeg;base64,'+base64.b6
 P
 note "picture $(curl -s -m 12 -H 'X-Clock: 1' --data-binary @/tmp/pic.json $U/ask | grep -o '"said":"[^"]*"')"
 note "pin refused $(post '{"do":"tap","tab":1,"i":1,"a":"Pin the clock, so nothing else opens","d":1}' | grep -o '"said":"[^"]*"')"
-js 'PAD.send({act:"phone",do:"code"});1' 4; shot ph-code; js 'document.querySelectorAll("#phonecode button")[1].click();document.querySelectorAll("#phonecode button")[1].click();1' 4; note "after a new code $(curl -s -m 9 -o /dev/null -w '%{http_code}' $U/)"
+js 'PAD.send({act:"phone",do:"code"});1' 4; shot ph-code; js 'document.querySelectorAll("#phonecode button")[1].click();document.querySelectorAll("#phonecode button")[1].click();1' 4; K2=$(adb exec-out run-as home.prayerclock ls files | tr "\r\n" "  "); note "after a new code $(curl -s -m 9 -o /dev/null -w '%{http_code}' $U/)"
 # Tablet 2, asked by a pretend Tablet 1
 T2=home.prayerclock.two; adb shell am force-stop home.prayerclock; adb install -r out-debug/PrayerClock-Tablet2.apk; python3 tools/peer.py one 47812 phone > $O/ph2.txt 2>&1 &
 sleep 1; S7=$(python3 -c "
