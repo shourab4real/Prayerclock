@@ -81,7 +81,9 @@ jobs:
           echo no | avdmanager create avd -n tab -k "$I" -d "Nexus 10"
           C=$ANDROID_AVD_HOME/tab.avd/config.ini
           printf 'hw.ramSize=4096\nhw.keyboard=yes\nhw.lcd.width=1920\nhw.lcd.height=1200\nhw.lcd.density=240\nhw.camera.front=emulated\nhw.camera.back=emulated\n' >> "$C"
-          emulator -avd tab -no-window -no-audio -no-boot-anim -no-snapshot -gpu swangle_indirect > out-test/emulator.txt 2>&1 &
+          M=swangle_indirect
+          if [ -f tools/onlyhand ]; then sudo apt-get -qq install -y xvfb libgl1-mesa-dri libglx-mesa0 libegl1 mesa-utils > /dev/null; Xvfb :9 -screen 0 1920x1200x24 +extension GLX > /dev/null 2>&1 & export DISPLAY=:9; sleep 2; glxinfo -B > out-test/gl.txt 2>&1; M=host; fi # finding a hand needs real OpenGL
+          emulator -avd tab -no-window -no-audio -no-boot-anim -no-snapshot -gpu $M > out-test/emulator.txt 2>&1 &
           timeout 500 adb wait-for-device shell 'while [ -z "$(getprop sys.boot_completed)" ]; do sleep 2; done'
           sleep 15
           T=tools/test.sh; [ -f tools/onlytwo ] && T=tablet2/test.sh

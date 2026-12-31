@@ -58,6 +58,7 @@ async function look(src, t) {
   g.fillStyle = '#000'; g.fillRect(0, 0, C, C); g.imageSmoothingQuality = 'medium'; g.filter = light < 70 ? 'brightness(' + Math.min(3, 90 / Math.max(light, 8)).toFixed(1) + ')' : 'none'; /* a dark room */
   g.drawImage(src, z.x - z.w / 2, z.y - z.w / 2, z.w, z.w, 0, 0, C, C); g.filter = 'none';
   var a = performance.now(); await net.send({ image: crop }); if (!pts && at && lost < 3) await net.send({ image: crop }); /* it lets go first and searches the second time */ stats.looks++; stats.ms += performance.now() - a;
+  if (pts && Math.hypot(pts[0].x - pts[9].x, pts[0].y - pts[9].y) < .02) pts = null; // no hand is that small in the zoom: the graphics gave nonsense
   if (!pts) { lost++; if (lost > 40) bored = 0; signs.see(t, null); return; }
   stats.found++; lost = 0;
   /* as the owner sees it: left and right swapped, in the picture's short side */
