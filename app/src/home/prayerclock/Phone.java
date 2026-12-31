@@ -77,7 +77,7 @@ final class Phone {
       if (p.length != 3 || !MessageDigest.isEqual(p[1].getBytes(StandardCharsets.UTF_8), key.getBytes(StandardCharsets.UTF_8))) { reply(x, 404, "text/html; charset=utf-8", "<meta name=viewport content='width=device-width'><body style='background:#000;color:#ffb845;font:20px sans-serif;padding:30px'>Scan the code in Settings on Tablet 1 again.".getBytes(StandardCharsets.UTF_8)); return; }
       if (first[0].equals("GET")) {
         String f = p[2].isEmpty() ? "phone.html" : p[2];
-        String type = f.endsWith(".html") ? "text/html; charset=utf-8" : f.endsWith(".woff2") ? "font/woff2" : f.endsWith(".png") ? "image/png" : null;
+        String type = f.equals("phone.html") ? "text/html; charset=utf-8" : f.endsWith(".woff2") ? "font/woff2" : f.equals("phone-icon.png") ? "image/png" : null;
         byte[] b = type == null || !f.matches("[a-z0-9-]+\\.[a-z0-9]+") ? null : home.file(f);
         if (b == null) reply(x, 404, "text/plain", new byte[0]); else reply(x, 200, type, b);
         return;
