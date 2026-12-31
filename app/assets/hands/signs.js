@@ -48,8 +48,8 @@ function Signs(tell) {
     if (spread() > size * .3) stir = t;
     if (f > SURE.finger - .2 * L) [[SURE.one, 0], [SURE.two, 0], [SURE.one, 1], [SURE.two, 1]].some(function (c) {
       var P = way.filter(function (o) { return t - o.t <= c[0]; }); if (P.length < (L ? 6 : 7)) return false; if (c[1]) P = P.map(function (o) { return { t: o.t, x: o.u, y: o.v }; });
-      r = turning(P, SURE.turns - L * SURE.lturns); if (!r) return false;
-      return ok = r.fit > Math.max(SURE.low, SURE.a - SURE.k * Math.max(0, r.turns - .8)) - L * SURE.less && r.round > SURE.round - L * SURE.lround && r.size > size * (c[1] ? .15 : .1) * (L ? .7 : 1) && r.end < 1;
+      r = turning(P, L ? SURE.turns - SURE.lturns : c[0] === SURE.two ? 1.15 : SURE.turns); /* an arm that gets tired drifts in a slow bow: slow ones have to go around more than once */ if (!r) return false;
+      return ok = r.fit > Math.max(SURE.low, SURE.a - SURE.k * Math.max(0, r.turns - .8)) - L * SURE.less && r.round > SURE.round - L * SURE.lround && r.size > size * (c[1] ? .2 : .14) * (L ? .7 : 1) && r.end < 1;
     });
     if (typeof SEE === 'function') SEE(t, r, size, finger(), n);
     if (!ok) { good = 0; return; }
@@ -66,7 +66,7 @@ function Signs(tell) {
 function turning(P, turns) {
   var n = P.length, t0 = (P[0].t + P[n - 1].t) / 2, T = P.map(function (p) { return (p.t - t0) / 1000; }), span = T[n - 1] - T[0], gap = 0, best = null, i; if (span < .35) return null;
   for (i = 1; i < n; i++) gap += T[i] - T[i - 1]; gap /= n - 1;
-  var base = solve(P, T, 0), lo = turns * 2 * Math.PI / span, hi = Math.min(15, 2.6 / gap); if (lo < 2) lo = 2;
+  var base = solve(P, T, 0), lo = turns * 2 * Math.PI / span, hi = Math.min(15, 2.6 / gap); if (lo < 2.3) lo = 2.3;
   for (var w = lo; w <= hi; w *= 1.07) { var r = solve(P, T, w); if (r && (!best || r.err < best.err)) { best = r; best.w = w; } }
   if (!best) return null; var D = best.x[2] * best.y[3] - best.x[3] * best.y[2], E = best.x[2] * best.x[2] + best.x[3] * best.x[3] + best.y[2] * best.y[2] + best.y[3] * best.y[3];
   best.fit = 1 - best.err / Math.max(1, 2 * n - 9) / (base.err / (2 * n - 4) || 1e-9); best.round = 2 * Math.abs(D) / (E || 1e-9); best.turns = best.w * span / 2 / Math.PI; best.dir = D > 0 ? 1 : -1; best.size = Math.sqrt(E / 2);
