@@ -25,7 +25,7 @@ jobs:
           echo "$KEY" | tr -d ' \n\r' | base64 -d > "$RUNNER_TEMP/k.p12"
           # Tablet 1 and Tablet 2 each count only their own changes, so changing one never changes the other
           WEB_VERSION=$((115 + $(git rev-list --count a50df05318923f0a35bf03e1d68dcfd8683218fe..HEAD -- web app tools/build.sh))) tools/build.sh out "$RUNNER_TEMP/k.p12"
-          APP_VERSION=17 WEB_VERSION=33 tablet2/build.sh out "$RUNNER_TEMP/k.p12" # held: Tablet 2 stays as it is; take these two away to update it
+          tablet2/build.sh out "$RUNNER_TEMP/k.p12"
           V=v$(git rev-list --count HEAD)
           gh release create "$V" out/* --title "PrayerClock $V" --notes "$(git log -1 --format=%s)" --latest
   test:
