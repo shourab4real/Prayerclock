@@ -5,7 +5,7 @@ self.document = { createElement: function (k) { if (k === 'canvas') return new O
   body: { appendChild: function (x) { x.go && setTimeout(function () { x.go(); }, 0); } }, addEventListener: function () {}, removeEventListener: function () {}, getElementById: function () { return null; }, querySelector: function () { return null; } };
 importScripts('pose.js');
 var A = 64, B = 36, C = 256, c = new OffscreenCanvas(C, C), g = c.getContext('2d', { alpha: false }), s = new OffscreenCanvas(A, B).getContext('2d', { alpha: false, willReadFrequently: true });
-var net = null, pts = null, back = null, heat = new Float32Array(A * B), light = 90, turn = 0, last = null, seen = [];
+var net = null, pts = null, back = null, heat = new Float32Array(A * B), light = 90, turn = 0, last = null, seen = [], held = false;
 s.imageSmoothingQuality = 'medium';
 async function ready() {
   if (net) return; net = new Pose({ locateFile: function (f) { return f; } }); net.onResults(function (r) { pts = r.poseLandmarks || null; });
@@ -26,8 +26,9 @@ function where() {
 }
 /* a person within this square of the picture: where, or null */
 async function person(p, W, H, z) {
-  g.filter = 'none'; g.fillStyle = '#000'; g.fillRect(0, 0, C, C); g.filter = light < 70 ? 'brightness(' + Math.min(3, 90 / Math.max(light, 8)).toFixed(1) + ')' : 'none'; g.drawImage(p, z.x - z.w / 2, z.y - z.w / 2, z.w, z.w, 0, 0, C, C); g.filter = 'none';
-  net.reset(); pts = null; await net.send({ image: c }); if (!pts) return null; var q = pts, v = function (i) { return q[i].visibility; };
+  g.filter = 'none'; g.fillStyle = '#000'; g.fillRect(0, 0, C, C); if (held) { held = false; await net.send({ image: c }); } /* a black picture makes it forget the last body, so that each look is a new one */
+  g.filter = light < 70 ? 'brightness(' + Math.min(3, 90 / Math.max(light, 8)).toFixed(1) + ')' : 'none'; g.drawImage(p, z.x - z.w / 2, z.y - z.w / 2, z.w, z.w, 0, 0, C, C); g.filter = 'none';
+  pts = null; await net.send({ image: c }); if (!pts) return null; held = true; var q = pts, v = function (i) { return q[i].visibility; };
   var l = q[11], r = q[12], n = q[0], a = q[23], b = q[24], wide = Math.hypot(l.x - r.x, l.y - r.y), tall = Math.hypot((a.x + b.x - l.x - r.x) / 2, (a.y + b.y - l.y - r.y) / 2);
   /* something small and low that runs by, like a cat, looks like a body without width or arms */
   if (wide < tall * .22 && Math.max(v(13), v(14)) < .9) return null;

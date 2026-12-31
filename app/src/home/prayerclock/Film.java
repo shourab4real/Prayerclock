@@ -29,6 +29,9 @@ final class Film extends Thread {
       f.setInteger(MediaFormat.KEY_COLOR_FORMAT, MediaCodecInfo.CodecCapabilities.COLOR_FormatYUV420Flexible);
       f.setInteger(MediaFormat.KEY_BIT_RATE, 2_000_000);
       f.setInteger(MediaFormat.KEY_FRAME_RATE, 10);
+      f.setInteger(MediaFormat.KEY_COLOR_STANDARD, MediaFormat.COLOR_STANDARD_BT601_NTSC);
+      f.setInteger(MediaFormat.KEY_COLOR_RANGE, MediaFormat.COLOR_RANGE_LIMITED);
+      f.setInteger(MediaFormat.KEY_COLOR_TRANSFER, MediaFormat.COLOR_TRANSFER_SDR_VIDEO);
       f.setInteger(MediaFormat.KEY_I_FRAME_INTERVAL, 2);
       c = MediaCodec.createEncoderByType("video/avc");
       c.configure(f, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE);
