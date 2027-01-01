@@ -1,11 +1,7 @@
 <!doctype html><meta charset=utf-8><title>probe</title><body style="font:14px monospace;white-space:pre-wrap;word-break:break-all"><script>
 function log(t){document.body.append(t+'\n')}
-var R=()=>Array.from(crypto.getRandomValues(new Uint8Array(16))).map(x=>x.toString(16).padStart(2,'0')).join('');
-function peer(n,id,h){var w=new WebSocket('wss://0.peerjs.com/peerjs?key=peerjs&id='+id+'&token='+R().slice(0,12)+'&version=1.5.4');w.onmessage=e=>{log(n+' got '+e.data.slice(0,80)+' ('+e.data.length+')');h(JSON.parse(e.data),w)};w.onclose=e=>log(n+' closed '+e.code+' '+e.reason);return w}
-function test(n,send){var B=R();peer(n+'.B',B,(m,w)=>{if(m.type=='OPEN')peer(n+'.A',R(),(m,w)=>{if(m.type=='OPEN')send(w,B)})})}
-test('heartbeat',(w,B)=>w.send('{"type":"HEARTBEAT"}'));
-test('small',(w,B)=>w.send(JSON.stringify({type:'OFFER',dst:B,payload:{d:'hi'}})));
-test('3k',(w,B)=>w.send(JSON.stringify({type:'OFFER',dst:B,payload:{d:'x'.repeat(3000)}})));
-var e=new WebSocket('wss://ws.postman-echo.com/raw');e.onopen=()=>e.send('hello');e.onmessage=m=>log('echo '+m.data);e.onclose=m=>log('echo closed '+m.code);
-setTimeout(()=>log('done'),7000);
+var W=WebSocket;window.WebSocket=function(u){var w=new W(u),s=w.send.bind(w);w.send=d=>{log('> '+d.slice(0,260)+' ('+d.length+')');s(d)};w.addEventListener('message',e=>log('< '+e.data.slice(0,100)+' ('+e.data.length+')'));w.addEventListener('close',e=>log('closed '+e.code+' '+e.reason));return w};Object.assign(window.WebSocket,{OPEN:1,CONNECTING:0,CLOSING:2,CLOSED:3});
+</script><script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.5/dist/peerjs.min.js"></script><script>
+var a=new Peer(),b;a.on('error',e=>log('a error '+e.type+' '+e));a.on('open',i=>{b=new Peer();b.on('error',e=>log('b error '+e.type+' '+e));b.on('open',()=>{var c=b.connect(i);c.on('open',()=>log('data open'))})});
+setTimeout(()=>log('done'),9000);
 </script>
