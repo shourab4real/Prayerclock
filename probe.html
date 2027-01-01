@@ -1,11 +1,11 @@
-<!doctype html><meta charset=utf-8><title>probe</title><body style="font:14px monospace;white-space:pre-wrap;word-break:break-all"><canvas id=c width=320 height=180></canvas>
-<script>
+<!doctype html><meta charset=utf-8><title>probe</title><body style="font:14px monospace;white-space:pre-wrap;word-break:break-all"><script>
 function log(t){document.body.append(t+'\n')}
-var R=()=>'pc'+Array.from(crypto.getRandomValues(new Uint8Array(16))).map(x=>x.toString(16).padStart(2,'0')).join(''),A=R(),B=R(),t0=performance.now(),T=()=>Math.round(performance.now()-t0)+'ms ';
-function peer(id,h){var w=new WebSocket('wss://0.peerjs.com/peerjs?key=peerjs&id='+id+'&token='+R().slice(0,12)+'&version=1.5.4');w.onmessage=e=>h(JSON.parse(e.data),w);w.onerror=()=>log('error '+id.slice(0,6));w.onclose=e=>log('closed '+e.code);return w}
-var turn=[{urls:['turn:eu-0.turn.peerjs.com:3478','turn:us-0.turn.peerjs.com:3478'],username:'peerjs',credential:'peerjsp'}];
-async function ice(n,cfg){var p=new RTCPeerConnection(cfg),s=new Set();p.createDataChannel('x');p.onicecandidate=e=>{if(e.candidate&&e.candidate.type)s.add(e.candidate.type+'/'+e.candidate.protocol+(/:.*:/.test(e.candidate.address||'')?'/v6':''))};p.onicecandidateerror=e=>log(n+' err '+e.errorCode+' '+e.errorText+' '+e.url);await p.setLocalDescription(await p.createOffer());await new Promise(r=>setTimeout(r,5000));log(n+': '+[...s].join(' ')+' '+p.iceGatheringState);p.close()}
-var b=peer(B,(m,w)=>{log(T()+'B got '+JSON.stringify(m).slice(0,90)+' '+(m.payload?JSON.stringify(m.payload).length:''));if(m.type=='OPEN')a=peer(A,(m,w)=>{log(T()+'A got '+JSON.stringify(m).slice(0,90));if(m.type=='OPEN')w.send(JSON.stringify({type:'OFFER',dst:B,payload:{d:'x'.repeat(9000)}}))});if(m.type=='OFFER')w.send(JSON.stringify({type:'ANSWER',dst:m.src,payload:{d:'yes'}}))});
-ice('stun',{iceServers:[{urls:['stun:stun.cloudflare.com:3478','stun:stun.l.google.com:19302']}]});ice('turn',{iceServers:turn,iceTransportPolicy:'relay'});
-(async()=>{var c=document.getElementById('c'),g=c.getContext('2d');setInterval(()=>{g.fillStyle='hsl('+performance.now()/10%360+',80%,50%)';g.fillRect(0,0,320,180)},60);var o={iceServers:turn,iceTransportPolicy:'relay'},p=new RTCPeerConnection(o),q=new RTCPeerConnection(o),v=document.createElement('video');v.muted=v.autoplay=true;document.body.append(v);p.onicecandidate=e=>e.candidate&&q.addIceCandidate(e.candidate);q.onicecandidate=e=>e.candidate&&p.addIceCandidate(e.candidate);q.ontrack=e=>{v.srcObject=e.streams[0]};q.onconnectionstatechange=()=>log(T()+'relayed video '+q.connectionState);var s=c.captureStream(15);p.addTrack(s.getTracks()[0],s);await p.setLocalDescription(await p.createOffer());await q.setRemoteDescription(p.localDescription);await q.setLocalDescription(await q.createAnswer());await p.setRemoteDescription(q.localDescription);setTimeout(()=>log('frames '+v.getVideoPlaybackQuality().totalVideoFrames),12000)})()
+var R=()=>Array.from(crypto.getRandomValues(new Uint8Array(16))).map(x=>x.toString(16).padStart(2,'0')).join('');
+function peer(n,id,h){var w=new WebSocket('wss://0.peerjs.com/peerjs?key=peerjs&id='+id+'&token='+R().slice(0,12)+'&version=1.5.4');w.onmessage=e=>{log(n+' got '+e.data.slice(0,80)+' ('+e.data.length+')');h(JSON.parse(e.data),w)};w.onclose=e=>log(n+' closed '+e.code+' '+e.reason);return w}
+function test(n,send){var B=R();peer(n+'.B',B,(m,w)=>{if(m.type=='OPEN')peer(n+'.A',R(),(m,w)=>{if(m.type=='OPEN')send(w,B)})})}
+test('heartbeat',(w,B)=>w.send('{"type":"HEARTBEAT"}'));
+test('small',(w,B)=>w.send(JSON.stringify({type:'OFFER',dst:B,payload:{d:'hi'}})));
+test('3k',(w,B)=>w.send(JSON.stringify({type:'OFFER',dst:B,payload:{d:'x'.repeat(3000)}})));
+var e=new WebSocket('wss://ws.postman-echo.com/raw');e.onopen=()=>e.send('hello');e.onmessage=m=>log('echo '+m.data);e.onclose=m=>log('echo closed '+m.code);
+setTimeout(()=>log('done'),7000);
 </script>
