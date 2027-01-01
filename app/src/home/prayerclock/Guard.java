@@ -17,7 +17,7 @@ import org.json.JSONObject;
 /** Away mode: while the owner is out, the front camera looks after the room. Someone who comes in is photographed at once and filmed, and both go to the owner's Telegram (Tell.java).
     The looking is done by a page inside the app (assets/guard) that has no way to the internet. The clock itself shows nothing of it. */
 final class Guard {
-  interface Home { void state(String json); boolean allowed(); void ask(); boolean front(); }
+  interface Home { void state(String json); boolean allowed(); void ask(); boolean front(); void update(); }
   private static final String HOST = "guard.prayerclock.invalid";
   static long LEAVE = 60_000; // to get out of the room
   static long WAIT = 180_000, LONG = 1_800_000; // a live link waits this long for the phone; watching ends after this long
@@ -70,6 +70,7 @@ final class Guard {
 
   private void asked(String what) {
     if (what.equals("stop")) { boolean was = live != null || pics > 0; hush("Live view has ended."); tell.say(was ? "Live view is off." : "Nothing is being watched right now.", null, null); return; }
+    if (what.equals("update")) { home.update(); return; }
     if (!home.allowed()) { tell.say("Tablet 1 has not allowed its camera yet. At home, open Tablet 1’s page on your phone, tap “Send me a test photo”, then tap Allow on the tablet.", null, null); return; }
     if (!home.front()) { tell.say("PrayerClock is not open on Tablet 1 right now, so the camera cannot be used.", null, null); return; }
     if (what.equals("photo")) { test(); return; }

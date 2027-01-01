@@ -126,6 +126,7 @@ public class MainActivity extends Activity {
       public boolean allowed() { return checkSelfPermission(android.Manifest.permission.CAMERA) == android.content.pm.PackageManager.PERMISSION_GRANTED; }
       public void ask() { requestPermissions(new String[] {android.Manifest.permission.CAMERA}, 9); }
       public boolean front() { return front; }
+      public void update() { MainActivity.this.update(true, true); }
     });
     hands = new Hands(this, root, j -> run("window.Music&&Music.hand(" + j + ")"));
     reader = new Reader(this, root, (id, list, in, all) -> {
@@ -303,7 +304,7 @@ public class MainActivity extends Activity {
 
   private void handle(String act, JSONObject m) throws Exception {
     switch (act) {
-      case "ready": { ready = true; guard.state(); voice.liveKey(store.hidden("brain")); pushCameras(); tellBattery(); int v = running; work.execute(() -> updater.worked(v)); if (goOn) { goOn = false; ui.postDelayed(() -> { if (ringing == null) tile.go(true); }, 1500); } break; }
+      case "ready": { ready = true; guard.state(); tellVersion(); voice.liveKey(store.hidden("brain")); pushCameras(); tellBattery(); int v = running; work.execute(() -> updater.worked(v)); if (goOn) { goOn = false; ui.postDelayed(() -> { if (ringing == null) tile.go(true); }, 1500); } break; }
       case "broken": if (!ready) wrong(m.optString("msg")); break;
       case "youtube":
         tube(true);
@@ -1033,17 +1034,34 @@ public class MainActivity extends Activity {
     @Override public void run() { if (!front) return; long now = System.currentTimeMillis(); if (now - checked > gap) update(false); if (book != null && now - touched > 45 * 60_000L) book(false); ui.postDelayed(this, Math.min(gap, 30_000)); }
   };
 
-  private void update(boolean told) {
-    if (checking) { if (told) say("Already looking for one."); return; }
+  private void update(boolean told) { update(told, false); }
+  private String versionNow() { return updater.appVersion + "." + running; }
+  /** To the owner's Telegram, where he asked. */
+  private void write(String t) { guard.tell.say(t, null, null); }
+  /** Says so in his Telegram when another version runs than last time. */
+  private void tellVersion() {
+    SharedPreferences p = getSharedPreferences("updates", 0);
+    String v = versionNow();
+    if (!guard.tell.linked() || v.equals(p.getString("toldVersion", ""))) return;
+    p.edit().putString("toldVersion", v).apply();
+    guard.tell.news("Tablet 1 is now on version " + v + ".", true);
+  }
+  private void update(boolean told, boolean far) {
+    if (checking) { if (far) write("Tablet 1 is on version " + versionNow() + ". It is already looking for an update."); else if (told) say("Already looking for one."); return; }
+    if (far) write("Tablet 1 is on version " + versionNow() + ". Looking for an update…");
     checking = true;
     checked = System.currentTimeMillis();
-    if (told) say("Looking for an update. This can take a minute.");
+    if (told && !far) say("Looking for an update. This can take a minute.");
     new Thread(() -> {
       String r = updater.check(told);
       ui.post(() -> {
         checking = false;
         if (told) run("window.PAD&&PAD.looked&&PAD.looked()");
-        if (r.equals("web")) swap(told);
+        if (far) {
+          if (r.equals("web")) { write("Installing the new version. You get a message here when it is done."); swap(true); }
+          else write(r.isEmpty() ? "That is the newest version." : r.equals("app") ? "Installing the new version. The clock closes and opens again, and you get a message here when it is done." : r.equals("waiting") ? "Android is installing it right now." : r.equals("allow") ? "Android has not allowed PrayerClock to install updates yet. That takes one tap on Tablet 1: Settings, then Update." : r);
+        }
+        else if (r.equals("web")) swap(told);
         else if (r.equals("allow")) allow();
         else if (told) say(r.isEmpty() ? "The clock is up to date." : r.equals("app") ? "Installing the update. The clock will close and open again." : r.equals("waiting") ? "Android is still installing it. Give it a minute." : r);
       });
@@ -1090,11 +1108,12 @@ public class MainActivity extends Activity {
       if (i.getIntExtra(PackageInstaller.EXTRA_STATUS, 0) == PackageInstaller.STATUS_PENDING_USER_ACTION) {
         Intent ask = i.getParcelableExtra(Intent.EXTRA_INTENT);
         if (ask != null && !pinned()) startActivity(ask); else updater.over();
+        guard.tell.news("An update is waiting, but Android wants a tap on Tablet 1 for this one: Settings, then Update.", true);
       } else {
         String m = i.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE);
         updater.over();
         android.util.Log.w("PrayerClock", "install " + m);
-        if (i.getIntExtra(PackageInstaller.EXTRA_STATUS, 0) != PackageInstaller.STATUS_SUCCESS) say("Android did not install the update: " + m);
+        if (i.getIntExtra(PackageInstaller.EXTRA_STATUS, 0) != PackageInstaller.STATUS_SUCCESS) { say("Android did not install the update: " + m); guard.tell.news("Android did not install the update on Tablet 1: " + m, true); }
       }
     } else if (Intent.ACTION_MAIN.equals(i.getAction()) && i.hasCategory(Intent.CATEGORY_HOME)) { garage(false); tube(false); book(false); center.close(); run("window.Nav&&Nav.home()"); }
   }
