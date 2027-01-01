@@ -1,26 +1,20 @@
-"""A pretend ntfy for the tests: keeps notes per topic and streams them; also serves the live page."""
-import http.server,json,sys,time,threading,os
-T={};L=threading.Condition()
-class H(http.server.BaseHTTPRequestHandler):
-    def log_message(s,*a):pass
-    def do_POST(s):
-        b=s.rfile.read(int(s.headers['Content-Length'])).decode();t=s.path.split('?')[0].strip('/')
-        with L:m={'id':'%d'%time.time_ns(),'time':int(time.time()),'event':'message','topic':t,'message':b};T.setdefault(t,[]).append(m);L.notify_all()
-        print(time.strftime('%X'),t[:8],len(b),flush=True);assert len(b)<=4096
-        r=json.dumps(m).encode();s.send_response(200);s.send_header('Access-Control-Allow-Origin','*');s.send_header('Content-Length',str(len(r)));s.end_headers();s.wfile.write(r)
-    def do_GET(s):
-        p=s.path.split('?')[0].strip('/').split('/')
-        if len(p)<2:
-            b=open(os.path.dirname(os.path.abspath(__file__))+'/../live/index.html','rb').read();s.send_response(200);s.send_header('Content-Type','text/html');s.send_header('Content-Length',str(len(b)));s.end_headers();s.wfile.write(b);return
-        sse=p[1]=='sse';s.send_response(200);s.send_header('Access-Control-Allow-Origin','*');s.send_header('Content-Type','text/event-stream' if sse else 'application/x-ndjson');s.end_headers();n=0
-        try:
-            s.wfile.write(b'event: open\ndata: {"event":"open"}\n\n' if sse else b'{"event":"open"}\n');s.wfile.flush()
-            while 1:
-                with L:
-                    if len(T.get(p[0],[]))<=n:L.wait(5)
-                    new=T.get(p[0],[])[n:];n+=len(new)
-                for m in new:s.wfile.write((('data: %s\n\n' if sse else '%s\n')%json.dumps(m)).encode())
-                if not new:s.wfile.write(b'event: keepalive\ndata: {"event":"keepalive"}\n\n' if sse else b'{"event":"keepalive"}\n')
-                s.wfile.flush()
-        except OSError:pass
-http.server.ThreadingHTTPServer(('0.0.0.0',int(sys.argv[1])),H).serve_forever()
+"""A pretend PeerJS service for the tests, with the real one's strict rule about what a note may hold; also serves the live page."""
+import asyncio,json,sys,os
+from aiohttp import web,WSMsgType
+P={};F={'OFFER':{'sdp','type','connectionId','metadata'},'ANSWER':{'sdp','type','connectionId'},'CANDIDATE':{'candidate','type','connectionId'}}
+async def ws(r):
+    w=web.WebSocketResponse();await w.prepare(r);i=r.query['id'];assert r.query['key']=='peerjs' and r.query['token'];P[i]=w;print('open',i[:6],flush=True);await w.send_str('{"type":"OPEN"}')
+    async for m in w:
+        if m.type!=WSMsgType.TEXT:break
+        o=json.loads(m.data);t=o['type']
+        if t=='HEARTBEAT':continue
+        if t not in F or set(o['payload'])-F[t] or t!='CANDIDATE' and not o['payload']['sdp']['sdp'].startswith('v=0'):print('REFUSED',t,flush=True);await w.close(code=1008);break
+        print(i[:6],t,len(m.data),flush=True);d=P.get(o['dst'])
+        if d is None or d.closed:
+            if t=='OFFER':await asyncio.sleep(2);await w.send_str(json.dumps({'type':'EXPIRE','src':o['dst'],'dst':i}))
+            continue
+        o['src']=i;await d.send_str(json.dumps(o))
+    if P.get(i) is w:P.pop(i)
+    print('gone',i[:6],flush=True);return w
+async def page(r):return web.FileResponse(os.path.dirname(os.path.abspath(__file__))+'/../live/index.html')
+a=web.Application();a.add_routes([web.get('/',page),web.get('/peerjs',ws)]);web.run_app(a,port=int(sys.argv[1]),print=None)

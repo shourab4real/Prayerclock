@@ -159,7 +159,7 @@ public class MainActivity extends Activity {
       String mus = getIntent().getStringExtra("music");
       if (mus != null) { Music.AUTH = Music.API = Music.OEMBED = mus; Tile.SCRIPT = mus + "/iframe_api"; Reader.BASE = mus; SIGN = mus + "/signin"; }
       if (getIntent().getStringExtra("tell") != null) { Tell.API = getIntent().getStringExtra("tell"); Guard.LEAVE = 8_000; Guard.WAIT = 40_000; }
-      if (getIntent().getStringExtra("mail") != null) { Live.BOX = getIntent().getStringExtra("mail"); Guard.near = true; }
+      if (getIntent().getStringExtra("mail") != null) { Live.SERVICE = getIntent().getStringExtra("mail"); Guard.near = true; }
       if (getIntent().getStringExtra("brain") != null) Brain.from = getIntent().getStringExtra("brain");
       if (getIntent().getStringExtra("live") != null) Talk.from = getIntent().getStringExtra("live");
       if (set == null) return;

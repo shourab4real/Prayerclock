@@ -12,7 +12,7 @@ async function start() {
     var s = stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: 'user', width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 15, max: 30 } } });
     if (!on) { s.getTracks().forEach(function (t) { t.stop(); }); return; }
     video = document.createElement('video'); video.muted = true; video.playsInline = true; video.srcObject = s; await video.play(); if (!on) return stop();
-    size(); if (!helper) help(); helper.postMessage({ clear: 1 }); ring = []; fine = performance.now(); if (rtc) rtc.getSenders().forEach(function (x) { x.replaceTrack(s.getVideoTracks()[0]).catch(function () {}); }); say({ e: 'on', w: W, h: H }); step();
+    size(); if (!helper) help(); helper.postMessage({ clear: 1 }); ring = []; fine = performance.now(); if (rtc && proved) rtc.getSenders().forEach(function (x) { x.replaceTrack(s.getVideoTracks()[0]).catch(function () {}); }); say({ e: 'on', w: W, h: H }); step();
   } catch (e) { on = false; say({ e: 'no', why: String(e && e.name || e) }); }
 }
 function size() { var k = Math.min(1, 1280 / Math.max(video.videoWidth, video.videoHeight)); W = Math.round(video.videoWidth * k / 16) * 16; H = Math.round(video.videoHeight * k / 16) * 16; can.width = W; can.height = H; g = can.getContext('2d', { alpha: false }); }
@@ -48,24 +48,51 @@ function test() { trial = true; }
 /* without this, the camera is only on to be watched live, and nobody is looked for */
 function guard(y) { if (guards === y) return; guards = y; ring = []; seen = told = -1e9; count = 0; if (!y && clip) end(); if (helper) helper.postMessage({ clear: 1 }); }
 function still() { if (on && video) photo(.75, shown()).then(function (p) { say({ e: 'still', pic: p }); }); }
-/* the owner's phone wants to see the room live */
-function leave() { if (rtc) { rtc.onconnectionstatechange = null; rtc.close(); rtc = wire = null; } }
+/* The owner's phone wants to see the room live. PeerJS, a free service made for this, only brings the two together; the picture goes straight to the phone, and only after both have proved with the link's secret that nobody stands between them. */
+var ICE = [{ urls: 'stun:stun.l.google.com:19302' }, { urls: 'stun:stun.cloudflare.com:3478' }, { urls: ['turn:eu-0.turn.peerjs.com:3478', 'turn:us-0.turn.peerjs.com:3478'], username: 'peerjs', credential: 'peerjsp' }];
+var ws = null, beat = 0, secret = null, me = '', token = '', broker = '', near = false, proved = false, conn = '', phone = '', wait = [], turnNo = 0;
+function hex(b) { return Array.from(new Uint8Array(b)).map(function (x) { return ('0' + x.toString(16)).slice(-2); }).join(''); }
+async function sign(t) { return hex(await crypto.subtle.sign('HMAC', secret, new TextEncoder().encode(t))); }
+function print(d) { return (/a=fingerprint:(\S+ \S+)/.exec(d.sdp) || [])[1]; }
+function leave() { proved = false; wait = []; if (rtc) { rtc.onconnectionstatechange = rtc.onicecandidate = null; rtc.close(); rtc = wire = null; } }
+async function invite(key, at, test) {
+  shut(); var no = turnNo; near = test; broker = at; secret = await crypto.subtle.importKey('raw', Uint8Array.from(key.match(/../g), function (x) { return parseInt(x, 16); }), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  me = (await sign('tablet')).slice(0, 32); token = hex(crypto.getRandomValues(new Uint8Array(6))); if (no === turnNo) dial();
+}
+function dial() {
+  var w = ws = new WebSocket(broker + '?key=peerjs&id=' + me + '&token=' + token + '&version=1.5.5');
+  w.onmessage = function (e) { if (w !== ws) return; var m; try { m = JSON.parse(e.data); } catch (x) { return; } if (m.type === 'OPEN') say({ e: 'open' }); else asked(m).catch(function (x) { say({ e: 'bad', why: 'live ' + x }); }); };
+  w.onclose = function (e) { if (w !== ws) return; say({ e: 'bad', why: 'service ' + e.code }); setTimeout(function () { if (w === ws) dial(); }, 2000); };
+  clearInterval(beat); beat = setInterval(function () { if (ws && ws.readyState === 1) ws.send('{"type":"HEARTBEAT"}'); }, 5000);
+}
+/* the word is still sent before the line is cut */
+function shut(why) { turnNo++; var p = rtc; if (why && wire && wire.readyState === 'open') { try { wire.send(JSON.stringify({ over: why })); } catch (e) {} if (p) p.onconnectionstatechange = null; rtc = wire = null; proved = false; setTimeout(function () { p.close(); }, 700); } else leave(); clearInterval(beat); var w = ws; ws = null; if (w) w.close(); }
+function post(type, load) { if (ws && ws.readyState === 1) ws.send(JSON.stringify({ type: type, payload: load, dst: phone })); }
+async function asked(m) {
+  var l = m.payload; if (!l) return;
+  if (m.type === 'CANDIDATE' && rtc && m.src === phone && l.connectionId === conn) { if (rtc.remoteDescription) rtc.addIceCandidate(l.candidate).catch(function () {}); else wait.push(l.candidate); return; }
+  if (m.type !== 'OFFER' || l.type !== 'media') return;
+  leave(); phone = m.src; conn = l.connectionId; say({ e: 'asked' });
+  var p = rtc = new RTCPeerConnection({ iceServers: near ? [] : ICE });
+  p.onconnectionstatechange = function () { if (p === rtc && p.connectionState !== 'connected') say({ e: 'line', is: p.connectionState }); };
+  p.onicecandidate = function (e) { if (p === rtc && e.candidate && e.candidate.candidate) post('CANDIDATE', { candidate: e.candidate, type: 'media', connectionId: conn }); };
+  p.ondatachannel = function (e) {
+    var c = e.channel; async function hello() { c.send(JSON.stringify({ proof: await sign('tablet|' + print(p.remoteDescription) + '|' + print(p.localDescription)) })); } if (c.readyState === 'open') hello(); else c.onopen = hello;
+    c.onmessage = async function (e) {
+      if (p !== rtc) return; var m = JSON.parse(e.data); if (m.bye) { leave(); say({ e: 'line', is: 'closed' }); return; }
+      if (!m.proof || proved) return; if (m.proof !== await sign('phone|' + print(p.remoteDescription) + '|' + print(p.localDescription))) { leave(); say({ e: 'bad', why: 'a stranger' }); return; }
+      for (var i = 0; i < 80 && !(stream && video); i++) await new Promise(function (r) { setTimeout(r, 200); });
+      if (p !== rtc || !stream) return; proved = true; wire = c; var s = p.getSenders()[0]; await s.replaceTrack(stream.getVideoTracks()[0]); say({ e: 'line', is: 'connected' });
+      var q = s.getParameters(); if (q.encodings && q.encodings[0]) { q.encodings[0].maxBitrate = 2000000; s.setParameters(q).catch(function () {}); }
+    };
+  };
+  await p.setRemoteDescription({ type: 'offer', sdp: sharp(l.sdp.sdp) }); p.getTransceivers()[0].direction = 'sendonly'; var a = await p.createAnswer(); await p.setLocalDescription(a); if (p !== rtc) return;
+  post('ANSWER', { sdp: { type: 'answer', sdp: a.sdp }, type: 'media', connectionId: conn }); wait.splice(0).forEach(function (c) { p.addIceCandidate(c).catch(function () {}); });
+}
 /* begins clear, not blurred */
 function sharp(d) { return d.replace(/a=rtpmap:(\d+) (VP8|VP9|H264)\/90000\r\n/g, function (l, n) { return new RegExp('a=fmtp:' + n + ' ').test(d) ? l : l + 'a=fmtp:' + n + ' x-google-start-bitrate=1200\r\n'; }).replace(/(a=fmtp:\d+ (?:level-asymmetry|profile-id|profile-level|packetization)[^\r]*)/g, '$1;x-google-start-bitrate=1200'); }
-async function view(id, sdp, none) {
-  leave(); var p = rtc = new RTCPeerConnection({ iceServers: none ? [] : [{ urls: ['stun:stun.cloudflare.com:3478', 'stun:stun.l.google.com:19302'] }] });
-  p.onconnectionstatechange = function () { if (p === rtc) say({ e: 'line', is: p.connectionState }); };
-  p.ondatachannel = function (e) { wire = e.channel; wire.onmessage = function (m) { if (m.data === 'bye' && p === rtc) { leave(); say({ e: 'line', is: 'closed' }); } }; };
-  try {
-    for (var i = 0; i < 80 && !(stream && video); i++) await new Promise(function (r) { setTimeout(r, 200); });
-    await p.setRemoteDescription({ type: 'offer', sdp: sharp(sdp) }); var s = p.addTrack(stream.getVideoTracks()[0], stream); await p.setLocalDescription(await p.createAnswer());
-    if (p.iceGatheringState !== 'complete') await new Promise(function (r) { setTimeout(r, 3000); p.onicegatheringstatechange = function () { if (p.iceGatheringState === 'complete') r(); }; });
-    if (p !== rtc) return; say({ e: 'answer', id: id, sdp: p.localDescription.sdp });
-    var q = s.getParameters(); if (q.encodings && q.encodings[0]) { q.encodings[0].maxBitrate = 2000000; s.setParameters(q).catch(function () {}); }
-  } catch (e) { if (p === rtc) { leave(); say({ e: 'bad', why: 'live ' + e }); } }
-}
 /* the phone makes a dark room lighter by itself */
-setInterval(function () { if (!wire || wire.readyState !== 'open' || !on || !video) return; try { var c = document.createElement('canvas'); c.width = 32; c.height = 18; var x = c.getContext('2d'); x.drawImage(video, 0, 0, 32, 18); var d = x.getImageData(0, 0, 32, 18).data, n = 0; for (var i = 0; i < d.length; i += 4) n += d[i] * .3 + d[i + 1] * .59 + d[i + 2] * .11; wire.send(String(Math.max(1, Math.round(n / 576)))); } catch (e) {} }, 2000);
+setInterval(function () { if (!wire || wire.readyState !== 'open' || !on || !video) return; try { var c = document.createElement('canvas'); c.width = 32; c.height = 18; var x = c.getContext('2d'); x.drawImage(video, 0, 0, 32, 18); var d = x.getImageData(0, 0, 32, 18).data, n = 0; for (var i = 0; i < d.length; i += 4) n += d[i] * .3 + d[i + 1] * .59 + d[i + 2] * .11; wire.send(JSON.stringify({ light: Math.max(1, Math.round(n / 576)) })); } catch (e) {} }, 2000);
 /* the camera sometimes stands still: start over */
 setInterval(function () { if (on && performance.now() - fine > 8000) { fine = performance.now(); say({ e: 'again' }); stop(); start(); } }, 2000);
 </script>
