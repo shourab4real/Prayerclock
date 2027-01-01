@@ -124,28 +124,33 @@ final class Tell {
 
   /** Hears what the owner taps in his chat. Everybody else is ignored without a word, and so is what was asked while the tablet was off. */
   private void ears(int me) {
-    long from = 0;
+    long from = 0, good = 0; // when Telegram last answered
     while (!over && asking.get() == me) try {
       String t; long chat;
       synchronized (this) { t = s.optString("token"); chat = s.optLong("chat"); }
       if (chat == 0) return;
-      JSONObject r = call(t, "getUpdates", new JSONObject().put("timeout", 50).put("offset", from).put("allowed_updates", new JSONArray().put("message")), 65_000);
+      JSONObject r = call(t, "getUpdates", new JSONObject().put("timeout", 25).put("offset", from).put("allowed_updates", new JSONArray().put("message")), 35_000);
       JSONArray l = r.optJSONArray("result");
-      if (l == null) { Thread.sleep(r.optInt("error_code") == 401 ? 60_000 : 4000); continue; }
-      boolean late = false; String what = "";
-      for (int i = 0; i < l.length(); i++) {
+      if (l == null) { android.util.Log.w("PrayerClock", "telegram " + r.optInt("error_code")); Thread.sleep(r.optInt("error_code") == 401 ? 60_000 : 4000); continue; }
+      if (asking.get() != me) return;
+      long now = System.currentTimeMillis(), since = good;
+      good = now;
+      boolean late = false; LinkedHashSet<String> all = new LinkedHashSet<>();
+      for (int i = 0; i < l.length(); i++) try {
         JSONObject u = l.getJSONObject(i), m = u.optJSONObject("message");
         from = Math.max(from, u.optLong("update_id") + 1);
         if (m == null || m.getJSONObject("chat").optLong("id") != chat || !m.getJSONObject("chat").optString("type").equals("private")) continue;
         String w = m.optString("text").toLowerCase(Locale.ROOT).replaceAll("[^a-z ]", "").trim();
         String a = w.equals("watch live") || w.equals("live") ? "live" : w.equals("photo now") || w.equals("photo") ? "photo" : w.equals("away on") || w.equals("away off") ? w : w.equals("update") ? "update" : w.equals("stop") ? "stop" : "?";
-        if (System.currentTimeMillis() / 1000 - m.optLong("date") > 120) { if (!a.equals("?")) late = true; } else what = a;
-      }
-      if (asking.get() != me) return;
-      if (what.equals("?")) put("keys", null, "Tap “Watch live” to see your room, “Photo now” for one photo, “Away on” or “Away off”, or “Update” for the newest version.", true);
-      else if (!what.isEmpty()) asked.asked(what);
-      else if (late) put("keys", null, "Tablet 1 was not online when you asked. It is now, so tap again.", false);
-    } catch (InterruptedException e) { return; } catch (Exception e) { try { Thread.sleep(4000); } catch (InterruptedException x) { return; } }
+        if (now / 1000 - m.optLong("date") > 120) { if (!a.equals("?")) late = true; continue; }
+        /* tapped more than once: each thing is done once, and of Away on and off the last one counts */
+        if (a.startsWith("away")) { all.remove("away on"); all.remove("away off"); }
+        all.remove(a); all.add(a);
+      } catch (JSONException e) { /* not for us */ }
+      if (all.size() > 1) all.remove("?");
+      for (String a : all) if (a.equals("?")) put("keys", null, "Tap “Watch live” to see your room, “Photo now” for one photo, “Away on” or “Away off”, or “Update” for the newest version.", true); else asked.asked(a);
+      if (late && all.isEmpty()) put("keys", null, since > 0 ? "Tablet 1 had no internet or was asleep since " + new java.text.SimpleDateFormat("h:mm a", Locale.US).format(new Date(since)) + ", so it did not hear you. It does now: tap again." : "PrayerClock was not running on Tablet 1 when you asked. It is now, so tap again.", false);
+    } catch (InterruptedException e) { return; } catch (Throwable e) { android.util.Log.w("PrayerClock", "telegram " + e); try { Thread.sleep(3000); } catch (InterruptedException x) { return; } }
   }
   private static JSONObject keys() throws JSONException { return new JSONObject().put("keyboard", new JSONArray().put(new JSONArray().put(new JSONObject().put("text", "Watch live")).put(new JSONObject().put("text", "Photo now"))).put(new JSONArray().put(new JSONObject().put("text", "Away on")).put(new JSONObject().put("text", "Away off"))).put(new JSONArray().put(new JSONObject().put("text", "Update")))).put("resize_keyboard", true).put("is_persistent", true); }
   /** An answer that must be there now, not after a video that is still on its way. */
@@ -153,13 +158,16 @@ final class Tell {
     String t; long chat;
     synchronized (this) { t = s.optString("token"); chat = s.optLong("chat"); }
     if (chat == 0) return;
-    new Thread(() -> { for (int n = 0; n < 3; n++) try {
+    new Thread(() -> { for (int n = 0; n < 10; n++) try {
       JSONObject m = new JSONObject().put("chat_id", chat).put("text", text).put("link_preview_options", new JSONObject().put("is_disabled", true));
       m.put("reply_markup", url == null ? keys() : new JSONObject().put("inline_keyboard", new JSONArray().put(new JSONArray().put(new JSONObject().put("text", button).put("url", url)))));
       if (url != null) m.put("protect_content", true); // the link cannot be passed on by mistake
-      call(t, "sendMessage", m, 15_000);
-      return;
-    } catch (Exception e) { try { Thread.sleep(1500); } catch (InterruptedException x) { return; } } }).start();
+      JSONObject r = call(t, "sendMessage", m, 15_000);
+      if (r.optBoolean("ok")) return;
+      android.util.Log.w("PrayerClock", "telegram said " + r.optInt("error_code") + " " + r.optString("description"));
+      if (r.optInt("error_code") == 400) { m.remove("protect_content"); m.remove("link_preview_options"); if (url != null) m.remove("reply_markup"); call(t, "sendMessage", m.put("text", url == null ? text : text + "\n" + url), 15_000); return; }
+      Thread.sleep(3000);
+    } catch (Exception e) { try { Thread.sleep(2000); } catch (InterruptedException x) { return; } } }).start();
   }
   private volatile long shown; // the message whose picture changes
   /** When live video cannot get through: one message in the chat whose picture changes every few seconds. */

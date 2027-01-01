@@ -122,11 +122,12 @@ public class MainActivity extends Activity {
     cameras.setOnClickListener(v -> center.close());
     root.addView(cameras, full());
     guard = new Guard(this, root, new Tell.Safe() { public String get() { return store.hidden("away"); } public void put(String v) { store.put("_away", v); } }, new Tell.Safe() { public String get() { return store.hidden("tell"); } public void put(String v) { store.put("_tell", v); } }, new Guard.Home() {
-      public void state(String j) { run("window.Guard&&Guard.push(" + j + ")"); }
+      public void state(String j) { run("window.Guard&&Guard.push(" + j + ")"); if (guard != null && (front || !guard.tell.linked())) Stay.keep(MainActivity.this, guard.tell.linked()); }
       public boolean allowed() { return checkSelfPermission(android.Manifest.permission.CAMERA) == android.content.pm.PackageManager.PERMISSION_GRANTED; }
       public void ask() { requestPermissions(new String[] {android.Manifest.permission.CAMERA}, 9); }
       public boolean front() { return front; }
       public void update() { MainActivity.this.update(true, true); }
+      public void wake() { MainActivity.this.wake(); }
     });
     hands = new Hands(this, root, j -> run("window.Music&&Music.hand(" + j + ")"));
     reader = new Reader(this, root, (id, list, in, all) -> {
@@ -1034,6 +1035,11 @@ public class MainActivity extends Activity {
     @Override public void run() { if (!front) return; long now = System.currentTimeMillis(); if (now - checked > gap) update(false); if (book != null && now - touched > 45 * 60_000L) book(false); ui.postDelayed(this, Math.min(gap, 30_000)); }
   };
 
+  /** The owner wants to see the room, but the screen is dark or something else is in front. */
+  @SuppressWarnings("deprecation") private void wake() {
+    try { getSystemService(android.os.PowerManager.class).newWakeLock(android.os.PowerManager.SCREEN_BRIGHT_WAKE_LOCK | android.os.PowerManager.ACQUIRE_CAUSES_WAKEUP, "PrayerClock:wake").acquire(8000); } catch (Exception e) { android.util.Log.w("PrayerClock", "wake", e); }
+    try { getApplicationContext().startActivity(new Intent(this, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); } catch (Exception e) { android.util.Log.w("PrayerClock", "wake", e); }
+  }
   private void update(boolean told) { update(told, false); }
   private String versionNow() { return updater.appVersion + "." + running; }
   /** To the owner's Telegram, where he asked. */
