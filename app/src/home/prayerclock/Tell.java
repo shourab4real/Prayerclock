@@ -12,9 +12,9 @@ import javax.crypto.Cipher;
 import org.json.*;
 
 /** Tells the owner's phone, through a Telegram bot of his own. Pictures and videos wait in a private folder of this app until they are sent, also without internet, and are then gone from here.
-    Only the one chat that was opened with the secret link hears anything, and only that chat can ask for something: to see the room live, one photo, or to look for an update. */
+    Only the one chat that was opened with the secret link hears anything, and only that chat can ask for something: to see the room live, one photo, to turn Away mode on or off, or to look for an update. */
 final class Tell {
-  interface Asked { void asked(String what); } // live, photo, update or stop
+  interface Asked { void asked(String what); } // live, photo, away on, away off, update or stop
   interface Safe { String get(); void put(String v); }
   static String API = "https://api.telegram.org";
   static long MOST = 400_000_000;
@@ -138,16 +138,16 @@ final class Tell {
         from = Math.max(from, u.optLong("update_id") + 1);
         if (m == null || m.getJSONObject("chat").optLong("id") != chat || !m.getJSONObject("chat").optString("type").equals("private")) continue;
         String w = m.optString("text").toLowerCase(Locale.ROOT).replaceAll("[^a-z ]", "").trim();
-        String a = w.equals("watch live") || w.equals("live") ? "live" : w.equals("photo now") || w.equals("photo") ? "photo" : w.equals("update") ? "update" : w.equals("stop") ? "stop" : "?";
+        String a = w.equals("watch live") || w.equals("live") ? "live" : w.equals("photo now") || w.equals("photo") ? "photo" : w.equals("away on") || w.equals("away off") ? w : w.equals("update") ? "update" : w.equals("stop") ? "stop" : "?";
         if (System.currentTimeMillis() / 1000 - m.optLong("date") > 120) { if (!a.equals("?")) late = true; } else what = a;
       }
       if (asking.get() != me) return;
-      if (what.equals("?")) put("keys", null, "Tap “Watch live” to see your room, “Photo now” for one photo, or “Update” for the newest version.", true);
+      if (what.equals("?")) put("keys", null, "Tap “Watch live” to see your room, “Photo now” for one photo, “Away on” or “Away off”, or “Update” for the newest version.", true);
       else if (!what.isEmpty()) asked.asked(what);
       else if (late) put("keys", null, "Tablet 1 was not online when you asked. It is now, so tap again.", false);
     } catch (InterruptedException e) { return; } catch (Exception e) { try { Thread.sleep(4000); } catch (InterruptedException x) { return; } }
   }
-  private static JSONObject keys() throws JSONException { return new JSONObject().put("keyboard", new JSONArray().put(new JSONArray().put(new JSONObject().put("text", "Watch live")).put(new JSONObject().put("text", "Photo now"))).put(new JSONArray().put(new JSONObject().put("text", "Update")))).put("resize_keyboard", true).put("is_persistent", true); }
+  private static JSONObject keys() throws JSONException { return new JSONObject().put("keyboard", new JSONArray().put(new JSONArray().put(new JSONObject().put("text", "Watch live")).put(new JSONObject().put("text", "Photo now"))).put(new JSONArray().put(new JSONObject().put("text", "Away on")).put(new JSONObject().put("text", "Away off"))).put(new JSONArray().put(new JSONObject().put("text", "Update")))).put("resize_keyboard", true).put("is_persistent", true); }
   /** An answer that must be there now, not after a video that is still on its way. */
   void say(String text, String button, String url) {
     String t; long chat;

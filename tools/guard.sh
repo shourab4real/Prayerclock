@@ -42,12 +42,14 @@ adb shell svc wifi disable; adb shell svc data disable; sleep 40; adb shell svc 
 S6=$(python3 -c "import base64;print(base64.b64encode(b'{}').decode())"); adb shell am force-stop home.prayerclock; sleep 2; go; sleep 30; note "after a restart $(post '{"do":"all"}' | g)"
 post '{"do":"away","k":"off"}' > /dev/null; sleep 6; note "off $(post '{"do":"all"}' | g)"; adb shell dumpsys media.camera | grep -i "active camera" | head -3 >> $O/results.txt; note "left in the box: $(adb shell run-as home.prayerclock ls files/guard | tr '\r\n' '  ')"
 else
-ver() { note "$1: $(adb shell dumpsys package home.prayerclock | grep -m1 versionCode | tr -d '\r') screens $(adb shell run-as home.prayerclock ls files/web | tr '\r\n' '  ')"; }
-echo '{}' > /tmp/nothing; ver "before"; tap stranger/Update; tap say/Update; sleep 12; ver "nothing to get"
-cp /tmp/up2/* /tmp/up/; tap say/Update; sleep 30; ver "new screens"
-cp /tmp/up5/* /tmp/up/; adb shell appops set home.prayerclock REQUEST_INSTALL_PACKAGES deny; tap say/Update; sleep 15; ver "not allowed to install"
-adb shell appops set home.prayerclock REQUEST_INSTALL_PACKAGES allow; adb shell appops set home.prayerclock SYSTEM_ALERT_WINDOW allow; tap say/Update; sleep 75; ver "new app"; adb shell dumpsys activity activities | grep -m1 -i ResumedActivity | cut -c1-120 >> $O/results.txt; shot u-after
-S6=$(python3 -c "import base64;print(base64.b64encode(b'{}').decode())"); adb shell am force-stop home.prayerclock; sleep 2; go; sleep 45; tap say/Update; sleep 10
+a() { note "$1: $(post '{"do":"all"}' | g)"; }
+tap stranger/Away%20on; tap old/Away%20on; sleep 5; a "after a stranger and an old wish"; tap say/Away%20off; sleep 3
+tap say/Away%20on; sleep 4; a "on from far"; tap say/Away%20on; sleep 40; a "watching"; shot w-on
+tap "say/Watch%20live"; sleep 4; see $O/l5 12
+adb shell am force-stop home.prayerclock; sleep 2; S6=$(python3 -c "import base64;print(base64.b64encode(b'{}').decode())"); go; sleep 20; a "after a restart"
+tap say/Away%20off; sleep 5; a "off from far"; sleep 40; tap say/hello; sleep 3
+post '{"do":"away","k":"on"}' > /dev/null; sleep 2; tap say/Away%20off; sleep 4; a "on at home, off from far"
+adb shell input keyevent HOME; adb shell am start -a android.settings.SETTINGS > /dev/null; sleep 5; tap say/Away%20on; sleep 4; tap say/Away%20off; sleep 3
 fi
 cat $O/tg.txt >> $O/results.txt; for f in $(ls $O/tg*.mp4 2>/dev/null); do note "$(basename $f) $(ffprobe -v error -count_frames -select_streams v -show_entries stream=codec_name,width,height,nb_read_frames,duration -of csv=p=0 $f 2>&1)"; ffmpeg -v error -y -ss 4 -i $f -frames:v 1 ${f%.mp4}-frame.png; done
 grep -aE "guard|film|E/|Uncaught|Error" $O/guard.txt | cut -c1-240 | head -30 >> $O/results.txt; note "crashes: $(grep -c 'FATAL EXCEPTION' "$L")"

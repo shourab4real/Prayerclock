@@ -52,14 +52,16 @@ final class Guard {
   private static String clock(long t) { return new SimpleDateFormat("h:mm a", Locale.US).format(new Date(t)); }
 
   /** From the phone, or from Settings on this tablet. */
-  void set(boolean yes) {
+  void set(boolean yes) { set(yes, false); }
+  private void set(boolean yes, boolean far) {
     if (yes == away()) { state(); return; }
     if (yes && !tell.linked()) { state(); return; }
     try { if (yes) s = new JSONObject().put("on", System.currentTimeMillis()); else s = new JSONObject(); } catch (Exception e) { return; }
     safe.put(s.toString());
     trouble = "";
     if (yes && !home.allowed()) home.ask();
-    tell.text(yes ? "Away mode is on. It starts watching in a minute." : "Away mode is off.", true);
+    String say = yes ? "Away mode is on. It starts watching in a minute." : "Away mode is off.";
+    if (far) tell.say(say, null, null); else tell.text(say, true);
     now();
   }
   void forget() { set(false); hush("Telegram was disconnected."); tell.forget(); }
@@ -71,8 +73,11 @@ final class Guard {
   private void asked(String what) {
     if (what.equals("stop")) { boolean was = live != null || pics > 0; hush("Live view has ended."); tell.say(was ? "Live view is off." : "Nothing is being watched right now.", null, null); return; }
     if (what.equals("update")) { home.update(); return; }
+    if (what.equals("away off")) { if (away()) set(false, true); else tell.say("Away mode is already off.", null, null); return; }
+    if (what.equals("away on") && away()) { tell.say("Away mode is already on, since " + clock(s.optLong("on")) + (home.allowed() && home.front() && trouble.isEmpty() ? "." : ", but the camera is not working right now. Is PrayerClock open on Tablet 1?"), null, null); return; }
     if (!home.allowed()) { tell.say("Tablet 1 has not allowed its camera yet. At home, open Tablet 1’s page on your phone, tap “Send me a test photo”, then tap Allow on the tablet.", null, null); return; }
     if (!home.front()) { tell.say("PrayerClock is not open on Tablet 1 right now, so the camera cannot be used.", null, null); return; }
+    if (what.equals("away on")) { set(true, true); return; }
     if (what.equals("photo")) { test(); return; }
       hush("A newer live view was opened.");
       Live l = live = new Live();
