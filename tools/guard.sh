@@ -42,17 +42,14 @@ adb shell svc wifi disable; adb shell svc data disable; sleep 40; adb shell svc 
 S6=$(python3 -c "import base64;print(base64.b64encode(b'{}').decode())"); adb shell am force-stop home.prayerclock; sleep 2; go; sleep 30; note "after a restart $(post '{"do":"all"}' | g)"
 post '{"do":"away","k":"off"}' > /dev/null; sleep 6; note "off $(post '{"do":"all"}' | g)"; adb shell dumpsys media.camera | grep -i "active camera" | head -3 >> $O/results.txt; note "left in the box: $(adb shell run-as home.prayerclock ls files/guard | tr '\r\n' '  ')"
 else
-a() { note "$1: $(adb shell dumpsys power | grep -m1 mWakefulness= | tr -d ' \r') $(adb shell dumpsys activity activities | grep -m1 -i ResumedActivity | grep -o 'u0 [^ ]*') $(post '{"do":"all"}' | g | cut -c100-)"; }
-adb shell appops set home.prayerclock SYSTEM_ALERT_WINDOW allow; note "service: $(adb shell dumpsys activity services home.prayerclock | grep -c 'isForeground=true')"; shot v-0
-for x in Watch%20live Photo%20now Away%20off Watch%20live; do tap say/$x; done; sleep 12
-adb shell input keyevent 223; sleep 90; a "dark for a while"; tap say/Away%20off; sleep 6; a "still dark"; tap "say/Photo%20now"; sleep 16; a "woken for a photo"; shot v-1
-adb shell input keyevent 223; sleep 20; tap "say/Watch%20live"; sleep 9; see $O/l6 10; a "woken for live"
-adb shell am start -a android.settings.SETTINGS > /dev/null; sleep 30; a "something else in front"; tap say/Away%20on; sleep 8; a "came back"; shot v-2; sleep 10
-adb shell input keyevent 26; sleep 2; a "button pressed while away"; sleep 9; a "back by itself"; sleep 6; tap say/Away%20off; sleep 4
-adb shell appops set home.prayerclock SYSTEM_ALERT_WINDOW deny; adb shell input keyevent 223; sleep 15; tap "say/Photo%20now"; sleep 16; a "woken without that permission"; adb shell appops set home.prayerclock SYSTEM_ALERT_WINDOW allow
-adb shell settings put secure lockscreen.disabled 0; adb shell locksettings set-pin 1234; adb shell input keyevent 223; sleep 15; tap "say/Photo%20now"; sleep 16; a "woken with the tablet locked"; shot v-3; adb shell locksettings clear --old 1234
-adb shell svc wifi disable; adb shell svc data disable; sleep 20; tap say/Update; sleep 125; adb shell svc data enable; adb shell svc wifi enable; sleep 50
-adb shell run-as home.prayerclock sh -c "'kill -9 \$(pidof home.prayerclock)'"; sleep 25; a "killed, and back"
+a() { note "$1: $(post '{"do":"all"}' | g)"; }
+tap stranger/Away%20on; tap old/Away%20on; sleep 5; a "after a stranger and an old wish"; tap say/Away%20off; sleep 3
+tap say/Away%20on; sleep 4; a "on from far"; tap say/Away%20on; sleep 40; a "watching"; shot w-on
+tap "say/Watch%20live"; sleep 4; see $O/l5 12
+adb shell am force-stop home.prayerclock; sleep 2; S6=$(python3 -c "import base64;print(base64.b64encode(b'{}').decode())"); go; sleep 20; a "after a restart"
+tap say/Away%20off; sleep 5; a "off from far"; sleep 40; tap say/hello; sleep 3
+post '{"do":"away","k":"on"}' > /dev/null; sleep 2; tap say/Away%20off; sleep 4; a "on at home, off from far"
+adb shell input keyevent HOME; adb shell am start -a android.settings.SETTINGS > /dev/null; sleep 5; tap say/Away%20on; sleep 4; tap say/Away%20off; sleep 3
 fi
 cat $O/tg.txt >> $O/results.txt; for f in $(ls $O/tg*.mp4 2>/dev/null); do note "$(basename $f) $(ffprobe -v error -count_frames -select_streams v -show_entries stream=codec_name,width,height,nb_read_frames,duration -of csv=p=0 $f 2>&1)"; ffmpeg -v error -y -ss 4 -i $f -frames:v 1 ${f%.mp4}-frame.png; done
 grep -aE "guard|film|E/|Uncaught|Error" $O/guard.txt | cut -c1-240 | head -30 >> $O/results.txt; note "crashes: $(grep -c 'FATAL EXCEPTION' "$L")"

@@ -17,7 +17,7 @@ import org.json.JSONObject;
 /** Away mode: while the owner is out, the front camera looks after the room. Someone who comes in is photographed at once and filmed, and both go to the owner's Telegram (Tell.java).
     The looking is done by a page inside the app (assets/guard) that has no way to the internet. The clock itself shows nothing of it. */
 final class Guard {
-  interface Home { void state(String json); boolean allowed(); void ask(); boolean front(); void update(); void wake(); }
+  interface Home { void state(String json); boolean allowed(); void ask(); boolean front(); void update(); }
   private static final String HOST = "guard.prayerclock.invalid";
   static long LEAVE = 60_000; // to get out of the room
   static long WAIT = 180_000, LONG = 1_800_000; // a live link waits this long for the phone; watching ends after this long
@@ -70,16 +70,13 @@ final class Guard {
 
   // --- the owner looks, from wherever he is ---
 
-  private void asked(String what) { asked(what, 0); }
-  private void asked(String what, int n) {
-    /* dark, or something else is in front: bring the clock back first */
-    if (!home.front() && n < 16 && (what.equals("live") || what.equals("photo") || what.equals("away on"))) { if (n == 0 || n == 8) home.wake(); ui.postDelayed(() -> asked(what, n + 1), 500); return; }
+  private void asked(String what) {
     if (what.equals("stop")) { boolean was = live != null || pics > 0; hush("Live view has ended."); tell.say(was ? "Live view is off." : "Nothing is being watched right now.", null, null); return; }
     if (what.equals("update")) { home.update(); return; }
     if (what.equals("away off")) { if (away()) set(false, true); else tell.say("Away mode is already off.", null, null); return; }
     if (what.equals("away on") && away()) { tell.say("Away mode is already on, since " + clock(s.optLong("on")) + (home.allowed() && home.front() && trouble.isEmpty() ? "." : ", but the camera is not working right now. Is PrayerClock open on Tablet 1?"), null, null); return; }
     if (!home.allowed()) { tell.say("Tablet 1 has not allowed its camera yet. At home, open Tablet 1’s page on your phone, tap “Send me a test photo”, then tap Allow on the tablet.", null, null); return; }
-    if (!home.front()) { tell.say("PrayerClock is not open on Tablet 1, and it could not be opened from here, so the camera cannot be used.", null, null); return; }
+    if (!home.front()) { tell.say("PrayerClock is not open on Tablet 1 right now, so the camera cannot be used.", null, null); return; }
     if (what.equals("away on")) { set(true, true); return; }
     if (what.equals("photo")) { test(); return; }
       hush("A newer live view was opened.");
@@ -105,9 +102,6 @@ final class Guard {
   } };
   private void hush(String why) { ui.removeCallbacks(liveOn); ui.removeCallbacks(next); pics = 0; line = false; if (live == null) return; live = null; if (view != null && ready) view.evaluateJavascript("shut(" + JSONObject.quote(why) + ")", null); now(); }
 
-  /** While Away mode is on the clock does not stay away: somebody may have pressed the button that darkens the screen. */
-  private final Runnable back = new Runnable() { @Override public void run() { if (!away() || home.front()) return; home.wake(); ui.postDelayed(this, 60_000); } };
-
   /** Starts or stops the camera, as things are now. */
   void now() {
     ui.removeCallbacks(this_);
@@ -115,8 +109,6 @@ final class Guard {
     if (away() && wait > LEAVE) wait = 0; // the tablet's clock was changed
     boolean want = home.front() && home.allowed() && (trial || live != null || away() && wait <= 0);
     if (away() && wait > 0) ui.postDelayed(this_, wait + 50);
-    ui.removeCallbacks(back);
-    if (away() && !home.front()) ui.postDelayed(back, 5000);
     if (want && !on) { on = true; started = System.currentTimeMillis(); if (view == null) make(); else if (ready) view.evaluateJavascript("start()", null); }
     else if (!want && on) { on = false; if (view != null && ready) view.evaluateJavascript("stop()", null); ui.postDelayed(() -> { if (!on) drop(); }, 4000); }
     if (on && ready && live != null && !live.told) { live.told = true; view.evaluateJavascript("invite('" + live.secret() + "'," + JSONObject.quote(Live.SERVICE) + "," + near + ")", null); }
