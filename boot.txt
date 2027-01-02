@@ -1,0 +1,20 @@
+01-02 09:37:06.313 W/ome.prayerclock( 3468): Accessing hidden method Landroid/os/Trace;->traceEnd(J)V (unsupported, reflection, allowed)
+01-02 09:37:06.313 W/ome.prayerclock( 3468): Accessing hidden method Landroid/os/Trace;->asyncTraceBegin(JLjava/lang/String;I)V (unsupported, reflection, allowed)
+01-02 09:37:06.314 W/ome.prayerclock( 3468): Accessing hidden method Landroid/os/Trace;->asyncTraceEnd(JLjava/lang/String;I)V (unsupported, reflection, allowed)
+01-02 09:37:06.860 I/ActivityManager(  519): Start proc 3653:com.google.android.webview:sandboxed_process0:org.chromium.content.app.SandboxedProcessService0:0/u0ai9000 for  {home.prayerclock/org.chromium.content.app.SandboxedProcessService0:0}
+01-02 09:37:07.856 D/ConnectivityService(  519): requestNetwork for uid/pid:10192/3468 activeRequest: null callbackRequest: 127 [NetworkRequest [ REQUEST id=128, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10192 RequestorUid: 10192 RequestorPkg: home.prayerclock UnderlyingNetworks: Null] ]] callback flags: 0 order: 2147483647
+01-02 09:37:07.860 D/WifiNetworkFactory(  519): got request NetworkRequest [ REQUEST id=128, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10192 RequestorUid: 10192 RequestorPkg: home.prayerclock UnderlyingNetworks: Null] ]
+01-02 09:37:07.860 D/UntrustedWifiNetworkFactory(  519): got request NetworkRequest [ REQUEST id=128, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10192 RequestorUid: 10192 RequestorPkg: home.prayerclock UnderlyingNetworks: Null] ]
+01-02 09:37:07.860 D/OemPaidWifiNetworkFactory(  519): got request NetworkRequest [ REQUEST id=128, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10192 RequestorUid: 10192 RequestorPkg: home.prayerclock UnderlyingNetworks: Null] ]
+01-02 09:37:07.860 D/MultiInternetWifiNetworkFactory(  519): got request NetworkRequest [ REQUEST id=128, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10192 RequestorUid: 10192 RequestorPkg: home.prayerclock UnderlyingNetworks: Null] ]
+01-02 09:37:08.187 D/CoreBackPreview(  519): Window{9700db1 u0 home.prayerclock/home.prayerclock.MainActivity}: Setting back callback OnBackInvokedCallbackInfo{mCallback=android.window.IOnBackInvokedCallback$Stub$Proxy@f31a732, mPriority=0, mIsAnimationCallback=false}
+01-02 09:37:08.688 W/ziparchive(  519): Unable to open '/data/app/~~Yg2P08wzpNsE8FxfF5VIUA==/home.prayerclock-XQsSok9hYQOZefhKqu_HlQ==/base.dm': No such file or directory
+01-02 09:37:08.689 I/ActivityTaskManager(  519): Displayed home.prayerclock/.MainActivity for user 0: +3s183ms
+01-02 09:37:08.880 I/ImeTracker(  519): home.prayerclock:40c1b902: onRequestHide at ORIGIN_SERVER_HIDE_INPUT reason HIDE_UNSPECIFIED_WINDOW
+01-02 09:37:08.881 I/ImeTracker(  519): home.prayerclock:40c1b902: onCancelled at PHASE_SERVER_SHOULD_HIDE
+01-02 09:37:08.990 I/GoogleInputMethodService( 1355): GoogleInputMethodService.onStartInput():1877 onStartInput(EditorInfo{inputType=0x0(NULL) imeOptions=0x0 privateImeOptions=null actionName=UNSPECIFIED actionLabel=null actionId=0 initialSelStart=-1 initialSelEnd=-1 initialCapsMode=0x0 hintText=null label=null packageName=home.prayerclock fieldId=0 fieldName=null extras=null}, false)
+01-02 09:37:09.875 W/InputManager-JNI(  519): Input channel object '41722e6 Splash Screen home.prayerclock (client)' was disposed without first being removed with the input manager!
+01-02 09:37:09.876 D/CoreBackPreview(  519): Window{41722e6 u0 Splash Screen home.prayerclock EXITING}: Setting back callback null
+01-02 09:37:15.810 I/ome.prayerclock( 3468): Background concurrent copying GC freed 187308(8181KB) AllocSpace objects, 89(6884KB) LOS objects, 49% free, 7132KB/13MB, paused 510us,240us total 1.064s
+01-02 09:37:17.339 I/ome.prayerclock( 3468): Background young concurrent copying GC freed 138337(5978KB) AllocSpace objects, 30(3000KB) LOS objects, 61% free, 5462KB/13MB, paused 220us,18us total 267.254ms
+01-02 09:37:28.106 E/FrameTracker( 3468): force finish cuj, time out: J<IME_INSETS_ANIMATION::1@0@home.prayerclock>

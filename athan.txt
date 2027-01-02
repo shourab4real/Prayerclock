@@ -1,0 +1,24 @@
+01-02 09:15:34.159 I/PrayerClock( 3833): athan kept alafasy-fajr.mp3 2377275
+01-02 09:15:35.845 I/PrayerClock( 3833): athan kept alafasy.mp3 2126709
+01-02 09:25:03.938 I/PrayerClock( 3833): book "Al-Fatihah | Page 1 · Juz 1 | load hidden true | 1280x742 | true | 12"
+01-02 09:25:06.069 I/PrayerClock( 3833): book 1
+01-02 09:25:10.181 I/PrayerClock( 3833): book 1
+01-02 09:25:15.787 I/PrayerClock( 3833): book true
+01-02 09:25:19.872 I/PrayerClock( 3833): js " quran closed"
+01-02 09:25:32.016 I/PrayerClock( 3833): book "Al-Baqarah | Page 2 · Juz 1 | load hidden true | 1280x742 | true | 23"
+01-02 09:25:35.061 I/PrayerClock( 3833): book 1
+01-02 09:25:50.460 I/PrayerClock( 3833): book "https://quran.com/ayatul-kursi"
+01-02 09:25:52.570 I/PrayerClock( 3833): book 1
+01-02 09:25:56.609 I/PrayerClock( 3833): book "https://quran.com/ayatul-kursi"
+01-02 09:26:06.695 I/PrayerClock( 3833): book "https://quran.prayerclock.invalid/index.html Page 2 · Juz 1"
+01-02 09:26:17.168 I/PrayerClock( 3833): athan kept zahrani.mp3 3358625
+01-02 09:26:17.187 I/PrayerClock( 3833): athan plays zahrani.mp3 131s
+01-02 09:26:33.019 I/PrayerClock( 3833): athan kept ozcan.mp3 3805132
+01-02 09:26:33.034 I/PrayerClock( 3833): athan plays ozcan.mp3 237s
+01-02 09:26:42.536 I/PrayerClock( 3833): athan kept alafasy-2.mp3 1272476
+01-02 09:26:42.557 I/PrayerClock( 3833): athan plays alafasy-2.mp3 159s
+01-02 09:26:50.656 I/PrayerClock( 3833): athan plays own 99s
+01-02 09:27:52.438 I/PrayerClock( 3833): athan plays alafasy.mp3 257s
+01-02 09:28:55.297 I/PrayerClock( 3833): athan plays alafasy.mp3 257s
+01-02 09:29:08.878 I/PrayerClock( 3833): athan plays own 99s
+01-02 09:29:09.809 W/PrayerClock( 3833): athan missing java.io.IOException: answer 403

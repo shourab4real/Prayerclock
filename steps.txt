@@ -1,0 +1,1037 @@
++ O=/home/runner/work/Prayerclock/Prayerclock/out-test
++ mkdir -p /home/runner/work/Prayerclock/Prayerclock/out-test
++ L=/home/runner/work/Prayerclock/Prayerclock/out-test/log.txt
++ adb wait-for-device
++ adb shell settings put global window_animation_scale 0
++ adb shell input keyevent 82
++ adb shell settings put secure immersive_mode_confirmations confirmed
++ adb shell cmd uimode night yes
+Night mode: yes
++ curl -sSL https://github.com/bluenviron/mediamtx/releases/download/v1.9.3/mediamtx_v1.9.3_linux_amd64.tar.gz
++ tar xz -C /tmp mediamtx
++ cat
++ mkdir -p /tmp/up
++ /tmp/mediamtx /tmp/m.yml
++ cd /tmp/up
++ python3 -m http.server 8000
+++ python3 -
++ SET=eyJjYW1zIjogIntcImxpc3RcIjogW3tcIm5hbWVcIjogXCJEcml2ZXdheVwiLCBcInVybFwiOiBcInJ0c3A6Ly8xMC4wLjIuMjo4NjU0L2xpdmUwXCJ9LCB7XCJuYW1lXCI6IFwiQmFja3lhcmRcIiwgXCJ1cmxcIjogXCJydHNwOi8vMTAuMC4yLjI6ODY1NC9saXZlMVwiLCBcInVzZXJcIjogXCJjYW0yXCIsIFwicGFzc1wiOiBcInB3Njc4OTBcIn0sIHtcIm5hbWVcIjogXCJTaWRlXCIsIFwidXJsXCI6IFwicnRzcDovLzEwLjAuMi4yOjg2NTQvbGl2ZTJcIn1dLCBcInVzZXJcIjogXCJjYW1cIiwgXCJwYXNzXCI6IFwicHcxMjM0NVwiLCBcInBvcFwiOiBcImFsd2F5c1wiLCBcImhpZGVcIjoge30sIFwic2VlblwiOiB7fX0iLCAid2F0Y2giOiAie1wibmlnaHRcIjogXCJvZmZcIn0iLCAia2FzYSI6ICJ7XCJpZFwiOiBcImlcIiwgXCJ0b2tlblwiOiBcIlRcIiwgXCJsaXN0XCI6IFt7XCJrZXlcIjogXCJSb29tIGxpZ2h0XCIsIFwiZGV2XCI6IFwiUm9vbSBsaWdodFwiLCBcIm5hbWVcIjogXCJSb29tIGxpZ2h0XCIsIFwib25cIjogdHJ1ZSwgXCJvZmZcIjogZmFsc2UsIFwidXJsXCI6IFwiaHR0cHM6Ly91c2UxLXdhcC50cGxpbmtjbG91ZC5jb20vXCJ9LCB7XCJrZXlcIjogXCJMRURcIiwgXCJkZXZcIjogXCJMRURcIiwgXCJuYW1lXCI6IFwiTEVEXCIsIFwib25cIjogZmFsc2UsIFwib2ZmXCI6IGZhbHNlLCBcInVybFwiOiBcImh0dHBzOi8vdXNlMS13YXAudHBsaW5rY2xvdWQuY29tL1wifSwge1wia2V5XCI6IFwiQ2VpbGluZyBGYW5cIiwgXCJkZXZcIjogXCJDZWlsaW5nIEZhblwiLCBcIm5hbWVcIjogXCJDZWlsaW5nIEZhblwiLCBcIm9uXCI6IGZhbHNlLCBcIm9mZlwiOiBmYWxzZSwgXCJ1cmxcIjogXCJodHRwczovL3VzZTEtd2FwLnRwbGlua2Nsb3VkLmNvbS9cIn0sIHtcImtleVwiOiBcIlNoZWxmIGxpZ2h0XCIsIFwiZGV2XCI6IFwiU2hlbGYgbGlnaHRcIiwgXCJuYW1lXCI6IFwiU2hlbGYgbGlnaHRcIiwgXCJvblwiOiBmYWxzZSwgXCJvZmZcIjogZmFsc2UsIFwidXJsXCI6IFwiaHR0cHM6Ly91c2UxLXdhcC50cGxpbmtjbG91ZC5jb20vXCJ9LCB7XCJrZXlcIjogXCJDbG9zZXQgbGlnaHRcIiwgXCJkZXZcIjogXCJDbG9zZXQgbGlnaHRcIiwgXCJuYW1lXCI6IFwiQ2xvc2V0IGxpZ2h0XCIsIFwib25cIjogdHJ1ZSwgXCJvZmZcIjogZmFsc2UsIFwidXJsXCI6IFwiaHR0cHM6Ly91c2UxLXdhcC50cGxpbmtjbG91ZC5jb20vXCJ9LCB7XCJrZXlcIjogXCJCYXRocm9vbSBMaWdodFwiLCBcImRldlwiOiBcIkJhdGhyb29tIExpZ2h0XCIsIFwibmFtZVwiOiBcIkJhdGhyb29tIExpZ2h0XCIsIFwib25cIjogZmFsc2UsIFwib2ZmXCI6IGZhbHNlLCBcInVybFwiOiBcImh0dHBzOi8vdXNlMS13YXAudHBsaW5rY2xvdWQuY29tL1wifSwge1wia2V5XCI6IFwiU291bmQgc3lzdGVtXCIsIFwiZGV2XCI6IFwiU291bmQgc3lzdGVtXCIsIFwibmFtZVwiOiBcIlNvdW5kIHN5c3RlbVwiLCBcIm9uXCI6IGZhbHNlLCBcIm9mZlwiOiBmYWxzZSwgXCJ1cmxcIjogXCJodHRwczovL3VzZTEtd2FwLnRwbGlua2Nsb3VkLmNvbS9cIn0sIHtcImtleVwiOiBcIlNob3dlciBsaWdodFwiLCBcImRldlwiOiBcIlNob3dlciBsaWdodFwiLCBcIm5hbWVcIjogXCJTaG93ZXIgbGlnaHRcIiwgXCJvblwiOiBmYWxzZSwgXCJvZmZcIjogZmFsc2UsIFwidXJsXCI6IFwiaHR0cHM6Ly91c2UxLXdhcC50cGxpbmtjbG91ZC5jb20vXCJ9LCB7XCJrZXlcIjogXCJCYXRocm9vbSBGYW5cIiwgXCJkZXZcIjogXCJCYXRocm9vbSBGYW5cIiwgXCJuYW1lXCI6IFwiQmF0aHJvb20gRmFuXCIsIFwib25cIjogdHJ1ZSwgXCJvZmZcIjogZmFsc2UsIFwidXJsXCI6IFwiaHR0cHM6Ly91c2UxLXdhcC50cGxpbmtjbG91ZC5jb20vXCJ9XX0ifQ==
++ adb logcat -c
++ adb install -r out-debug/PrayerClock.apk
++ adb logcat -v time PrayerClock:V AndroidRuntime:E '*:S'
+Performing Streamed Install
+Success
++ '[' -f tools/onlyeye ']'
++ adb shell am start -W -n home.prayerclock/.MainActivity --es set eyJjYW1zIjogIntcImxpc3RcIjogW3tcIm5hbWVcIjogXCJEcml2ZXdheVwiLCBcInVybFwiOiBcInJ0c3A6Ly8xMC4wLjIuMjo4NjU0L2xpdmUwXCJ9LCB7XCJuYW1lXCI6IFwiQmFja3lhcmRcIiwgXCJ1cmxcIjogXCJydHNwOi8vMTAuMC4yLjI6ODY1NC9saXZlMVwiLCBcInVzZXJcIjogXCJjYW0yXCIsIFwicGFzc1wiOiBcInB3Njc4OTBcIn0sIHtcIm5hbWVcIjogXCJTaWRlXCIsIFwidXJsXCI6IFwicnRzcDovLzEwLjAuMi4yOjg2NTQvbGl2ZTJcIn1dLCBcInVzZXJcIjogXCJjYW1cIiwgXCJwYXNzXCI6IFwicHcxMjM0NVwiLCBcInBvcFwiOiBcImFsd2F5c1wiLCBcImhpZGVcIjoge30sIFwic2VlblwiOiB7fX0iLCAid2F0Y2giOiAie1wibmlnaHRcIjogXCJvZmZcIn0iLCAia2FzYSI6ICJ7XCJpZFwiOiBcImlcIiwgXCJ0b2tlblwiOiBcIlRcIiwgXCJsaXN0XCI6IFt7XCJrZXlcIjogXCJSb29tIGxpZ2h0XCIsIFwiZGV2XCI6IFwiUm9vbSBsaWdodFwiLCBcIm5hbWVcIjogXCJSb29tIGxpZ2h0XCIsIFwib25cIjogdHJ1ZSwgXCJvZmZcIjogZmFsc2UsIFwidXJsXCI6IFwiaHR0cHM6Ly91c2UxLXdhcC50cGxpbmtjbG91ZC5jb20vXCJ9LCB7XCJrZXlcIjogXCJMRURcIiwgXCJkZXZcIjogXCJMRURcIiwgXCJuYW1lXCI6IFwiTEVEXCIsIFwib25cIjogZmFsc2UsIFwib2ZmXCI6IGZhbHNlLCBcInVybFwiOiBcImh0dHBzOi8vdXNlMS13YXAudHBsaW5rY2xvdWQuY29tL1wifSwge1wia2V5XCI6IFwiQ2VpbGluZyBGYW5cIiwgXCJkZXZcIjogXCJDZWlsaW5nIEZhblwiLCBcIm5hbWVcIjogXCJDZWlsaW5nIEZhblwiLCBcIm9uXCI6IGZhbHNlLCBcIm9mZlwiOiBmYWxzZSwgXCJ1cmxcIjogXCJodHRwczovL3VzZTEtd2FwLnRwbGlua2Nsb3VkLmNvbS9cIn0sIHtcImtleVwiOiBcIlNoZWxmIGxpZ2h0XCIsIFwiZGV2XCI6IFwiU2hlbGYgbGlnaHRcIiwgXCJuYW1lXCI6IFwiU2hlbGYgbGlnaHRcIiwgXCJvblwiOiBmYWxzZSwgXCJvZmZcIjogZmFsc2UsIFwidXJsXCI6IFwiaHR0cHM6Ly91c2UxLXdhcC50cGxpbmtjbG91ZC5jb20vXCJ9LCB7XCJrZXlcIjogXCJDbG9zZXQgbGlnaHRcIiwgXCJkZXZcIjogXCJDbG9zZXQgbGlnaHRcIiwgXCJuYW1lXCI6IFwiQ2xvc2V0IGxpZ2h0XCIsIFwib25cIjogdHJ1ZSwgXCJvZmZcIjogZmFsc2UsIFwidXJsXCI6IFwiaHR0cHM6Ly91c2UxLXdhcC50cGxpbmtjbG91ZC5jb20vXCJ9LCB7XCJrZXlcIjogXCJCYXRocm9vbSBMaWdodFwiLCBcImRldlwiOiBcIkJhdGhyb29tIExpZ2h0XCIsIFwibmFtZVwiOiBcIkJhdGhyb29tIExpZ2h0XCIsIFwib25cIjogZmFsc2UsIFwib2ZmXCI6IGZhbHNlLCBcInVybFwiOiBcImh0dHBzOi8vdXNlMS13YXAudHBsaW5rY2xvdWQuY29tL1wifSwge1wia2V5XCI6IFwiU291bmQgc3lzdGVtXCIsIFwiZGV2XCI6IFwiU291bmQgc3lzdGVtXCIsIFwibmFtZVwiOiBcIlNvdW5kIHN5c3RlbVwiLCBcIm9uXCI6IGZhbHNlLCBcIm9mZlwiOiBmYWxzZSwgXCJ1cmxcIjogXCJodHRwczovL3VzZTEtd2FwLnRwbGlua2Nsb3VkLmNvbS9cIn0sIHtcImtleVwiOiBcIlNob3dlciBsaWdodFwiLCBcImRldlwiOiBcIlNob3dlciBsaWdodFwiLCBcIm5hbWVcIjogXCJTaG93ZXIgbGlnaHRcIiwgXCJvblwiOiBmYWxzZSwgXCJvZmZcIjogZmFsc2UsIFwidXJsXCI6IFwiaHR0cHM6Ly91c2UxLXdhcC50cGxpbmtjbG91ZC5jb20vXCJ9LCB7XCJrZXlcIjogXCJCYXRocm9vbSBGYW5cIiwgXCJkZXZcIjogXCJCYXRocm9vbSBGYW5cIiwgXCJuYW1lXCI6IFwiQmF0aHJvb20gRmFuXCIsIFwib25cIjogdHJ1ZSwgXCJvZmZcIjogZmFsc2UsIFwidXJsXCI6IFwiaHR0cHM6Ly91c2UxLXdhcC50cGxpbmtjbG91ZC5jb20vXCJ9XX0ifQ== --es from http://10.0.2.2:8000/
+Starting: Intent { cmp=home.prayerclock/.MainActivity (has extras) }
+Status: ok
+LaunchState: COLD
+Activity: home.prayerclock/.MainActivity
+TotalTime: 4334
+WaitTime: 4377
+Complete
++ sleep 25
++ shot 1-clock
++ adb exec-out screencap -p
+++ adb shell wm size
+++ grep -o '[0-9]*x[0-9]*'
+++ tail -1
++ S=1920x1200
++ W=1920
++ H=1200
++ '[' 1920 -lt 1200 ']'
++ '[' -f tools/onlytv ']'
++ '[' -f tools/onlycars ']'
++ '[' -f tools/onlymusic ']'
++ '[' -f tools/onlyphone ']'
++ '[' -f tools/onlyhand ']'
++ '[' -f tools/onlyguard ']'
++ '[' -f tools/onlyquick ']'
++ '[' -f tools/onlybrain ']'
++ '[' -f tools/onlylook ']'
++ F='document.body.dataset.face+" "+faces.style.transform+" "+innerWidth+"x"+innerHeight'
++ sw 80 10 20 10 1500
++ adb shell input swipe 1536 120 384 120 1500
++ sleep 3
++ js 'document.body.dataset.face+" "+faces.style.transform+" "+innerWidth+"x"+innerHeight'
++ adb shell 'am start -n home.prayerclock/.MainActivity --es js '\''document.body.dataset.face+" "+faces.style.transform+" "+innerWidth+"x"+innerHeight'\'''
+Warning: Activity not started, intent has been delivered to currently running top-most instance.
++ sleep 2
++ sw 80 85 20 85 400
++ adb shell input swipe 1536 1020 384 1020 400
++ sleep 3
++ js 'document.body.dataset.face+" "+faces.style.transform+" "+innerWidth+"x"+innerHeight'
++ adb shell 'am start -n home.prayerclock/.MainActivity --es js '\''document.body.dataset.face+" "+faces.style.transform+" "+innerWidth+"x"+innerHeight'\'''
+Warning: Activity not started, intent has been delivered to currently running top-most instance.
++ sleep 2
++ js 'fire.pause();document.body.classList.add("plain");1'
++ adb shell 'am start -n home.prayerclock/.MainActivity --es js '\''fire.pause();document.body.classList.add("plain");1'\'''
+Warning: Activity not started, intent has been delivered to currently running top-most instance.
++ sleep 2
++ sw 80 10 20 10 1500
++ adb shell input swipe 1536 120 384 120 1500
++ sleep 3
++ js 'document.body.dataset.face+" "+faces.style.transform+" "+innerWidth+"x"+innerHeight'
++ adb shell 'am start -n home.prayerclock/.MainActivity --es js '\''document.body.dataset.face+" "+faces.style.transform+" "+innerWidth+"x"+innerHeight'\'''
+Warning: Activity not started, intent has been delivered to currently running top-most instance.
++ sleep 2
++ sw 80 85 20 85 300
++ adb shell input swipe 1536 1020 384 1020 300
++ sleep 3
++ js 'document.body.dataset.face+" "+faces.style.transform+" "+innerWidth+"x"+innerHeight'
++ adb shell 'am start -n home.prayerclock/.MainActivity --es js '\''document.body.dataset.face+" "+faces.style.transform+" "+innerWidth+"x"+innerHeight'\'''
+Warning: Activity not started, intent has been delivered to currently running top-most instance.
++ sleep 2
++ js 'fire.play();document.body.classList.remove("plain");var t=[],q=performance.now();window.gaps=t;requestAnimationFrame(function f(x){t.push(Math.round(x-q));q=x;if(t.length<400)requestAnimationFrame(f)});1' 1
++ adb shell 'am start -n home.prayerclock/.MainActivity --es js '\''fire.play();document.body.classList.remove("plain");var t=[],q=performance.now();window.gaps=t;requestAnimationFrame(function f(x){t.push(Math.round(x-q));q=x;if(t.length<400)requestAnimationFrame(f)});1'\'''
+Warning: Activity not started, intent has been delivered to currently running top-most instance.
++ sleep 1
++ for i in 1 2 3
++ adb shell input swipe 1536 120 384 120 200
++ adb shell input swipe 384 120 1536 120 200
++ for i in 1 2 3
++ adb shell input swipe 1536 120 384 120 200
++ adb shell input swipe 384 120 1536 120 200
++ for i in 1 2 3
++ adb shell input swipe 1536 120 384 120 200
++ adb shell input swipe 384 120 1536 120 200
++ js 'gaps.join(" ")'
++ adb shell 'am start -n home.prayerclock/.MainActivity --es js '\''gaps.join(" ")'\'''
+Warning: Activity not started, intent has been delivered to currently running top-most instance.
++ sleep 2
++ '[' -f tools/onlyeye ']'
++ '[' -f tools/onlycams ']'
++ '[' -f tools/onlyvoice ']'
++ '[' -f tools/onlyathan ']'
++ '[' -f tools/onlynew ']'
++ '[' '!' -f tools/onlyupdate ']'
++ js 'Faces.to("mod")' 4
++ adb shell 'am start -n home.prayerclock/.MainActivity --es js '\''Faces.to("mod")'\'''
+Warning: Activity not started, intent has been delivered to currently running top-most instance.
++ sleep 4
++ shot 2-modular
++ adb exec-out screencap -p
++ js 'Faces.to("switch")' 4
++ adb shell 'am start -n home.prayerclock/.MainActivity --es js '\''Faces.to("switch")'\'''
+Warning: Activity not started, intent has been delivered to currently running top-most instance.
++ sleep 4
++ shot 3-switches
++ adb exec-out screencap -p
++ adb shell input tap 960 600
++ sleep 3
++ shot 4-tapped
++ adb exec-out screencap -p
++ js 'document.body.dataset.face+" "+faces.style.transform+" "+innerWidth+"x"+innerHeight'
++ adb shell 'am start -n home.prayerclock/.MainActivity --es js '\''document.body.dataset.face+" "+faces.style.transform+" "+innerWidth+"x"+innerHeight'\'''
+Warning: Activity not started, intent has been delivered to currently running top-most instance.
++ sleep 2
++ js 'var t=[],n=0,q=performance.now();requestAnimationFrame(function f(x){t.push(x-q);q=x;if(++n<120)requestAnimationFrame(f);else window.fps=t.slice(5).reduce(function(a,b){return a+b})/115});1' 12
++ adb shell 'am start -n home.prayerclock/.MainActivity --es js '\''var t=[],n=0,q=performance.now();requestAnimationFrame(function f(x){t.push(x-q);q=x;if(++n<120)requestAnimationFrame(f);else window.fps=t.slice(5).reduce(function(a,b){return a+b})/115});1'\'''
+Warning: Activity not started, intent has been delivered to currently running top-most instance.
++ sleep 12
++ js window.fps
++ adb shell 'am start -n home.prayerclock/.MainActivity --es js '\''window.fps'\'''
+Warning: Activity not started, intent has been delivered to currently running top-most instance.
++ sleep 2
++ js 'Nav.home();1' 3
++ adb shell 'am start -n home.prayerclock/.MainActivity --es js '\''Nav.home();1'\'''
+Warning: Activity not started, intent has been delivered to currently running top-most instance.
++ sleep 3
++ adb shell input keyevent 4
++ sleep 1
++ js 'Faces.to("weather")' 3
++ adb shell 'am start -n home.prayerclock/.MainActivity --es js '\''Faces.to("weather")'\'''
+Warning: Activity not started, intent has been delivered to currently running top-most instance.
++ sleep 3
++ js 'Faces.to("switch")' 3
++ adb shell 'am start -n home.prayerclock/.MainActivity --es js '\''Faces.to("switch")'\'''
+Warning: Activity not started, intent has been delivered to currently running top-most instance.
++ sleep 3
++ shot 19-nav
++ adb exec-out screencap -p
++ js 'nback.click();1' 3
++ adb shell 'am start -n home.prayerclock/.MainActivity --es js '\''nback.click();1'\'''
+Warning: Activity not started, intent has been delivered to currently running top-most instance.
++ sleep 3
++ js document.body.dataset.face
++ adb shell 'am start -n home.prayerclock/.MainActivity --es js '\''document.body.dataset.face'\'''
+Warning: Activity not started, intent has been delivered to currently running top-most instance.
++ sleep 2
++ js 'Faces.settings();1' 1
++ adb shell 'am start -n home.prayerclock/.MainActivity --es js '\''Faces.settings();1'\'''
+Warning: Activity not started, intent has been delivered to currently running top-most instance.
++ sleep 1
++ shot 20-nav-settings
++ adb exec-out screencap -p
++ js 'nback.click();1' 1
++ adb shell 'am start -n home.prayerclock/.MainActivity --es js '\''nback.click();1'\'''
+Warning: Activity not started, intent has been delivered to currently running top-most instance.
++ sleep 1
++ js 'settings.hidden+" "+document.body.dataset.face'
++ adb shell 'am start -n home.prayerclock/.MainActivity --es js '\''settings.hidden+" "+document.body.dataset.face'\'''
+Warning: Activity not started, intent has been delivered to currently running top-most instance.
++ sleep 2
++ js 'nhome.click();1' 3
++ adb shell 'am start -n home.prayerclock/.MainActivity --es js '\''nhome.click();1'\'''
+Warning: Activity not started, intent has been delivered to currently running top-most instance.
++ sleep 3
++ js document.body.dataset.face
++ adb shell 'am start -n home.prayerclock/.MainActivity --es js '\''document.body.dataset.face'\'''
+Warning: Activity not started, intent has been delivered to currently running top-most instance.
++ sleep 2
++ js 'PAD.send({act:"youtube"})' 12
++ adb shell 'am start -n home.prayerclock/.MainActivity --es js '\''PAD.send({act:"youtube"})'\'''
+Warning: Activity not started, intent has been delivered to currently running top-most instance.
++ sleep 12
++ shot 21-nav-youtube
++ adb exec-out screencap -p
++ adb shell input tap 249 1044
++ sleep 3
++ shot 22-nav-home
++ adb exec-out screencap -p
++ sleep 7
++ clip 0 14 libx264
++ ffmpeg -loglevel error -re -f lavfi -i testsrc2=s=1280x720:r=15 -t 14 -c:v libx264 -preset ultrafast -g 15 -pix_fmt yuv420p -f rtsp -rtsp_transport tcp rtsp://127.0.0.1:8654/live0
++ shot 23-nav-camera
++ adb exec-out screencap -p
++ adb shell input tap 76 1128
++ sleep 3
++ shot 24-camera-closed
++ adb exec-out screencap -p
++ sleep 8
++ sudo iptables -t nat -A OUTPUT -p tcp -d 127.0.0.1 --dport 554 -j REDIRECT --to-ports 8654
++ js 'Cams.open();cfind.click();1' 16
++ adb shell 'am start -n home.prayerclock/.MainActivity --es js '\''Cams.open();cfind.click();1'\'''
+Warning: Activity not started, intent has been delivered to currently running top-most instance.
++ sleep 16
++ js 'cl0.value+" | "+cwhy.textContent'
++ adb shell 'am start -n home.prayerclock/.MainActivity --es js '\''cl0.value+" | "+cwhy.textContent'\'''
+Warning: Activity not started, intent has been delivered to currently running top-most instance.
++ sleep 2
++ shot 18-find
++ adb exec-out screencap -p
++ js 'camset.querySelector(".done").click();1'
++ adb shell 'am start -n home.prayerclock/.MainActivity --es js '\''camset.querySelector(".done").click();1'\'''
+Warning: Activity not started, intent has been delivered to currently running top-most instance.
++ sleep 2
++ js 'PAD.send({act:"youtube"})' 12
++ adb shell 'am start -n home.prayerclock/.MainActivity --es js '\''PAD.send({act:"youtube"})'\'''
+Warning: Activity not started, intent has been delivered to currently running top-most instance.
++ sleep 12
++ V='(function(){var v=document.querySelector("video");return location.pathname+" "+(v?v.currentTime+" paused "+v.paused+" "+v.videoWidth:"no video")+" "+document.title})()'
++ tube 'location.href="/watch?v=aqz-KE-bpKQ"' 25
++ adb shell 'am start -n home.prayerclock/.MainActivity --es tube '\''location.href="/watch?v=aqz-KE-bpKQ"'\'''
+Warning: Activity not started, intent has been delivered to currently running top-most instance.
++ sleep 25
++ tube '(function(){var v=document.querySelector("video");return location.pathname+" "+(v?v.currentTime+" paused "+v.paused+" "+v.videoWidth:"no video")+" "+document.title})()'
++ adb shell 'am start -n home.prayerclock/.MainActivity --es tube '\''(function(){var v=document.querySelector("video");return location.pathname+" "+(v?v.currentTime+" paused "+v.paused+" "+v.videoWidth:"no video")+" "+document.title})()'\'''
+Warning: Activity not started, intent has been delivered to currently running top-most instance.
++ sleep 2
++ shot 13-youtube
++ adb exec-out screencap -p
++ tube 'var v=document.querySelector("video");v&&(v.muted=true,v.play());1' 10
++ adb shell 'am start -n home.prayerclock/.MainActivity --es tube '\''var v=document.querySelector("video");v&&(v.muted=true,v.play());1'\'''
+Warning: Activity not started, intent has been delivered to currently running top-most instance.
++ sleep 10
++ tube '(function(){var v=document.querySelector("video");return location.pathname+" "+(v?v.currentTime+" paused "+v.paused+" "+v.videoWidth:"no video")+" "+document.title})()'
++ adb shell 'am start -n home.prayerclock/.MainActivity --es tube '\''(function(){var v=document.querySelector("video");return location.pathname+" "+(v?v.currentTime+" paused "+v.paused+" "+v.videoWidth:"no video")+" "+document.title})()'\'''
+Warning: Activity not started, intent has been delivered to currently running top-most instance.
++ sleep 2
++ sleep 6
++ clip 0 9 libx264
++ ffmpeg -loglevel error -re -f lavfi -i testsrc2=s=1280x720:r=15 -t 9 -c:v libx264 -preset ultrafast -g 15 -pix_fmt yuv420p -f rtsp -rtsp_transport tcp rtsp://127.0.0.1:8654/live0
++ shot 14-camera-over-youtube
++ adb exec-out screencap -p
++ tube '(function(){var v=document.querySelector("video");return location.pathname+" "+(v?v.currentTime+" paused "+v.paused+" "+v.videoWidth:"no video")+" "+document.title})()'
++ adb shell 'am start -n home.prayerclock/.MainActivity --es tube '\''(function(){var v=document.querySelector("video");return location.pathname+" "+(v?v.currentTime+" paused "+v.paused+" "+v.videoWidth:"no video")+" "+document.title})()'\'''
+Warning: Activity not started, intent has been delivered to currently running top-most instance.
++ sleep 2
++ sleep 9
++ tube '(function(){var v=document.querySelector("video");return location.pathname+" "+(v?v.currentTime+" paused "+v.paused+" "+v.videoWidth:"no video")+" "+document.title})()'
++ adb shell 'am start -n home.prayerclock/.MainActivity --es tube '\''(function(){var v=document.querySelector("video");return location.pathname+" "+(v?v.currentTime+" paused "+v.paused+" "+v.videoWidth:"no video")+" "+document.title})()'\'''
+Warning: Activity not started, intent has been delivered to currently running top-most instance.
++ sleep 2
++ shot 15-youtube-again
++ adb exec-out screencap -p
++ js 'Nav.home();1' 1
++ adb shell 'am start -n home.prayerclock/.MainActivity --es js '\''Nav.home();1'\'''
+Warning: Activity not started, intent has been delivered to currently running top-most instance.
++ sleep 1
++ adb shell input keyevent 4
++ sleep 1
++ adb shell input keyevent 4
++ sleep 2
++ . tools/new.sh
+++ '[' -f tools/onlyathan ']'
+++ js 'nmic.click();1' 4
+++ adb shell 'am start -n home.prayerclock/.MainActivity --es js '\''nmic.click();1'\'''
+Warning: Activity not started, intent has been delivered to currently running top-most instance.
+++ sleep 4
+++ shot 30-mic
+++ adb exec-out screencap -p
+++ top microphone
++++ adb shell dumpsys activity activities
++++ grep -m1 -i topResumedActivity
++++ adb shell dumpsys activity activities
++++ grep -m1 mLockTaskModeState
+++ note 'microphone:     topResumedActivity=ActivityRecord{cba5916 u0 com.google.android.permissioncontroller/com.android.permissioncontroller.permission.ui.GrantPermissionsActivity t8}     mLockTaskModeState=NONE'
+++ echo 'microphone:     topResumedActivity=ActivityRecord{cba5916 u0 com.google.android.permissioncontroller/com.android.permissioncontroller.permission.ui.GrantPermissionsActivity t8}     mLockTaskModeState=NONE'
+++ tee -a /home/runner/work/Prayerclock/Prayerclock/out-test/results.txt
+microphone:     topResumedActivity=ActivityRecord{cba5916 u0 com.google.android.permissioncontroller/com.android.permissioncontroller.permission.ui.GrantPermissionsActivity t8}     mLockTaskModeState=NONE
+++ taptext 'While using the app'
+++ adb shell uiautomator dump /sdcard/u.xml
++++ adb exec-out cat /sdcard/u.xml
++++ tr '>' '\n'
++++ tail -1
++++ grep -iE 'text="(While using the app)"'
++++ grep -oE 'bounds="[^"]+"'
++++ grep -oE '[0-9]+'
+++ set -- 492 536 1428 620
+++ '[' -n 620 ']'
+++ adb shell input tap 960 578
+++ sleep 5
+++ shot 31-listening
+++ adb exec-out screencap -p
+++ sleep 9
+++ shot 32-quiet
+++ adb exec-out screencap -p
+++ js va.textContent
+++ adb shell 'am start -n home.prayerclock/.MainActivity --es js '\''va.textContent'\'''
+Warning: Activity not started, intent has been delivered to currently running top-most instance.
+++ sleep 2
+++ alive
++++ adb get-state
+++ '[' device = device ']'
+++ timeout 15 adb shell true
+++ js 'Voice.close();nmic.click();Voice.hear(["when is Maghrib"]);1' 2
+++ adb shell 'am start -n home.prayerclock/.MainActivity --es js '\''Voice.close();nmic.click();Voice.hear(["when is Maghrib"]);1'\'''
+Warning: Activity not started, intent has been delivered to currently running top-most instance.
+++ sleep 2
+++ shot 33-answer
+++ adb exec-out screencap -p
+++ sleep 8
+++ js document.body.className
+++ adb shell 'am start -n home.prayerclock/.MainActivity --es js '\''document.body.className'\'''
+Warning: Activity not started, intent has been delivered to currently running top-most instance.
+++ sleep 2
+++ js 'Voice.close();Voice.open();aname.value="Noor";ame.value="Sho";agform.requestSubmit();1' 5
+++ adb shell 'am start -n home.prayerclock/.MainActivity --es js '\''Voice.close();Voice.open();aname.value="Noor";ame.value="Sho";agform.requestSubmit();1'\'''
+Warning: Activity not started, intent has been delivered to currently running top-most instance.
+++ sleep 5
+++ shot 38-teach
+++ adb exec-out screencap -p
+++ js 'localStorage.agent+" "+msg.textContent'
+++ adb shell 'am start -n home.prayerclock/.MainActivity --es js '\''localStorage.agent+" "+msg.textContent'\'''
+Warning: Activity not started, intent has been delivered to currently running top-most instance.
+++ sleep 2
+++ js 'Voice.heard(["hey noor"],true);Voice.heard(["hey nor"],true);tskip.click();Voice.heard(["hey noor when is asr"],true);1' 2
+++ adb shell 'am start -n home.prayerclock/.MainActivity --es js '\''Voice.heard(["hey noor"],true);Voice.heard(["hey nor"],true);tskip.click();Voice.heard(["hey noor when is asr"],true);1'\'''
+Warning: Activity not started, intent has been delivered to currently running top-most instance.
+++ sleep 2
+++ shot 39-named
+++ adb exec-out screencap -p
+++ js 'Voice.close();Voice.open();apick.click();1' 5
+++ adb shell 'am start -n home.prayerclock/.MainActivity --es js '\''Voice.close();Voice.open();apick.click();1'\'''
+Warning: Activity not started, intent has been delivered to currently running top-most instance.
+++ sleep 5
+++ shot 49-pictures
+++ adb exec-out screencap -p
+++ top 'picture chooser'
++++ adb shell dumpsys activity activities
++++ grep -m1 -i topResumedActivity
++++ adb shell dumpsys activity activities
++++ grep -m1 mLockTaskModeState
+++ note 'picture chooser:     topResumedActivity=ActivityRecord{4d8c0ae u0 com.google.android.providers.media.module/com.android.providers.media.photopicker.PhotoPickerActivity t8}     mLockTaskModeState=NONE'
+++ echo 'picture chooser:     topResumedActivity=ActivityRecord{4d8c0ae u0 com.google.android.providers.media.module/com.android.providers.media.photopicker.PhotoPickerActivity t8}     mLockTaskModeState=NONE'
+++ tee -a /home/runner/work/Prayerclock/Prayerclock/out-test/results.txt
+picture chooser:     topResumedActivity=ActivityRecord{4d8c0ae u0 com.google.android.providers.media.module/com.android.providers.media.photopicker.PhotoPickerActivity t8}     mLockTaskModeState=NONE
+++ adb shell input keyevent 4
+++ sleep 2
+++ js 'agent.querySelector(".done").click();1' 1
+++ adb shell 'am start -n home.prayerclock/.MainActivity --es js '\''agent.querySelector(".done").click();1'\'''
+Warning: Activity not started, intent has been delivered to currently running top-most instance.
+++ sleep 1
+++ js 'var d=new Date(Date.now()+60000);Alarms.add(d.getHours(),d.getMinutes(),[]);Voice.close();PAD.send({act:"youtube",q:"quran recitation"});1' 10
+++ adb shell 'am start -n home.prayerclock/.MainActivity --es js '\''var d=new Date(Date.now()+60000);Alarms.add(d.getHours(),d.getMinutes(),[]);Voice.close();PAD.send({act:"youtube",q:"quran recitation"});1'\'''
+Warning: Activity not started, intent has been delivered to currently running top-most instance.
+++ sleep 10
+++ shot 34-search
+++ adb exec-out screencap -p
+++ sleep 55
+++ shot 35-ringing
+++ adb exec-out screencap -p
++++ adb shell dumpsys audio
++++ grep -m1 USAGE_ALARM
++++ cut -c1-160
+++ note 'sound:   AudioPlaybackConfiguration piid:207 deviceId:2 type:android.media.MediaPlayer u/pid:10192/3833 state:started attr:AudioAttributes: usage=USAGE_ALARM content=C'
+++ echo 'sound:   AudioPlaybackConfiguration piid:207 deviceId:2 type:android.media.MediaPlayer u/pid:10192/3833 state:started attr:AudioAttributes: usage=USAGE_ALARM content=C'
+++ tee -a /home/runner/work/Prayerclock/Prayerclock/out-test/results.txt
+sound:   AudioPlaybackConfiguration piid:207 deviceId:2 type:android.media.MediaPlayer u/pid:10192/3833 state:started attr:AudioAttributes: usage=USAGE_ALARM content=C
++++ adb shell dumpsys alarm
++++ grep -c home.prayerclock
+++ note 'alarm set: 12'
+++ echo 'alarm set: 12'
+++ tee -a /home/runner/work/Prayerclock/Prayerclock/out-test/results.txt
+alarm set: 12
+++ taptext 'Snooze 10 min'
+++ adb shell uiautomator dump /sdcard/u.xml
++++ adb exec-out cat /sdcard/u.xml
++++ tr '>' '\n'
++++ grep -iE 'text="(Snooze 10 min)"'
++++ tail -1
++++ grep -oE 'bounds="[^"]+"'
++++ grep -oE '[0-9]+'
+++ set -- 721 827 1198 948
+++ '[' -n 948 ']'
+++ adb shell input tap 959 887
+++ sleep 3
+++ shot 36-snoozed
+++ adb exec-out screencap -p
+++ js localStorage.alarms
+++ adb shell 'am start -n home.prayerclock/.MainActivity --es js '\''localStorage.alarms'\'''
+Warning: Activity not started, intent has been delivered to currently running top-most instance.
+++ sleep 2
+++ js 'Alarms.off();Nav.home();1'
+++ adb shell 'am start -n home.prayerclock/.MainActivity --es js '\''Alarms.off();Nav.home();1'\'''
+Warning: Activity not started, intent has been delivered to currently running top-most instance.
+++ sleep 2
+++ adb shell input keyevent 4
+++ sleep 1
+++ adb shell input keyevent 4
+++ sleep 2
+++ adb shell appops set home.prayerclock SYSTEM_ALERT_WINDOW allow
+++ js 'var d=new Date(Date.now()+60000);Alarms.add(d.getHours(),d.getMinutes(),[]);1' 1
+++ adb shell 'am start -n home.prayerclock/.MainActivity --es js '\''var d=new Date(Date.now()+60000);Alarms.add(d.getHours(),d.getMinutes(),[]);1'\'''
+Warning: Activity not started, intent has been delivered to currently running top-most instance.
+++ sleep 1
+++ adb shell input keyevent 3
+++ sleep 3
+++ top 'left the clock'
++++ adb shell dumpsys activity activities
++++ grep -m1 -i topResumedActivity
++++ adb shell dumpsys activity activities
++++ grep -m1 mLockTaskModeState
+++ note 'left the clock:       topResumedActivity=ActivityRecord{97325d3 u0 com.google.android.apps.nexuslauncher/.NexusLauncherActivity t7}     mLockTaskModeState=NONE'
+++ echo 'left the clock:       topResumedActivity=ActivityRecord{97325d3 u0 com.google.android.apps.nexuslauncher/.NexusLauncherActivity t7}     mLockTaskModeState=NONE'
+++ tee -a /home/runner/work/Prayerclock/Prayerclock/out-test/results.txt
+left the clock:       topResumedActivity=ActivityRecord{97325d3 u0 com.google.android.apps.nexuslauncher/.NexusLauncherActivity t7}     mLockTaskModeState=NONE
+++ sleep 63
+++ top 'alarm brought it back'
++++ adb shell dumpsys activity activities
++++ grep -m1 -i topResumedActivity
++++ adb shell dumpsys activity activities
++++ grep -m1 mLockTaskModeState
+++ note 'alarm brought it back:     topResumedActivity=ActivityRecord{f2a60a0 u0 home.prayerclock/.MainActivity t8}     mLockTaskModeState=NONE'
+++ echo 'alarm brought it back:     topResumedActivity=ActivityRecord{f2a60a0 u0 home.prayerclock/.MainActivity t8}     mLockTaskModeState=NONE'
+++ tee -a /home/runner/work/Prayerclock/Prayerclock/out-test/results.txt
+alarm brought it back:     topResumedActivity=ActivityRecord{f2a60a0 u0 home.prayerclock/.MainActivity t8}     mLockTaskModeState=NONE
+++ shot 37-ringing-back
+++ adb exec-out screencap -p
+++ taptext Stop
+++ adb shell uiautomator dump /sdcard/u.xml
++++ adb exec-out cat /sdcard/u.xml
++++ grep -iE 'text="(Stop)"'
++++ tail -1
++++ tr '>' '\n'
++++ grep -oE 'bounds="[^"]+"'
++++ grep -oE '[0-9]+'
+++ set -- 727 628 1193 794
+++ '[' -n 794 ']'
+++ adb shell input tap 960 711
+++ sleep 2
+++ js localStorage.alarms
+++ adb shell 'am start -n home.prayerclock/.MainActivity --es js '\''localStorage.alarms'\'''
+Warning: Activity not started, intent has been delivered to currently running top-most instance.
+++ sleep 2
+++ js 'PAD.send({act:"pin"})' 3
+++ adb shell 'am start -n home.prayerclock/.MainActivity --es js '\''PAD.send({act:"pin"})'\'''
+Warning: Activity not started, intent has been delivered to currently running top-most instance.
+++ sleep 3
+++ shot 40-choose
+++ adb exec-out screencap -p
+++ js 'Lock.answer(false,0);kc.click();PAD.send({act:"code",make:true,code:"1234",old:"",pin:true});1' 4
+++ adb shell 'am start -n home.prayerclock/.MainActivity --es js '\''Lock.answer(false,0);kc.click();PAD.send({act:"code",make:true,code:"1234",old:"",pin:true});1'\'''
+Warning: Activity not started, intent has been delivered to currently running top-most instance.
+++ sleep 4
+++ shot 41-pinned
+++ adb exec-out screencap -p
+++ sleep 3
+++ taptext 'Got it'
+++ adb shell uiautomator dump /sdcard/u.xml
++++ adb exec-out cat /sdcard/u.xml
++++ tr '>' '\n'
++++ grep -iE 'text="(Got it)"'
++++ tail -1
++++ grep -oE 'bounds="[^"]+"'
++++ grep -oE '[0-9]+'
+++ set --
+++ '[' -n '' ']'
+++ sleep 6
+++ top pinned
++++ adb shell dumpsys activity activities
++++ grep -m1 -i topResumedActivity
++++ adb shell dumpsys activity activities
++++ grep -m1 mLockTaskModeState
+++ note 'pinned:     topResumedActivity=ActivityRecord{f2a60a0 u0 home.prayerclock/.MainActivity t8}     mLockTaskModeState=NONE'
+++ echo 'pinned:     topResumedActivity=ActivityRecord{f2a60a0 u0 home.prayerclock/.MainActivity t8}     mLockTaskModeState=NONE'
+++ tee -a /home/runner/work/Prayerclock/Prayerclock/out-test/results.txt
+pinned:     topResumedActivity=ActivityRecord{f2a60a0 u0 home.prayerclock/.MainActivity t8}     mLockTaskModeState=NONE
+++ js 'Faces.to("switch")' 3
+++ adb shell 'am start -n home.prayerclock/.MainActivity --es js '\''Faces.to("switch")'\'''
+Warning: Activity not started, intent has been delivered to currently running top-most instance.
+++ sleep 3
+++ adb shell input swipe 960 1198 960 600 150
+++ sleep .1
+++ shot 42-swiped-up
+++ adb exec-out screencap -p
+++ sleep 2
+++ shot 43-after
+++ adb exec-out screencap -p
+++ adb shell input swipe 960 1 960 600 150
+++ sleep 2
+++ shot 44-swiped-down
+++ adb exec-out screencap -p
+++ adb shell input keyevent 4
+++ adb shell input keyevent 3
+++ adb shell input keyevent 187
+++ sleep 2
+++ top 'after Home and Recents'
++++ adb shell dumpsys activity activities
++++ grep -m1 -i topResumedActivity
++++ adb shell dumpsys activity activities
++++ grep -m1 mLockTaskModeState
+++ note 'after Home and Recents:     topResumedActivity=ActivityRecord{f2a60a0 u0 home.prayerclock/.MainActivity t8}     mLockTaskModeState=PINNED'
+++ echo 'after Home and Recents:     topResumedActivity=ActivityRecord{f2a60a0 u0 home.prayerclock/.MainActivity t8}     mLockTaskModeState=PINNED'
+++ tee -a /home/runner/work/Prayerclock/Prayerclock/out-test/results.txt
+after Home and Recents:     topResumedActivity=ActivityRecord{f2a60a0 u0 home.prayerclock/.MainActivity t8}     mLockTaskModeState=PINNED
+++ js 'PAD.send({act:"settings",all:true});PAD.send({act:"home"});PAD.send({act:"open",name:"maps",apps:[]});1' 3
+++ adb shell 'am start -n home.prayerclock/.MainActivity --es js '\''PAD.send({act:"settings",all:true});PAD.send({act:"home"});PAD.send({act:"open",name:"maps",apps:[]});1'\'''
+Warning: Activity not started, intent has been delivered to currently running top-most instance.
+++ sleep 3
+++ top 'asked for other screens'
++++ adb shell dumpsys activity activities
++++ grep -m1 -i topResumedActivity
++++ adb shell dumpsys activity activities
++++ grep -m1 mLockTaskModeState
+++ note 'asked for other screens:     topResumedActivity=ActivityRecord{f2a60a0 u0 home.prayerclock/.MainActivity t8}     mLockTaskModeState=PINNED'
+++ echo 'asked for other screens:     topResumedActivity=ActivityRecord{f2a60a0 u0 home.prayerclock/.MainActivity t8}     mLockTaskModeState=PINNED'
+++ tee -a /home/runner/work/Prayerclock/Prayerclock/out-test/results.txt
+asked for other screens:     topResumedActivity=ActivityRecord{f2a60a0 u0 home.prayerclock/.MainActivity t8}     mLockTaskModeState=PINNED
+++ js 'Nav.home();Faces.settings();1' 2
+++ adb shell 'am start -n home.prayerclock/.MainActivity --es js '\''Nav.home();Faces.settings();1'\'''
+Warning: Activity not started, intent has been delivered to currently running top-most instance.
+++ sleep 2
+++ shot 45-asks
+++ adb exec-out screencap -p
+++ js 'PAD.send({act:"code",code:"9999"});1' 4
+++ adb shell 'am start -n home.prayerclock/.MainActivity --es js '\''PAD.send({act:"code",code:"9999"});1'\'''
+Warning: Activity not started, intent has been delivered to currently running top-most instance.
+++ sleep 4
+++ js kw.textContent
+++ adb shell 'am start -n home.prayerclock/.MainActivity --es js '\''kw.textContent'\'''
+Warning: Activity not started, intent has been delivered to currently running top-most instance.
+++ sleep 2
+++ js 'PAD.send({act:"code",code:"1234"});1' 5
+++ adb shell 'am start -n home.prayerclock/.MainActivity --es js '\''PAD.send({act:"code",code:"1234"});1'\'''
+Warning: Activity not started, intent has been delivered to currently running top-most instance.
+++ sleep 5
+++ shot 46-settings
+++ adb exec-out screencap -p
+++ js 'PAD.send({act:"settings",all:true});1' 4
+++ adb shell 'am start -n home.prayerclock/.MainActivity --es js '\''PAD.send({act:"settings",all:true});1'\'''
+Warning: Activity not started, intent has been delivered to currently running top-most instance.
+++ sleep 4
+++ top 'owner opened tablet settings'
++++ adb shell dumpsys activity activities
++++ grep -m1 -i topResumedActivity
++++ grep -m1 mLockTaskModeState
++++ adb shell dumpsys activity activities
+++ note 'owner opened tablet settings:     topResumedActivity=ActivityRecord{1567177 u0 com.android.settings/.homepage.SettingsHomepageActivity t8}     mLockTaskModeState=NONE'
+++ echo 'owner opened tablet settings:     topResumedActivity=ActivityRecord{1567177 u0 com.android.settings/.homepage.SettingsHomepageActivity t8}     mLockTaskModeState=NONE'
+++ tee -a /home/runner/work/Prayerclock/Prayerclock/out-test/results.txt
+owner opened tablet settings:     topResumedActivity=ActivityRecord{1567177 u0 com.android.settings/.homepage.SettingsHomepageActivity t8}     mLockTaskModeState=NONE
+++ adb shell input keyevent 4
+++ sleep 5
+++ shot 47-back
+++ adb exec-out screencap -p
+++ taptext 'Got it'
+++ adb shell uiautomator dump /sdcard/u.xml
++++ adb exec-out cat /sdcard/u.xml
++++ grep -iE 'text="(Got it)"'
++++ tr '>' '\n'
++++ tail -1
++++ grep -oE 'bounds="[^"]+"'
++++ grep -oE '[0-9]+'
+++ set --
+++ '[' -n '' ']'
+++ sleep 6
+++ top 'pinned again'
++++ adb shell dumpsys activity activities
++++ grep -m1 -i topResumedActivity
++++ adb shell dumpsys activity activities
++++ grep -m1 mLockTaskModeState
+++ note 'pinned again:     topResumedActivity=ActivityRecord{f2a60a0 u0 home.prayerclock/.MainActivity t8}     mLockTaskModeState=NONE'
+++ echo 'pinned again:     topResumedActivity=ActivityRecord{f2a60a0 u0 home.prayerclock/.MainActivity t8}     mLockTaskModeState=NONE'
+++ tee -a /home/runner/work/Prayerclock/Prayerclock/out-test/results.txt
+pinned again:     topResumedActivity=ActivityRecord{f2a60a0 u0 home.prayerclock/.MainActivity t8}     mLockTaskModeState=NONE
+++ js 'Nav.home();Faces.settings();PAD.send({act:"code",code:"1234"});1' 5
+++ adb shell 'am start -n home.prayerclock/.MainActivity --es js '\''Nav.home();Faces.settings();PAD.send({act:"code",code:"1234"});1'\'''
+Warning: Activity not started, intent has been delivered to currently running top-most instance.
+++ sleep 5
+++ js 'PAD.send({act:"pin"});1' 4
+++ adb shell 'am start -n home.prayerclock/.MainActivity --es js '\''PAD.send({act:"pin"});1'\'''
+Warning: Activity not started, intent has been delivered to currently running top-most instance.
+++ sleep 4
+++ top unpinned
++++ adb shell dumpsys activity activities
++++ grep -m1 -i topResumedActivity
++++ adb shell dumpsys activity activities
++++ grep -m1 mLockTaskModeState
+++ note 'unpinned:     topResumedActivity=ActivityRecord{f2a60a0 u0 home.prayerclock/.MainActivity t8}     mLockTaskModeState=NONE'
+++ echo 'unpinned:     topResumedActivity=ActivityRecord{f2a60a0 u0 home.prayerclock/.MainActivity t8}     mLockTaskModeState=NONE'
+++ tee -a /home/runner/work/Prayerclock/Prayerclock/out-test/results.txt
+unpinned:     topResumedActivity=ActivityRecord{f2a60a0 u0 home.prayerclock/.MainActivity t8}     mLockTaskModeState=NONE
++++ grep -c 'FATAL EXCEPTION' /home/runner/work/Prayerclock/Prayerclock/out-test/log.txt
+++ note 'crashes: 0'
+++ echo 'crashes: 0'
+++ tee -a /home/runner/work/Prayerclock/Prayerclock/out-test/results.txt
+crashes: 0
+++ js 'Nav.home();1' 1
+++ adb shell 'am start -n home.prayerclock/.MainActivity --es js '\''Nav.home();1'\'''
+Warning: Activity not started, intent has been delivered to currently running top-most instance.
+++ sleep 1
+++ . tools/athan.sh
++++ Q='tS.textContent+" | "+tP.textContent+" | load hidden "+load.hidden+" | "+innerWidth+"x"+innerHeight+" | "+document.fonts.check("40px KFGQPC Hafs")+" | "+document.querySelectorAll(".v").length'
++++ js 'Nav.home();Faces.to("switch");1' 3
++++ adb shell 'am start -n home.prayerclock/.MainActivity --es js '\''Nav.home();Faces.to("switch");1'\'''
+Warning: Activity not started, intent has been delivered to currently running top-most instance.
++++ sleep 3
++++ shot 50-circles
++++ adb exec-out screencap -p
++++ js 'PAD.send({act:"quran"})' 12
++++ adb shell 'am start -n home.prayerclock/.MainActivity --es js '\''PAD.send({act:"quran"})'\'''
+Warning: Activity not started, intent has been delivered to currently running top-most instance.
++++ sleep 12
++++ shot 51-quran
++++ adb exec-out screencap -p
++++ bk 'tS.textContent+" | "+tP.textContent+" | load hidden "+load.hidden+" | "+innerWidth+"x"+innerHeight+" | "+document.fonts.check("40px KFGQPC Hafs")+" | "+document.querySelectorAll(".v").length'
++++ adb shell 'am start -n home.prayerclock/.MainActivity --es book '\''tS.textContent+" | "+tP.textContent+" | load hidden "+load.hidden+" | "+innerWidth+"x"+innerHeight+" | "+document.fonts.check("40px KFGQPC Hafs")+" | "+document.querySelectorAll(".v").length'\'''
+Warning: Activity not started, intent has been delivered to currently running top-most instance.
++++ sleep 2
++++ bk 'document.querySelector("#nextB").click();document.querySelector("#nextB").click();1' 4
++++ adb shell 'am start -n home.prayerclock/.MainActivity --es book '\''document.querySelector("#nextB").click();document.querySelector("#nextB").click();1'\'''
+Warning: Activity not started, intent has been delivered to currently running top-most instance.
++++ sleep 4
++++ bk 'document.querySelector("#rib").click();document.querySelector("#setB").click();1' 3
++++ adb shell 'am start -n home.prayerclock/.MainActivity --es book '\''document.querySelector("#rib").click();document.querySelector("#setB").click();1'\'''
+Warning: Activity not started, intent has been delivered to currently running top-most instance.
++++ sleep 3
++++ shot 52-quran-settings
++++ adb exec-out screencap -p
++++ adb shell input keyevent 4
++++ sleep 2
++++ bk 'document.querySelector("#setS").hidden'
++++ adb shell 'am start -n home.prayerclock/.MainActivity --es book '\''document.querySelector("#setS").hidden'\'''
+Warning: Activity not started, intent has been delivered to currently running top-most instance.
++++ sleep 2
++++ adb shell input keyevent 4
++++ sleep 2
++++ js 'document.body.className+" quran closed"'
++++ adb shell 'am start -n home.prayerclock/.MainActivity --es js '\''document.body.className+" quran closed"'\'''
+Warning: Activity not started, intent has been delivered to currently running top-most instance.
++++ sleep 2
++++ js 'PAD.send({act:"quran"})' 10
++++ adb shell 'am start -n home.prayerclock/.MainActivity --es js '\''PAD.send({act:"quran"})'\'''
+Warning: Activity not started, intent has been delivered to currently running top-most instance.
++++ sleep 10
++++ bk 'tS.textContent+" | "+tP.textContent+" | load hidden "+load.hidden+" | "+innerWidth+"x"+innerHeight+" | "+document.fonts.check("40px KFGQPC Hafs")+" | "+document.querySelectorAll(".v").length'
++++ adb shell 'am start -n home.prayerclock/.MainActivity --es book '\''tS.textContent+" | "+tP.textContent+" | load hidden "+load.hidden+" | "+innerWidth+"x"+innerHeight+" | "+document.fonts.check("40px KFGQPC Hafs")+" | "+document.querySelectorAll(".v").length'\'''
+Warning: Activity not started, intent has been delivered to currently running top-most instance.
++++ sleep 2
++++ shot 53-quran-again
++++ adb exec-out screencap -p
++++ bk 'var a=document.createElement("a");a.href="https://quran.com/2/255";document.body.appendChild(a);a.click();1' 15
++++ adb shell 'am start -n home.prayerclock/.MainActivity --es book '\''var a=document.createElement("a");a.href="https://quran.com/2/255";document.body.appendChild(a);a.click();1'\'''
+Warning: Activity not started, intent has been delivered to currently running top-most instance.
++++ sleep 15
++++ shot 54-qurancom
++++ adb exec-out screencap -p
++++ bk location.href
++++ adb shell 'am start -n home.prayerclock/.MainActivity --es book '\''location.href'\'''
+Warning: Activity not started, intent has been delivered to currently running top-most instance.
++++ sleep 2
++++ bk 'location.href="https://example.com/";1' 4
++++ adb shell 'am start -n home.prayerclock/.MainActivity --es book '\''location.href="https://example.com/";1'\'''
+Warning: Activity not started, intent has been delivered to currently running top-most instance.
++++ sleep 4
++++ bk location.href
++++ adb shell 'am start -n home.prayerclock/.MainActivity --es book '\''location.href'\'''
+Warning: Activity not started, intent has been delivered to currently running top-most instance.
++++ sleep 2
++++ adb shell input keyevent 4
++++ sleep 8
++++ bk 'location.href+" "+tP.textContent'
++++ adb shell 'am start -n home.prayerclock/.MainActivity --es book '\''location.href+" "+tP.textContent'\'''
+Warning: Activity not started, intent has been delivered to currently running top-most instance.
++++ sleep 2
++++ taptext Home
++++ adb shell uiautomator dump /sdcard/u.xml
+++++ adb exec-out cat /sdcard/u.xml
+++++ tr '>' '\n'
+++++ grep -iE 'text="(Home)"'
+++++ tail -1
+++++ grep -oE 'bounds="[^"]+"'
+++++ grep -oE '[0-9]+'
++++ set -- 166 1124 286 1189
++++ '[' -n 1189 ']'
++++ adb shell input tap 226 1156
++++ sleep 2
++++ shot 55-home
++++ adb exec-out screencap -p
++++ js 'Athan.open(true);1' 2
++++ adb shell 'am start -n home.prayerclock/.MainActivity --es js '\''Athan.open(true);1'\'''
+Warning: Activity not started, intent has been delivered to currently running top-most instance.
++++ sleep 2
++++ shot 56-athan
++++ adb exec-out screencap -p
++++ js 'document.querySelector("[data-a=try][data-i=zahrani]").click();1' 12
++++ adb shell 'am start -n home.prayerclock/.MainActivity --es js '\''document.querySelector("[data-a=try][data-i=zahrani]").click();1'\'''
+Warning: Activity not started, intent has been delivered to currently running top-most instance.
++++ sleep 12
++++ shot 57-listening
++++ adb exec-out screencap -p
++++ js 'document.querySelector("[data-a=try][data-i=zahrani]").textContent'
++++ adb shell 'am start -n home.prayerclock/.MainActivity --es js '\''document.querySelector("[data-a=try][data-i=zahrani]").textContent'\'''
+Warning: Activity not started, intent has been delivered to currently running top-most instance.
++++ sleep 2
+++++ adb shell dumpsys audio
+++++ grep -m1 USAGE_ALARM
+++++ cut -c1-200
++++ note 'listening:   AudioPlaybackConfiguration piid:263 deviceId:2 type:android.media.MediaPlayer u/pid:10192/3833 state:started attr:AudioAttributes: usage=USAGE_ALARM content=CONTENT_TYPE_MUSIC flags=0x800 tags= bund'
++++ echo 'listening:   AudioPlaybackConfiguration piid:263 deviceId:2 type:android.media.MediaPlayer u/pid:10192/3833 state:started attr:AudioAttributes: usage=USAGE_ALARM content=CONTENT_TYPE_MUSIC flags=0x800 tags= bund'
++++ tee -a /home/runner/work/Prayerclock/Prayerclock/out-test/results.txt
+listening:   AudioPlaybackConfiguration piid:263 deviceId:2 type:android.media.MediaPlayer u/pid:10192/3833 state:started attr:AudioAttributes: usage=USAGE_ALARM content=CONTENT_TYPE_MUSIC flags=0x800 tags= bund
++++ js 'document.querySelector("[data-a=try][data-i=zahrani]").click();1' 2
++++ adb shell 'am start -n home.prayerclock/.MainActivity --es js '\''document.querySelector("[data-a=try][data-i=zahrani]").click();1'\'''
+Warning: Activity not started, intent has been delivered to currently running top-most instance.
++++ sleep 2
++++ for v in ozcan alafasy-2 own-fajr
++++ js 'document.querySelector("[data-a=try][data-i=ozcan]").click();1' 9
++++ adb shell 'am start -n home.prayerclock/.MainActivity --es js '\''document.querySelector("[data-a=try][data-i=ozcan]").click();1'\'''
+Warning: Activity not started, intent has been delivered to currently running top-most instance.
++++ sleep 9
++++ for v in ozcan alafasy-2 own-fajr
++++ js 'document.querySelector("[data-a=try][data-i=alafasy-2]").click();1' 9
++++ adb shell 'am start -n home.prayerclock/.MainActivity --es js '\''document.querySelector("[data-a=try][data-i=alafasy-2]").click();1'\'''
+Warning: Activity not started, intent has been delivered to currently running top-most instance.
++++ sleep 9
++++ for v in ozcan alafasy-2 own-fajr
++++ js 'document.querySelector("[data-a=try][data-i=own-fajr]").click();1' 9
++++ adb shell 'am start -n home.prayerclock/.MainActivity --es js '\''document.querySelector("[data-a=try][data-i=own-fajr]").click();1'\'''
+Warning: Activity not started, intent has been delivered to currently running top-most instance.
++++ sleep 9
++++ js 'document.querySelector("[data-a=try][data-i=own-fajr]").click();atdone.click();1'
++++ adb shell 'am start -n home.prayerclock/.MainActivity --es js '\''document.querySelector("[data-a=try][data-i=own-fajr]").click();atdone.click();1'\'''
+Warning: Activity not started, intent has been delivered to currently running top-most instance.
++++ sleep 2
+++++ adb exec-out run-as home.prayerclock ls files/athan
+++++ tr '\r\n' '  '
++++ note 'voices kept: alafasy-2.mp3  alafasy-fajr.mp3  alafasy.mp3  ozcan.mp3  zahrani.mp3 '
++++ echo 'voices kept: alafasy-2.mp3  alafasy-fajr.mp3  alafasy.mp3  ozcan.mp3  zahrani.mp3 '
++++ tee -a /home/runner/work/Prayerclock/Prayerclock/out-test/results.txt
+voices kept: alafasy-2.mp3  alafasy-fajr.mp3  alafasy.mp3  ozcan.mp3  zahrani.mp3 
++++ V='(function(){var v=document.querySelector("video");return v?v.currentTime+" paused "+v.paused:"no video"})()'
++++ soon 4 50000
++++ js 'Faces.told=(function(T){var a=T.day.a.slice();a[4]=new Date(Date.now()+50000);return Object.assign({},T,{day:Object.assign({},T.day,{a:a})})})(Faces.told);Object.keys(JSON.parse(localStorage.athan).done).length' 1
++++ adb shell 'am start -n home.prayerclock/.MainActivity --es js '\''Faces.told=(function(T){var a=T.day.a.slice();a[4]=new Date(Date.now()+50000);return Object.assign({},T,{day:Object.assign({},T.day,{a:a})})})(Faces.told);Object.keys(JSON.parse(localStorage.athan).done).length'\'''
+Warning: Activity not started, intent has been delivered to currently running top-most instance.
++++ sleep 1
++++ js 'PAD.send({act:"youtube"})' 8
++++ adb shell 'am start -n home.prayerclock/.MainActivity --es js '\''PAD.send({act:"youtube"})'\'''
+Warning: Activity not started, intent has been delivered to currently running top-most instance.
++++ sleep 8
++++ tb 'var c=document.createElement("canvas"),v=document.createElement("video");c.getContext("2d");v.muted=true;document.querySelectorAll("video").forEach(function(x){x.remove()});v.srcObject=c.captureStream(5);document.documentElement.prepend(v);v.play();setInterval(function(){c.getContext("2d").fillRect(0,0,9,9)},200);1' 5
++++ adb shell 'am start -n home.prayerclock/.MainActivity --es tube '\''var c=document.createElement("canvas"),v=document.createElement("video");c.getContext("2d");v.muted=true;document.querySelectorAll("video").forEach(function(x){x.remove()});v.srcObject=c.captureStream(5);document.documentElement.prepend(v);v.play();setInterval(function(){c.getContext("2d").fillRect(0,0,9,9)},200);1'\'''
+Warning: Activity not started, intent has been delivered to currently running top-most instance.
++++ sleep 5
++++ tb '(function(){var v=document.querySelector("video");return v?v.currentTime+" paused "+v.paused:"no video"})()'
++++ adb shell 'am start -n home.prayerclock/.MainActivity --es tube '\''(function(){var v=document.querySelector("video");return v?v.currentTime+" paused "+v.paused:"no video"})()'\'''
+Warning: Activity not started, intent has been delivered to currently running top-most instance.
++++ sleep 2
++++ sleep 36
++++ shot 58-athan-calls
++++ adb exec-out screencap -p
++++ tb '(function(){var v=document.querySelector("video");return v?v.currentTime+" paused "+v.paused:"no video"})()'
++++ adb shell 'am start -n home.prayerclock/.MainActivity --es tube '\''(function(){var v=document.querySelector("video");return v?v.currentTime+" paused "+v.paused:"no video"})()'\'''
+Warning: Activity not started, intent has been delivered to currently running top-most instance.
++++ sleep 2
+++++ adb shell dumpsys audio
+++++ grep USAGE_ALARM
+++++ grep -m1 started
+++++ cut -c1-200
++++ note 'athan sound:   AudioPlaybackConfiguration piid:303 deviceId:2 type:android.media.MediaPlayer u/pid:10192/3833 state:started attr:AudioAttributes: usage=USAGE_ALARM content=CONTENT_TYPE_MUSIC flags=0x800 tags= bund'
++++ echo 'athan sound:   AudioPlaybackConfiguration piid:303 deviceId:2 type:android.media.MediaPlayer u/pid:10192/3833 state:started attr:AudioAttributes: usage=USAGE_ALARM content=CONTENT_TYPE_MUSIC flags=0x800 tags= bund'
++++ tee -a /home/runner/work/Prayerclock/Prayerclock/out-test/results.txt
+athan sound:   AudioPlaybackConfiguration piid:303 deviceId:2 type:android.media.MediaPlayer u/pid:10192/3833 state:started attr:AudioAttributes: usage=USAGE_ALARM content=CONTENT_TYPE_MUSIC flags=0x800 tags= bund
+++++ adb shell cmd media_session volume --stream 4 --get
+++++ tail -1
++++ note 'alarm volume: [V] volume is 5 in range [1..7]'
++++ echo 'alarm volume: [V] volume is 5 in range [1..7]'
++++ tee -a /home/runner/work/Prayerclock/Prayerclock/out-test/results.txt
+alarm volume: [V] volume is 5 in range [1..7]
++++ adb shell input tap 960 918
++++ sleep 3
++++ tb '(function(){var v=document.querySelector("video");return v?v.currentTime+" paused "+v.paused:"no video"})()'
++++ adb shell 'am start -n home.prayerclock/.MainActivity --es tube '\''(function(){var v=document.querySelector("video");return v?v.currentTime+" paused "+v.paused:"no video"})()'\'''
+Warning: Activity not started, intent has been delivered to currently running top-most instance.
++++ sleep 2
++++ tb '(function(){var v=document.querySelector("video");return v?v.currentTime+" paused "+v.paused:"no video"})()'
++++ adb shell 'am start -n home.prayerclock/.MainActivity --es tube '\''(function(){var v=document.querySelector("video");return v?v.currentTime+" paused "+v.paused:"no video"})()'\'''
+Warning: Activity not started, intent has been delivered to currently running top-most instance.
++++ sleep 2
+++++ adb shell cmd media_session volume --stream 4 --get
+++++ tail -1
++++ note 'alarm volume after: [V] volume is 6 in range [1..7]'
++++ echo 'alarm volume after: [V] volume is 6 in range [1..7]'
++++ tee -a /home/runner/work/Prayerclock/Prayerclock/out-test/results.txt
+alarm volume after: [V] volume is 6 in range [1..7]
++++ js 'Athan.calling()'
++++ adb shell 'am start -n home.prayerclock/.MainActivity --es js '\''Athan.calling()'\'''
+Warning: Activity not started, intent has been delivered to currently running top-most instance.
++++ sleep 2
++++ js 'Nav.home();1' 1
++++ adb shell 'am start -n home.prayerclock/.MainActivity --es js '\''Nav.home();1'\'''
+Warning: Activity not started, intent has been delivered to currently running top-most instance.
++++ sleep 1
++++ adb shell input keyevent 4
++++ sleep 1
++++ adb shell input keyevent 4
++++ sleep 2
++++ soon 3 45000
++++ js 'Faces.told=(function(T){var a=T.day.a.slice();a[3]=new Date(Date.now()+45000);return Object.assign({},T,{day:Object.assign({},T.day,{a:a})})})(Faces.told);Object.keys(JSON.parse(localStorage.athan).done).length' 1
++++ adb shell 'am start -n home.prayerclock/.MainActivity --es js '\''Faces.told=(function(T){var a=T.day.a.slice();a[3]=new Date(Date.now()+45000);return Object.assign({},T,{day:Object.assign({},T.day,{a:a})})})(Faces.told);Object.keys(JSON.parse(localStorage.athan).done).length'\'''
+Warning: Activity not started, intent has been delivered to currently running top-most instance.
++++ sleep 1
++++ adb shell input keyevent 3
++++ sleep 3
++++ top 'left the clock'
+++++ adb shell dumpsys activity activities
+++++ grep -m1 -i topResumedActivity
+++++ adb shell dumpsys activity activities
+++++ grep -m1 mLockTaskModeState
++++ note 'left the clock:     topResumedActivity=ActivityRecord{f2a60a0 u0 home.prayerclock/.MainActivity t8}     mLockTaskModeState=PINNED'
++++ echo 'left the clock:     topResumedActivity=ActivityRecord{f2a60a0 u0 home.prayerclock/.MainActivity t8}     mLockTaskModeState=PINNED'
++++ tee -a /home/runner/work/Prayerclock/Prayerclock/out-test/results.txt
+left the clock:     topResumedActivity=ActivityRecord{f2a60a0 u0 home.prayerclock/.MainActivity t8}     mLockTaskModeState=PINNED
++++ sleep 50
++++ top 'the Athan brought it back'
+++++ adb shell dumpsys activity activities
+++++ grep -m1 -i topResumedActivity
+++++ adb shell dumpsys activity activities
+++++ grep -m1 mLockTaskModeState
++++ note 'the Athan brought it back:     topResumedActivity=ActivityRecord{f2a60a0 u0 home.prayerclock/.MainActivity t8}     mLockTaskModeState=PINNED'
++++ echo 'the Athan brought it back:     topResumedActivity=ActivityRecord{f2a60a0 u0 home.prayerclock/.MainActivity t8}     mLockTaskModeState=PINNED'
++++ tee -a /home/runner/work/Prayerclock/Prayerclock/out-test/results.txt
+the Athan brought it back:     topResumedActivity=ActivityRecord{f2a60a0 u0 home.prayerclock/.MainActivity t8}     mLockTaskModeState=PINNED
++++ shot 59-back
++++ adb exec-out screencap -p
++++ adb shell input keyevent 4
++++ sleep 2
++++ js 'Athan.calling()'
++++ adb shell 'am start -n home.prayerclock/.MainActivity --es js '\''Athan.calling()'\'''
+Warning: Activity not started, intent has been delivered to currently running top-most instance.
++++ sleep 2
++++ js 'PAD.send({act:"athan",id:"missing",url:"https://cdn.aladhan.com/audio/adhans/none.mp3",sha:"",db:0,vol:.5,fajr:true,label:"Fajr",time:"5:40 AM",more:"Iqamah at 6:30 AM\nMishary Alafasy"});1' 6
++++ adb shell 'am start -n home.prayerclock/.MainActivity --es js '\''PAD.send({act:"athan",id:"missing",url:"https://cdn.aladhan.com/audio/adhans/none.mp3",sha:"",db:0,vol:.5,fajr:true,label:"Fajr",time:"5:40 AM",more:"Iqamah at 6:30 AM\nMishary Alafasy"});1'\'''
+Warning: Activity not started, intent has been delivered to currently running top-most instance.
++++ sleep 6
++++ shot 60-own
++++ adb exec-out screencap -p
++++ sleep 104
+++++ adb shell dumpsys audio
+++++ grep -c 'USAGE_ALARM.*started'
++++ note 'after it ended: 0'
++++ echo 'after it ended: 0'
++++ tee -a /home/runner/work/Prayerclock/Prayerclock/out-test/results.txt
+after it ended: 0
++++ shot 61-ended
++++ adb exec-out screencap -p
++++ tail -60
++++ grep -E 'athan|quran|book' /home/runner/work/Prayerclock/Prayerclock/out-test/log.txt
++++ cut -c1-260
+++++ grep -c 'FATAL EXCEPTION' /home/runner/work/Prayerclock/Prayerclock/out-test/log.txt
++++ note 'crashes: 0'
++++ echo 'crashes: 0'
++++ tee -a /home/runner/work/Prayerclock/Prayerclock/out-test/results.txt
+crashes: 0
++ sleep 6
++ clip 0 9 libx264
++ ffmpeg -loglevel error -re -f lavfi -i testsrc2=s=1280x720:r=15 -t 9 -c:v libx264 -preset ultrafast -g 15 -pix_fmt yuv420p -f rtsp -rtsp_transport tcp rtsp://127.0.0.1:8654/live0
++ shot 5-camera
++ adb exec-out screencap -p
++ sleep 9
++ shot 6-after
++ adb exec-out screencap -p
++ clip 1 10 libx265
++ sleep 8
++ ffmpeg -loglevel error -re -f lavfi -i testsrc2=s=1280x720:r=15 -t 10 -c:v libx265 -preset ultrafast -g 15 -pix_fmt yuv420p -f rtsp -rtsp_transport tcp rtsp://127.0.0.1:8654/live1
++ clip 2 10 libx264
++ ffmpeg -loglevel error -re -f lavfi -i testsrc2=s=1280x720:r=15 -t 10 -c:v libx264 -preset ultrafast -g 15 -pix_fmt yuv420p -f rtsp -rtsp_transport tcp rtsp://127.0.0.1:8654/live2
+x265 [info]: HEVC encoder version 4.1+1-1d117be
+x265 [info]: build info [Linux][GCC 15.2.0][64 bit] 8bit+10bit+12bit
+x265 [info]: using cpu capabilities: MMX2 SSE2Fast LZCNT SSSE3 SSE4.2 AVX FMA3 BMI2 AVX2
+x265 [info]: Main profile, Level-3.1 (Main tier)
+x265 [info]: Thread pool created using 4 threads
+x265 [info]: Slices                              : 1
+x265 [info]: frame threads / pool features       : 2 / wpp(23 rows)
+x265 [info]: Coding QT: max CU size, min CU size : 32 / 16
+x265 [info]: Residual QT: max TU size, max depth : 32 / 1 inter / 1 intra
+x265 [info]: ME / range / subpel / merge         : dia / 57 / 0 / 2
+x265 [info]: Lookahead / bframes / badapt        : 5 / 3 / 0
+x265 [info]: b-pyramid / weightp / weightb       : 1 / 0 / 0
+x265 [info]: References / ref-limit  cu / depth  : 1 / off / off
+x265 [info]: AQ: mode / str / qg-size / cu-tree  : 1 / 0.0 / 32 / 1
+x265 [info]: Rate Control / qCompress            : CRF-28.0 / 0.60
+x265 [info]: tools: rd=2 psy-rd=2.00 early-skip rskip mode=1 tmvp fast-intra
+x265 [info]: tools: strong-intra-smoothing lslices=4 deblock
++ shot 7-two
++ adb exec-out screencap -p
++ sleep 10
+x265 [info]: frame I:     10, Avg QP:29.10  kb/s: 3523.26 
+x265 [info]: frame P:     31, Avg QP:31.04  kb/s: 2318.09 
+x265 [info]: frame B:    109, Avg QP:33.63  kb/s: 1057.65 
+
+encoded 150 frames in 9.78s (15.34 fps), 1482.51 kb/s, Avg QP:32.79
+++ running
+++ adb exec-out run-as home.prayerclock ls files/web
+++ tr '\r\n' '  '
++ note 'screens at first: 1000 '
++ echo 'screens at first: 1000 '
++ tee -a /home/runner/work/Prayerclock/Prayerclock/out-test/results.txt
+screens at first: 1000 
++ cp /tmp/up2/PrayerClock.apk /tmp/up2/manifest.json /tmp/up2/manifest.sig /tmp/up2/web.zip /tmp/up/
++ sleep 50
+++ running
+++ adb exec-out run-as home.prayerclock ls files/web
+++ tr '\r\n' '  '
++ note 'after an update: 1000  1001 '
++ echo 'after an update: 1000  1001 '
++ tee -a /home/runner/work/Prayerclock/Prayerclock/out-test/results.txt
+after an update: 1000  1001 
++ shot 8-updated
++ adb exec-out screencap -p
++ cp /tmp/up3/PrayerClock.apk /tmp/up3/manifest.json /tmp/up3/manifest.sig /tmp/up3/web.zip /tmp/up/
++ sleep 60
+++ running
+++ adb exec-out run-as home.prayerclock ls files/web
+++ tr '\r\n' '  '
+++ adb exec-out run-as home.prayerclock cat shared_prefs/updates.xml
+++ tr -d '\n '
++ note 'after a broken update: 1000  1001  <?xmlversion='\''1.0'\''encoding='\''utf-8'\''standalone='\''yes'\''?><map><intname="unpackedBy"value="1000"/><setname="bad"><string>1002</string></set><intname="base"value="1000"/></map>'
++ echo 'after a broken update: 1000  1001  <?xmlversion='\''1.0'\''encoding='\''utf-8'\''standalone='\''yes'\''?><map><intname="unpackedBy"value="1000"/><setname="bad"><string>1002</string></set><intname="base"value="1000"/></map>'
++ tee -a /home/runner/work/Prayerclock/Prayerclock/out-test/results.txt
+after a broken update: 1000  1001  <?xmlversion='1.0'encoding='utf-8'standalone='yes'?><map><intname="unpackedBy"value="1000"/><setname="bad"><string>1002</string></set><intname="base"value="1000"/></map>
++ shot 9-after-broken
++ adb exec-out screencap -p
++ cp /tmp/up4/PrayerClock.apk /tmp/up4/manifest.json /tmp/up4/manifest.sig /tmp/up4/web.zip /tmp/up/
++ sleep 45
+++ running
+++ adb exec-out run-as home.prayerclock ls files/web
+++ tr '\r\n' '  '
++ note 'after an update signed by someone else: 1000  1001 '
++ echo 'after an update signed by someone else: 1000  1001 '
++ tee -a /home/runner/work/Prayerclock/Prayerclock/out-test/results.txt
+after an update signed by someone else: 1000  1001 
++ adb shell appops set home.prayerclock SYSTEM_ALERT_WINDOW allow
++ cp /tmp/up5/PrayerClock.apk /tmp/up5/manifest.json /tmp/up5/manifest.sig /tmp/up5/web.zip /tmp/up/
+++ adb shell appops get home.prayerclock REQUEST_INSTALL_PACKAGES
+++ tr -d '\r\n'
++ note 'may install: No operations.Default mode: default'
++ echo 'may install: No operations.Default mode: default'
++ tee -a /home/runner/work/Prayerclock/Prayerclock/out-test/results.txt
+may install: No operations.Default mode: default
++ sleep 3
++ js 'PAD.send({act:"update"})' 12
++ adb shell 'am start -n home.prayerclock/.MainActivity --es js '\''PAD.send({act:"update"})'\'''
+Warning: Activity not started, intent has been delivered to currently running top-most instance.
++ sleep 12
++ shot 25-allow
++ adb exec-out screencap -p
+++ adb shell dumpsys activity activities
+++ grep -m1 -i ResumedActivity
++ note 'asking:     topResumedActivity=ActivityRecord{f2a60a0 u0 home.prayerclock/.MainActivity t8}'
++ echo 'asking:     topResumedActivity=ActivityRecord{f2a60a0 u0 home.prayerclock/.MainActivity t8}'
++ tee -a /home/runner/work/Prayerclock/Prayerclock/out-test/results.txt
+asking:     topResumedActivity=ActivityRecord{f2a60a0 u0 home.prayerclock/.MainActivity t8}
++ adb shell input tap 1856 560
++ sleep 3
++ shot 26-allowed
++ adb exec-out screencap -p
++ adb shell input keyevent 4
++ sleep 6
++ js 'PAD.send({act:"update"})' 1
++ adb shell 'am start -n home.prayerclock/.MainActivity --es js '\''PAD.send({act:"update"})'\'''
+Warning: Activity not started, intent has been delivered to currently running top-most instance.
++ sleep 1
++ shot 27-going
++ adb exec-out screencap -p
++ sleep 75
+++ grep versionCode
+++ adb shell dumpsys package home.prayerclock
+++ tr -d '\r'
++ note 'app version now:     versionCode=1000 minSdk=30 targetSdk=35'
++ echo 'app version now:     versionCode=1000 minSdk=30 targetSdk=35'
++ tee -a /home/runner/work/Prayerclock/Prayerclock/out-test/results.txt
+app version now:     versionCode=1000 minSdk=30 targetSdk=35
++ shot 10-app-update
++ adb exec-out screencap -p
+++ adb shell dumpsys activity activities
+++ grep -m1 -i ResumedActivity
++ note 'on screen:     topResumedActivity=ActivityRecord{f2a60a0 u0 home.prayerclock/.MainActivity t8}'
++ echo 'on screen:     topResumedActivity=ActivityRecord{f2a60a0 u0 home.prayerclock/.MainActivity t8}'
++ tee -a /home/runner/work/Prayerclock/Prayerclock/out-test/results.txt
+on screen:     topResumedActivity=ActivityRecord{f2a60a0 u0 home.prayerclock/.MainActivity t8}
++ '[' -f tools/onlyupdate ']'
++ adb shell am start -W -n home.prayerclock/.MainActivity
+Starting: Intent { cmp=home.prayerclock/.MainActivity }
+Warning: Activity not started, intent has been delivered to currently running top-most instance.
+Status: ok
+LaunchState: UNKNOWN (0)
+Activity: home.prayerclock/.MainActivity
+TotalTime: 0
+WaitTime: 3
+Complete
++ sleep 8
++ sw 50 4 50 60
++ adb shell input swipe 960 48 960 720 250
++ sleep 3
++ shot 11-panel
++ adb exec-out screencap -p
++ sw 50 60 50 10
++ adb shell input swipe 960 720 960 120 250
++ sleep 3
++ adb shell appops write-settings
+Current settings written.
++ adb shell reboot
++ sleep 5
++ timeout 200 adb wait-for-device shell 'while [ -z "$(getprop sys.boot_completed)" ]; do sleep 2; done'
++ sleep 120
++ adb logcat -d -v time
++ grep -iE 'PrayerClock|background activity'
++ tail -20
++ shot 12-after-restart
++ adb exec-out screencap -p
+++ adb shell dumpsys activity activities
+++ grep -m1 -i ResumedActivity
++ note 'after a restart:     topResumedActivity=ActivityRecord{264b3a2 u0 home.prayerclock/.MainActivity t10}'
++ echo 'after a restart:     topResumedActivity=ActivityRecord{264b3a2 u0 home.prayerclock/.MainActivity t10}'
++ tee -a /home/runner/work/Prayerclock/Prayerclock/out-test/results.txt
+after a restart:     topResumedActivity=ActivityRecord{264b3a2 u0 home.prayerclock/.MainActivity t10}
+++ grep -c 'FATAL EXCEPTION' /home/runner/work/Prayerclock/Prayerclock/out-test/log.txt
++ note 'crashes: 0'
++ echo 'crashes: 0'
++ tee -a /home/runner/work/Prayerclock/Prayerclock/out-test/results.txt
+crashes: 0
++ adb shell dumpsys gfxinfo home.prayerclock
++ head -30
++ exit 0

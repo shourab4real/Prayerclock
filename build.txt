@@ -1,0 +1,50 @@
+Note: Some input files use or override a deprecated API.
+Note: Recompile with -Xlint:deprecation for details.
+app 1000, screens 1000
+total 56068
+drwxr-xr-x  2 runner runner     4096 Jan  2 09:08 .
+drwxr-xr-x 11 runner runner     4096 Jan  2 09:07 ..
+-rw-r--r--  1 runner runner 56592039 Jan  2 09:08 PrayerClock.apk
+-rw-r--r--  1 runner runner      187 Jan  2 09:08 manifest.json
+-rw-r--r--  1 runner runner      256 Jan  2 09:08 manifest.sig
+-rw-r--r--  1 runner runner   801035 Jan  2 09:08 web.zip
+Note: Some input files use or override a deprecated API.
+Note: Recompile with -Xlint:deprecation for details.
+app 1000, screens 1001
+total 56068
+drwxr-xr-x  2 runner runner     4096 Jan  2 09:08 .
+drwxrwxrwt 15 root   root       4096 Jan  2 09:08 ..
+-rw-r--r--  1 runner runner 56592039 Jan  2 09:08 PrayerClock.apk
+-rw-r--r--  1 runner runner      187 Jan  2 09:08 manifest.json
+-rw-r--r--  1 runner runner      256 Jan  2 09:08 manifest.sig
+-rw-r--r--  1 runner runner   801035 Jan  2 09:08 web.zip
+Note: Some input files use or override a deprecated API.
+Note: Recompile with -Xlint:deprecation for details.
+app 1000, screens 1002
+total 56064
+drwxr-xr-x  2 runner runner     4096 Jan  2 09:08 .
+drwxrwxrwt 17 root   root       4096 Jan  2 09:08 ..
+-rw-r--r--  1 runner runner 56587943 Jan  2 09:08 PrayerClock.apk
+-rw-r--r--  1 runner runner      187 Jan  2 09:08 manifest.json
+-rw-r--r--  1 runner runner      256 Jan  2 09:08 manifest.sig
+-rw-r--r--  1 runner runner   799724 Jan  2 09:08 web.zip
+Note: Some input files use or override a deprecated API.
+Note: Recompile with -Xlint:deprecation for details.
+app 1000, screens 1003
+total 56068
+drwxr-xr-x  2 runner runner     4096 Jan  2 09:08 .
+drwxrwxrwt 19 root   root       4096 Jan  2 09:08 ..
+-rw-r--r--  1 runner runner 56592039 Jan  2 09:08 PrayerClock.apk
+-rw-r--r--  1 runner runner      187 Jan  2 09:08 manifest.json
+-rw-r--r--  1 runner runner      256 Jan  2 09:08 manifest.sig
+-rw-r--r--  1 runner runner   801035 Jan  2 09:08 web.zip
+Note: Some input files use or override a deprecated API.
+Note: Recompile with -Xlint:deprecation for details.
+app 1001, screens 1004
+total 56068
+drwxr-xr-x  2 runner runner     4096 Jan  2 09:09 .
+drwxrwxrwt 21 root   root       4096 Jan  2 09:09 ..
+-rw-r--r--  1 runner runner 56592039 Jan  2 09:09 PrayerClock.apk
+-rw-r--r--  1 runner runner      187 Jan  2 09:09 manifest.json
+-rw-r--r--  1 runner runner      256 Jan  2 09:09 manifest.sig
+-rw-r--r--  1 runner runner   801035 Jan  2 09:09 web.zip

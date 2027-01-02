@@ -1,0 +1,32 @@
+microphone:     topResumedActivity=ActivityRecord{cba5916 u0 com.google.android.permissioncontroller/com.android.permissioncontroller.permission.ui.GrantPermissionsActivity t8}     mLockTaskModeState=NONE
+picture chooser:     topResumedActivity=ActivityRecord{4d8c0ae u0 com.google.android.providers.media.module/com.android.providers.media.photopicker.PhotoPickerActivity t8}     mLockTaskModeState=NONE
+sound:   AudioPlaybackConfiguration piid:207 deviceId:2 type:android.media.MediaPlayer u/pid:10192/3833 state:started attr:AudioAttributes: usage=USAGE_ALARM content=C
+alarm set: 12
+left the clock:       topResumedActivity=ActivityRecord{97325d3 u0 com.google.android.apps.nexuslauncher/.NexusLauncherActivity t7}     mLockTaskModeState=NONE
+alarm brought it back:     topResumedActivity=ActivityRecord{f2a60a0 u0 home.prayerclock/.MainActivity t8}     mLockTaskModeState=NONE
+pinned:     topResumedActivity=ActivityRecord{f2a60a0 u0 home.prayerclock/.MainActivity t8}     mLockTaskModeState=NONE
+after Home and Recents:     topResumedActivity=ActivityRecord{f2a60a0 u0 home.prayerclock/.MainActivity t8}     mLockTaskModeState=PINNED
+asked for other screens:     topResumedActivity=ActivityRecord{f2a60a0 u0 home.prayerclock/.MainActivity t8}     mLockTaskModeState=PINNED
+owner opened tablet settings:     topResumedActivity=ActivityRecord{1567177 u0 com.android.settings/.homepage.SettingsHomepageActivity t8}     mLockTaskModeState=NONE
+pinned again:     topResumedActivity=ActivityRecord{f2a60a0 u0 home.prayerclock/.MainActivity t8}     mLockTaskModeState=NONE
+unpinned:     topResumedActivity=ActivityRecord{f2a60a0 u0 home.prayerclock/.MainActivity t8}     mLockTaskModeState=NONE
+crashes: 0
+listening:   AudioPlaybackConfiguration piid:263 deviceId:2 type:android.media.MediaPlayer u/pid:10192/3833 state:started attr:AudioAttributes: usage=USAGE_ALARM content=CONTENT_TYPE_MUSIC flags=0x800 tags= bund
+voices kept: alafasy-2.mp3  alafasy-fajr.mp3  alafasy.mp3  ozcan.mp3  zahrani.mp3 
+athan sound:   AudioPlaybackConfiguration piid:303 deviceId:2 type:android.media.MediaPlayer u/pid:10192/3833 state:started attr:AudioAttributes: usage=USAGE_ALARM content=CONTENT_TYPE_MUSIC flags=0x800 tags= bund
+alarm volume: [V] volume is 5 in range [1..7]
+alarm volume after: [V] volume is 6 in range [1..7]
+left the clock:     topResumedActivity=ActivityRecord{f2a60a0 u0 home.prayerclock/.MainActivity t8}     mLockTaskModeState=PINNED
+the Athan brought it back:     topResumedActivity=ActivityRecord{f2a60a0 u0 home.prayerclock/.MainActivity t8}     mLockTaskModeState=PINNED
+after it ended: 0
+crashes: 0
+screens at first: 1000 
+after an update: 1000  1001 
+after a broken update: 1000  1001  <?xmlversion='1.0'encoding='utf-8'standalone='yes'?><map><intname="unpackedBy"value="1000"/><setname="bad"><string>1002</string></set><intname="base"value="1000"/></map>
+after an update signed by someone else: 1000  1001 
+may install: No operations.Default mode: default
+asking:     topResumedActivity=ActivityRecord{f2a60a0 u0 home.prayerclock/.MainActivity t8}
+app version now:     versionCode=1000 minSdk=30 targetSdk=35
+on screen:     topResumedActivity=ActivityRecord{f2a60a0 u0 home.prayerclock/.MainActivity t8}
+after a restart:     topResumedActivity=ActivityRecord{264b3a2 u0 home.prayerclock/.MainActivity t10}
+crashes: 0
