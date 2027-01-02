@@ -24,7 +24,9 @@ jobs:
           export JAVA_HOME=$JAVA_HOME_17_X64 PATH=$JAVA_HOME_17_X64/bin:$PATH
           echo "$KEY" | tr -d ' \n\r' | base64 -d > "$RUNNER_TEMP/k.p12"
           # Tablet 1 and Tablet 2 each count only their own changes, so changing one never changes the other
-          WEB_VERSION=$((115 + $(git rev-list --count a50df05318923f0a35bf03e1d68dcfd8683218fe..HEAD -- web app tools/build.sh))) tools/build.sh out "$RUNNER_TEMP/k.p12"
+          # held: the finger files (app/assets/hands) changed, and only Tablet 2 uses them. Tablet 1 keeps its version, so it does not fetch anything. To let it go on, put back:
+          # WEB_VERSION=$((115 + $(git rev-list --count a50df05318923f0a35bf03e1d68dcfd8683218fe..HEAD -- web app tools/build.sh))) tools/build.sh out "$RUNNER_TEMP/k.p12"
+          APP_VERSION=116 WEB_VERSION=200 tools/build.sh out "$RUNNER_TEMP/k.p12"
           tablet2/build.sh out "$RUNNER_TEMP/k.p12"
           V=v$(git rev-list --count HEAD)
           gh release create "$V" out/* --title "PrayerClock $V" --notes "$(git log -1 --format=%s)" --latest
@@ -43,7 +45,7 @@ jobs:
           mk() { keytool -genkeypair -keystore $1 -storetype PKCS12 -storepass prayerclock -alias clock -keyalg RSA -keysize 2048 -validity 9999 -dname CN=test; }
           mk /tmp/k.p12; mk /tmp/other.p12
           export APP_VERSION=1000
-          if [ -f tools/onlyhand ]; then cp tools/finger.mp4 app/assets/hands/finger.data; cat tools/hand.html >> app/assets/hands/index.html; python3 tools/handtrace.py; fi # a video of a finger instead of the camera, in the test build only
+          if [ -f tools/onlyhand ]; then cp tools/finger.mp4 app/assets/hands/finger.data; cat tools/hand.html >> app/assets/hands/index.html; fi # a film of somebody in bed instead of the camera, in the test build only
           if [ -f tools/onlyguard ]; then cp tools/room.mp4 app/assets/guard/film.data; cat tools/guard.html >> app/assets/guard/index.html; fi # the same for Away mode
           if [ -f tools/onlytwo ]; then
             (

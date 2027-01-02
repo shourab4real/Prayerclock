@@ -1,7 +1,8 @@
 <script>
-/* only in the test build: the camera is a video of a finger, over and over */
+/* only in the test build: the camera is a film of somebody in bed, over and over */
 navigator.mediaDevices.getUserMedia = async function () {
-  var v = window.film; if (!v) { v = window.film = document.createElement('video'); v.muted = v.loop = true; v.playsInline = true; v.src = URL.createObjectURL(new Blob([await (await fetch('finger.data')).arrayBuffer()], { type: 'video/mp4' })); setInterval(function () { console.log('VIDEO at ' + v.currentTime.toFixed(1)); }, 2000); }
+  var v = window.film; if (!v) { v = window.film = document.createElement('video'); v.muted = v.loop = true; v.playsInline = true; v.src = URL.createObjectURL(new Blob([await (await fetch('finger.data')).arrayBuffer()], { type: 'video/mp4' })); setInterval(function () { var q = v.getVideoPlaybackQuality(); console.log('VIDEO at ' + v.currentTime.toFixed(2) + ' dropped ' + q.droppedVideoFrames + ' of ' + q.totalVideoFrames); }, 1000); }
   await v.play(); return v.captureStream();
 };
+var say0 = say; say = function (o) { console.log('SIGN ' + window.film.currentTime.toFixed(2) + ' ' + JSON.stringify(o)); say0(o); };
 </script>

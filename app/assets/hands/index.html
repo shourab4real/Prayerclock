@@ -1,32 +1,29 @@
 <!doctype html><meta charset="utf-8"><script>
-/* Watches the front camera for the owner's hand while music is on. The picture stays in this page and its helper (look.js): it is not kept and not sent. */
-var W = 1280, H = 720, stream = null, video = null, on = false, timer = 0, fine = 0, pos = -1, sent = 0, helper = new Worker('look.js'), then = null;
+/* Watches the front camera for a finger that draws circles while music is on. The pictures go straight from the camera to this page's helper (eye.js): they are not kept and not sent. */
+var stream = null, video = null, on = false, turn = 0, fine = 0, fails = 0, good = false, busy = false, plain = typeof MediaStreamTrackProcessor === 'undefined', helper = new Worker('eye.js');
 function say(o) { try { Clock.sign(JSON.stringify(o)); } catch (e) { if (window.said) said(o); } }
-helper.onmessage = function (e) { if (e.data.say) { say(e.data.say); return; } var f = then; then = null; if (f) f(e.data); };
+helper.onmessage = function (e) { var m = e.data; if (m.say) { say(m.say); if (m.say.e === 'bad' && !plain && !good) { plain = true; stop(); start(); } } if (m.beat) { fine = performance.now(); fails = 0; good = true; } if (m.next) busy = false; };
 helper.onerror = function (e) { say({ e: 'bad', why: String(e.message).slice(0, 160) }); };
-function ask(m, tr) { return new Promise(function (r) { then = r; sent = performance.now(); helper.postMessage(m, tr || []); }); }
-function ready() { return ask({ get: 1 }); }
-function fresh(w, h) { W = w; H = h; helper.postMessage({ fresh: [w, h] }); }
-async function look(src, t) { var b = await createImageBitmap(src); return ask({ pic: b, t: t }, [b]); }
 async function start() {
-  if (on) return; on = true;
+  if (on) return; on = true; var me = ++turn; fine = performance.now() + 8000;
   try {
-    var s = stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: 'user', width: { ideal: 1920 }, height: { ideal: 1080 }, frameRate: { ideal: 24, max: 30 } } });
-    if (!on) { s.getTracks().forEach(function (t) { t.stop(); }); return; }
-    video = document.createElement('video'); video.muted = true; video.playsInline = true; video.srcObject = s; await video.play(); if (!on) return stop();
-    fresh(video.videoWidth, video.videoHeight); say({ e: 'on', w: W, h: H }); fine = performance.now() + 60000; await ready(); fine = performance.now(); step();
-  } catch (e) { say({ e: 'no', why: String(e && e.name || e) }); stop(); }
+    var s = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: 'user', width: { ideal: 1920 }, height: { ideal: 1080 }, frameRate: { ideal: 30 } } });
+    if (!on || me !== turn) { s.getTracks().forEach(function (t) { t.stop(); }); return; } stream = s; fine = performance.now();
+    var t = s.getVideoTracks()[0], q = t.getSettings(); say({ e: 'on', w: q.width, h: q.height, fps: Math.round(q.frameRate || 0), way: plain ? 'b' : 'a' });
+    if (!plain) { var r = new MediaStreamTrackProcessor({ track: t, maxBufferSize: 1 }).readable; helper.postMessage({ frames: r }, [r]); return; }
+    video = document.createElement('video'); video.muted = true; video.playsInline = true; video.srcObject = s; await video.play(); if (on && me === turn) step(me, video, -1);
+  } catch (e) { if (me !== turn) return; say({ e: 'no', why: String(e && e.name || e) }); stop(); }
 }
-async function step() {
-  if (!on || !video) return; var a = performance.now(), near = false, calm = false;
-  if (video.videoWidth !== W || video.videoHeight !== H) fresh(video.videoWidth, video.videoHeight);
-  try { var r = await look(video, a); near = r.near; calm = r.calm; } catch (e) {}
-  clearTimeout(timer); timer = setTimeout(step, Math.max(near ? 4 : 12, (near ? 40 : calm ? 300 : 90) - (performance.now() - a)));
+/* for a tablet whose browser cannot hand the pictures over: small copies of them */
+async function step(me, v, was) {
+  if (!on || me !== turn) return;
+  if (v.currentTime !== was && !busy && v.videoWidth) { was = v.currentTime; busy = true; try { var k = Math.max(1, Math.max(v.videoWidth, v.videoHeight) / 640), b = await createImageBitmap(v, { resizeWidth: Math.round(v.videoWidth / k), resizeHeight: Math.round(v.videoHeight / k), resizeQuality: 'medium' }); helper.postMessage({ pic: b, t: performance.now() }, [b]); } catch (e) { busy = false; } }
+  setTimeout(step, 12, me, v, was);
 }
-/* the camera sometimes stands still (another app had it, or the tablet was busy): start over */
-setInterval(function () { if (!on || !video) return; var a = performance.now(); if (video.currentTime !== pos) { pos = video.currentTime; if (!then || a - sent < 8000) fine = a; } if (a - fine > 5000) { fine = a; then = null; stop(); start(); } }, 1000);
+/* the camera sometimes stands still (another app had it, or the tablet was busy): start over, and after two times without a picture the other way */
+setInterval(function () { if (!on || performance.now() - fine < 5000) return; if (++fails > 2) { plain = !plain || typeof MediaStreamTrackProcessor === 'undefined'; fails = 0; } stop(); start(); }, 1000);
 /* what the owner taught, and the teaching itself */
 function home(o) { helper.postMessage({ home: o || null }); }
-function lesson(yes) { helper.postMessage({ lesson: !!yes, t: performance.now() + 5000 }); }
-function stop() { on = false; clearTimeout(timer); if (stream) stream.getTracks().forEach(function (t) { t.stop(); }); stream = null; if (video) { video.srcObject = null; video = null; } helper.postMessage({ end: performance.now() + 5000 }); }
+function lesson(yes) { helper.postMessage({ lesson: !!yes }); }
+function stop() { on = busy = false; turn++; if (stream) stream.getTracks().forEach(function (t) { t.stop(); }); stream = null; if (video) { video.srcObject = null; video = null; } helper.postMessage({ end: 1 }); }
 </script>
