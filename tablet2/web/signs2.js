@@ -19,7 +19,7 @@ var Signs2 = (function () {
     if (!up) gone(); step = 'go'; left = 15; fill(0); wipe(); $('lring').className = ''; $('learn').hidden = false; $('lno').textContent = 'Cancel'; write('Go to your bed', 'Lie the way you always do. After the beep, hold one finger up and draw circles until the ring is full.', 'Start now'); $('lnum').textContent = left; beep(1, 10);
     clearInterval(tick); tick = setInterval(function () { left--; if (step === 'go') { $('lnum').textContent = left; if (left <= 0) watch(); } else if (step === 'look' && left <= 0) lose(); }, 1000);
   }
-  function watch() { step = 'look'; left = 120; $('lnum').textContent = ''; write('One finger up, and circle', 'Slow, big circles.'); beep(880, 250); tell(true); }
+  function watch() { step = 'look'; left = 120; $('lnum').textContent = ''; write('One finger up, and circle', 'About one circle a second.'); beep(880, 250); tell(true); }
   function lose() { step = 'lost'; clearInterval(tick); wipe(); tell(false); write(no || 'I could not see it', no ? 'It needs the camera for this.' : 'Turn on a light or turn the tablet a little toward your bed. Then try again.', 'Try again'); beep(300, 400); }
   function close() { var was = step; step = ''; clearInterval(tick); $('learn').hidden = true; if (was === 'look') tell(false); }
   function taught(m) {
@@ -28,7 +28,7 @@ var Signs2 = (function () {
     if (m.at === 'lost') { wipe(); write('Hold it up again', 'I lost it for a moment. Keep circling.'); return; }
     if (m.at === 'shape') { fill(0); write('Only one finger', 'Close the other fingers and keep circling.'); return; }
     if (Math.floor(m.n * 5) > Math.floor(part * 5)) beep(700 + 120 * Math.floor(m.n * 5), 120);
-    if (m.n > .02) write(m.n < .6 ? 'I see it. Keep circling' : 'Almost there', 'Slow, big circles.'); fill(m.n);
+    if (m.n > .02) write(m.n < .6 ? 'I see it. Keep circling' : 'Almost there', 'About one circle a second.'); fill(m.n);
     var x = 100 + Math.max(-70, Math.min(70, m.x * 60)), y = 100 + Math.max(-70, Math.min(70, m.y * 60)); trail.push(x.toFixed(1) + ' ' + y.toFixed(1)); if (trail.length > 24) trail.shift();
     $('ltrail').setAttribute('d', 'M' + trail.join('L')); $('ldot').setAttribute('cx', x); $('ldot').setAttribute('cy', y);
   }

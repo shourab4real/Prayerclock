@@ -2,7 +2,7 @@
    orbit.js says where something goes around, the judge how sure it is that this is a circle drawn on purpose. Its word is added up from look to look: a clean circle has enough after about one turn, a shaky one
    a little later, everyday movement does not get there. From then on the turning itself is followed, picture by picture, so the volume goes as far as the finger went and stops when it stops. */
 function Signs(O, judge, tell) {
-  var SPANS = [600, 850, 1200, 1800, 2700], SET = { look: 90, keep: .8, doubt: 1, sure: 8, again: 1.5, home: .7, gift: .5, fit: .8, most: .6, stay: 3, hold: 1, reach: 1.2, quiet: 1500, near: 9000 };
+  var SPANS = [600, 850, 1200, 1800, 2700], SET = { look: 90, keep: .8, doubt: 1, sure: 8, again: 1.5, home: .7, gift: .5, fit: .8, most: .6, stay: 3, hold: 1, turned: 1.5, back: 2.5, reach: 1.2, quiet: 1500, near: 9000 };
   var next = 0, last = -1e4, E = [0, 0], on = false, at = null, from = 0, moved = 0, way = 0, owed = 0, kept = 0, was = null, home = null, lesson = null, W = O.W, H = O.H;
   function places(t) { return O.places(2, .18).map(function (p) { p.way = O.path(p, 2800); p.F = SPANS.map(function (T) { return O.turning(p.way, t, T, .5) || 0; }); return p; }); }
   function near(p, o, k) { return Math.hypot(p.x - o.x, p.y - o.y) < k * Math.max(p.r, o.r); }
@@ -20,8 +20,8 @@ function Signs(O, judge, tell) {
     var c = null, s; L.forEach(function (p) { if (Math.hypot(p.x - at.x, p.y - at.y) < SET.reach * Math.max(at.r, 30) && (!c || p.s > c.s)) c = p; }); if (c) at = c; else at.way = O.path(at, 1600);
     s = steps(at.way, t, from); from = t; if (s && s.speed > .35) {
       /* only what goes around counts, and only as long as the judge still sees a circle. What the arm does before and after one is kept back for a moment: if it turns out to be a part of the next circle it
-         counts after all, otherwise never */
-      var r = c && (at.F[0] || at.F[1] || at.F[2]), ok = r && r.fit > SET.fit && r.end < 1 && r.round > .2 && E[r.dir > 0 ? 0 : 1] > SET.stay; if (!owed) kept = t; owed += s.by;
+         counts after all, otherwise never. Somebody who circles often turns around in the middle: the other way needs a little less proof */
+      var r = c && (at.F[0] || at.F[1] || at.F[2]), ok = r && r.fit > SET.fit && r.end < 1 && r.round > .2 && E[r.dir > 0 ? 0 : 1] > (r.dir === way ? SET.stay : SET.turned); if (!owed) kept = t; owed += s.by;
       if (ok && owed * r.dir > 0) { way = r.dir; var by = way * Math.min(SET.most, Math.abs(owed)); owed = 0; if (Math.abs(by) > .002) { turn(by); moved = t; } } else if (t - kept > 700) owed = 0;
       if (lesson) show(t, s);
     }
@@ -43,7 +43,7 @@ function Signs(O, judge, tell) {
     see: function (t) {
       if (t < next) return; var dt = Math.min(300, t - last) / 100, L = places(t), st = O.stat(), k; last = t; next = t + SET.look - 15;
       for (k = 0; k < 2; k++) {
-        var d = 1 - 2 * k, p = judge(L, st, d), b = best(L, d), c = lesson ? SET.doubt - 2 : SET.doubt; if (on) c -= SET.hold; if (b && was && t - was.t < SET.near && near(b, was, 3)) c -= SET.again; else if (b && home && near(b, home, 1.6)) c -= SET.home;
+        var d = 1 - 2 * k, p = judge(L, st, d), b = best(L, d), c = lesson ? SET.doubt - 2 : SET.doubt; if (on) c -= d === way ? SET.hold : SET.back; if (b && was && t - was.t < SET.near && near(b, was, 3)) c -= SET.again; else if (b && home && near(b, home, 1.6)) c -= SET.home;
         E[k] = Math.min(20, Math.max(0, E[k] * Math.pow(SET.keep, dt) + (p > 0 ? Math.max(-6, Math.log(p / (1.00001 - p))) - c : -6) * dt));
       }
       if (S.spy) S.spy(t, L, E, on);

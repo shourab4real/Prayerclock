@@ -1,6 +1,6 @@
 /* Says how sure it is that somebody is drawing a circle right now, and which way around. It learned that from thousands of circles of recorded people, near and far, slow and quick, in bright and dark pictures,
    and from hours of everyday movement that is none (talking with the hands, walking, dancing, getting dressed, a fan, a television). It sees what orbit.js measured, in all four sizes at once, and goes through
-   three hundred small trees of questions about it; the sum of their answers is its word. */
+   two hundred and fifty small trees of questions about it; the sum of their answers is its word. */
 function Judge(K) {
   var F = new Int16Array(K.f), V = new Float64Array(K.v), R = new Uint16Array(K.r), T = K.t, x = new Float64Array(146), lim = function (v, a, b) { return v < a ? a : v > b ? b : v; };
   function word() { var s = K.base; for (var k = 0; k < T.length; k++) { var i = T[k]; while (F[i] >= 0) i += x[F[i]] <= V[i] ? 1 : R[i]; s += V[i]; } return 1 / (1 + Math.exp(-s)); }
